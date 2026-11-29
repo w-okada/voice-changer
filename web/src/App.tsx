@@ -10,12 +10,11 @@ import {
   useState,
 } from 'react';
 import { useVtuber, ExpressionState, PoseData, type InferenceDelegate } from './hooks/useVtuber';
-import { useContributors, FALLBACK_COUNT } from './hooks/useContributors';
 import { useSettings, isMaxFps, MAX_FPS_CHOICES } from './hooks/useSettings';
 import { useAudioLipSync } from './hooks/useAudioLipSync';
 import { useStageRecorder } from './hooks/useStageRecorder';
 import { usePopoutStage } from './hooks/usePopoutStage';
-import { useVoiceStudio, formatDb, meterPercent } from './hooks/useVoiceStudio';
+import { useVoiceStudio } from './hooks/useVoiceStudio';
 import {
   DEFAULT_STAGE_CAMERA,
   LIGHTING_PRESETS,
@@ -31,7 +30,6 @@ import type {
   StageLightingConfig,
   StudioProfileData,
   TrackingTuning,
-  WorkspaceView,
 } from './types';
 import { VRMCharacterRenderer } from './utils/vrmRenderer';
 import {
@@ -42,7 +40,7 @@ import {
   type AutoBlinkState,
   type PoseCalibration,
 } from './utils/trackingFilters';
-import { AVATAR_PRESETS, readAppearance, writeAppearance } from './character/avatarAppearance';
+import { AVATAR_PRESETS, writeAppearance } from './character/avatarAppearance';
 import {
   DEFAULT_PNG_AVATAR_CONFIG,
   drawPngAvatar,
@@ -62,6 +60,7 @@ import {
 } from './utils/avatarStorage';
 import { parseStudioUrlParams } from './utils/urlParams';
 import {
+  CHARACTER_PERSONAS,
   findPersonaByAvatarPreset,
   findPersonaByOnnxModel,
   getPersonaById,
@@ -72,14 +71,11 @@ import { WebcamPreview } from './components/WebcamPreview';
 import { AvatarPanel } from './components/AvatarPanel';
 import { PersonasPanel } from './components/PersonasPanel';
 import { VoicePanel } from './components/VoicePanel';
-import { Oscilloscope } from './components/Oscilloscope';
 import { StreamGuideModal } from './components/StreamGuideModal';
 import {
   AlertTriangleIcon,
   CameraIcon,
   CheckIcon,
-  ChevronDownIcon,
-  CubeIcon,
   DownloadIcon,
   ExternalLinkIcon,
   EyeIcon,
@@ -87,17 +83,12 @@ import {
   FlipHorizontalIcon,
   HelpCircleIcon,
   ImageIcon,
-  KeyboardIcon,
-  LayersIcon,
-  LinkIcon,
   MaximizeIcon,
   MicIcon,
   MicOffIcon,
   MinimizeIcon,
   MoonIcon,
   PaletteIcon,
-  PanelLeftIcon,
-  PanelRightIcon,
   PauseIcon,
   PlayIcon,
   PowerIcon,
@@ -106,7 +97,6 @@ import {
   RotateCcwIcon,
   SaveIcon,
   SlidersIcon,
-  SmileIcon,
   SparklesIcon,
   StopSquareIcon,
   SunIcon,
@@ -122,30 +112,18 @@ import { drawCharacter, drawHUD, drawOverlays } from './character/canvas2d';
 import { CANVAS_SIZE } from './character/spec';
 
 const VRM_MODEL_URL = './models/character.vrm';
-/** Crisp 2× HD internal render backing resolution (logical coordinates stay 512×512). */
 const STAGE_RENDER_SIZE = CANVAS_SIZE * 2;
+const DEFAULT_PERSONA = CHARACTER_PERSONAS[0]!; // Yae Miko
 
-type TabId =
-  | 'personas'
-  | 'voice'
-  | 'avatar'
-  | 'expressions'
-  | 'backgrounds'
-  | 'overlays'
-  | 'hotkeys'
-  | 'settings';
-
+type LeftTabId = 'cast' | 'look' | 'stage' | 'setup';
+type ViewMode = 'studio' | 'voice';
 type Theme = 'dark' | 'light';
 
-const TABS: { id: TabId; label: string; icon: ReactNode }[] = [
-  { id: 'personas', label: 'Personas', icon: <UserIcon size={15} /> },
-  { id: 'voice', label: 'Voice', icon: <WaveIcon size={15} /> },
-  { id: 'avatar', label: 'Avatar', icon: <SparklesIcon size={15} /> },
-  { id: 'expressions', label: 'Face', icon: <SmileIcon size={15} /> },
-  { id: 'backgrounds', label: 'Stage', icon: <PaletteIcon size={15} /> },
-  { id: 'overlays', label: 'Layers', icon: <LayersIcon size={15} /> },
-  { id: 'hotkeys', label: 'Scenes', icon: <KeyboardIcon size={15} /> },
-  { id: 'settings', label: 'Setup', icon: <SlidersIcon size={15} /> },
+const LEFT_TABS: { id: LeftTabId; label: string; icon: ReactNode }[] = [
+  { id: 'cast', label: 'Cast', icon: <UserIcon size={14} /> },
+  { id: 'look', label: 'Look', icon: <SparklesIcon size={14} /> },
+  { id: 'stage', label: 'Stage', icon: <PaletteIcon size={14} /> },
+  { id: 'setup', label: 'Setup', icon: <SlidersIcon size={14} /> },
 ];
 
 const EXPRESSION_CONTROLS: {
@@ -153,10 +131,10 @@ const EXPRESSION_CONTROLS: {
   label: string;
   hotkey?: string;
 }[] = [
-  { key: 'mouthOpen', label: 'Mouth Open', hotkey: '1' },
-  { key: 'eyebrowRaise', label: 'Eyebrow Raise', hotkey: '2' },
-  { key: 'eyeSmile', label: 'Eye Smile', hotkey: '3' },
-  { key: 'cheekPuff', label: 'Cheek Blush', hotkey: '4' },
+  { key: 'mouthOpen', label: 'Mouth', hotkey: '1' },
+  { key: 'eyebrowRaise', label: 'Brows', hotkey: '2' },
+  { key: 'eyeSmile', label: 'Smile', hotkey: '3' },
+  { key: 'cheekPuff', label: 'Blush', hotkey: '4' },
   { key: 'angry', label: 'Angry' },
   { key: 'sad', label: 'Sad' },
   { key: 'relaxed', label: 'Relaxed' },
@@ -165,171 +143,58 @@ const EXPRESSION_CONTROLS: {
 const EXPRESSION_PRESETS: { name: string; values: ExpressionState }[] = [
   {
     name: 'Neutral',
-    values: {
-      mouthOpen: 0,
-      eyebrowRaise: 0,
-      eyeSmile: 0,
-      cheekPuff: 0,
-      angry: 0,
-      sad: 0,
-      relaxed: 0,
-    },
+    values: { mouthOpen: 0, eyebrowRaise: 0, eyeSmile: 0, cheekPuff: 0, angry: 0, sad: 0, relaxed: 0 },
   },
   {
     name: 'Happy',
-    values: {
-      mouthOpen: 0.45,
-      eyebrowRaise: 0.25,
-      eyeSmile: 1,
-      cheekPuff: 0.6,
-      angry: 0,
-      sad: 0,
-      relaxed: 0,
-    },
+    values: { mouthOpen: 0.45, eyebrowRaise: 0.25, eyeSmile: 1, cheekPuff: 0.6, angry: 0, sad: 0, relaxed: 0 },
   },
   {
     name: 'Surprised',
-    values: {
-      mouthOpen: 0.9,
-      eyebrowRaise: 1,
-      eyeSmile: 0,
-      cheekPuff: 0.2,
-      angry: 0,
-      sad: 0,
-      relaxed: 0,
-    },
+    values: { mouthOpen: 0.9, eyebrowRaise: 1, eyeSmile: 0, cheekPuff: 0.2, angry: 0, sad: 0, relaxed: 0 },
   },
   {
     name: 'Shy',
-    values: {
-      mouthOpen: 0.1,
-      eyebrowRaise: 0.2,
-      eyeSmile: 0.75,
-      cheekPuff: 1,
-      angry: 0,
-      sad: 0,
-      relaxed: 0.25,
-    },
+    values: { mouthOpen: 0.1, eyebrowRaise: 0.2, eyeSmile: 0.75, cheekPuff: 1, angry: 0, sad: 0, relaxed: 0.25 },
   },
   {
     name: 'Angry',
-    values: {
-      mouthOpen: 0.2,
-      eyebrowRaise: 0,
-      eyeSmile: 0,
-      cheekPuff: 0.15,
-      angry: 1,
-      sad: 0,
-      relaxed: 0,
-    },
+    values: { mouthOpen: 0.2, eyebrowRaise: 0, eyeSmile: 0, cheekPuff: 0.15, angry: 1, sad: 0, relaxed: 0 },
   },
   {
     name: 'Sad',
-    values: {
-      mouthOpen: 0,
-      eyebrowRaise: 0,
-      eyeSmile: 0,
-      cheekPuff: 0.2,
-      angry: 0,
-      sad: 1,
-      relaxed: 0.3,
-    },
+    values: { mouthOpen: 0, eyebrowRaise: 0, eyeSmile: 0, cheekPuff: 0.2, angry: 0, sad: 1, relaxed: 0.3 },
   },
 ];
 
 interface BackgroundPreset {
   id: BackgroundType;
   label: string;
-  group: 'broadcast' | 'studio';
   preview: string;
   value: string;
   checker?: boolean;
 }
 
 const BACKGROUND_PRESETS: BackgroundPreset[] = [
-  {
-    id: 'none',
-    label: 'Transparent',
-    group: 'broadcast',
-    preview: 'transparent',
-    value: 'transparent',
-    checker: true,
-  },
-  {
-    id: 'gradient',
-    label: 'Chroma Green',
-    group: 'broadcast',
-    preview: '#00b140',
-    value: '#00b140',
-  },
-  {
-    id: 'gradient',
-    label: 'Chroma Blue',
-    group: 'broadcast',
-    preview: '#0047bb',
-    value: '#0047bb',
-  },
-  {
-    id: 'blur',
-    label: 'Dim Matte',
-    group: 'broadcast',
-    preview: '#0b0c12',
-    value: 'rgba(8, 9, 13, 0.72)',
-  },
-  {
-    id: 'gradient',
-    label: 'Obsidian',
-    group: 'studio',
-    preview: 'linear-gradient(135deg, #0a0a0c 0%, #1a1a2e 50%, #16213e 100%)',
-    value: 'linear-gradient(135deg, #0a0a0c 0%, #1a1a2e 50%, #16213e 100%)',
-  },
-  {
-    id: 'gradient',
-    label: 'Sakura Night',
-    group: 'studio',
-    preview: 'linear-gradient(135deg, #1b0f26 0%, #3b1947 52%, #111322 100%)',
-    value: 'linear-gradient(135deg, #1b0f26 0%, #3b1947 52%, #111322 100%)',
-  },
-  {
-    id: 'gradient',
-    label: 'Aurora',
-    group: 'studio',
-    preview: 'linear-gradient(135deg, #0f3443 0%, #1f7a68 50%, #111a22 100%)',
-    value: 'linear-gradient(135deg, #0f3443 0%, #1f7a68 50%, #111a22 100%)',
-  },
-  {
-    id: 'gradient',
-    label: 'Ocean',
-    group: 'studio',
-    preview: 'linear-gradient(135deg, #0b3d91 0%, #0ea5e9 55%, #091324 100%)',
-    value: 'linear-gradient(135deg, #0b3d91 0%, #0ea5e9 55%, #091324 100%)',
-  },
-  {
-    id: 'gradient',
-    label: 'Twilight',
-    group: 'studio',
-    preview: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #180c2c 100%)',
-    value: 'linear-gradient(135deg, #4f46e5 0%, #7c3aed 50%, #180c2c 100%)',
-  },
-  {
-    id: 'gradient',
-    label: 'Crimson',
-    group: 'studio',
-    preview: 'linear-gradient(135deg, #240718 0%, #881337 52%, #12090d 100%)',
-    value: 'linear-gradient(135deg, #240718 0%, #881337 52%, #12090d 100%)',
-  },
+  { id: 'none', label: 'Transparent', preview: 'transparent', value: 'transparent', checker: true },
+  { id: 'gradient', label: 'Chroma Green', preview: '#00b140', value: '#00b140' },
+  { id: 'gradient', label: 'Chroma Blue', preview: '#0047bb', value: '#0047bb' },
+  { id: 'gradient', label: 'Obsidian', preview: 'linear-gradient(155deg, #0b0d14 0%, #151929 55%, #0c0e17 100%)', value: 'linear-gradient(155deg, #0b0d14 0%, #151929 55%, #0c0e17 100%)' },
+  { id: 'gradient', label: 'Sakura Shrine', preview: 'linear-gradient(155deg, #1b0c1f 0%, #3a1438 52%, #110d1b 100%)', value: 'linear-gradient(155deg, #1b0c1f 0%, #3a1438 52%, #110d1b 100%)' },
+  { id: 'gradient', label: 'Electro Violet', preview: 'linear-gradient(155deg, #130b29 0%, #351b66 55%, #0d0c1c 100%)', value: 'linear-gradient(155deg, #130b29 0%, #351b66 55%, #0d0c1c 100%)' },
+  { id: 'gradient', label: 'Crimson Noir', preview: 'linear-gradient(155deg, #210710 0%, #5c1026 52%, #10080d 100%)', value: 'linear-gradient(155deg, #210710 0%, #5c1026 52%, #10080d 100%)' },
+  { id: 'gradient', label: 'Six Eyes Cyan', preview: 'linear-gradient(155deg, #071929 0%, #0c3d5e 52%, #09101a 100%)', value: 'linear-gradient(155deg, #071929 0%, #0c3d5e 52%, #09101a 100%)' },
 ];
 
 const QUICK_EMOJIS = ['🌸', '✨', '⭐', '💖', '🎀', '💫', '🔥', '🎵'];
 
 const STUDIO_SHORTCUTS = [
-  { key: 'C', label: 'Calibrate Center Pose' },
-  { key: 'M', label: 'Mirror Avatar' },
-  { key: 'V', label: 'Webcam Face Mesh PiP' },
-  { key: 'X', label: 'Toggle Voice Bypass' },
+  { key: 'C', label: 'Calibrate Center' },
+  { key: 'M', label: 'Mirror Stage' },
+  { key: 'V', label: 'Face Mesh PiP' },
+  { key: 'X', label: 'Voice Bypass' },
   { key: 'Z', label: 'OBS Clean Mode' },
-  { key: '`', label: 'Performance Telemetry' },
-  { key: 'Esc', label: 'Exit Clean Mode' },
+  { key: '`', label: 'Perf Monitor' },
 ];
 
 function formatDuration(seconds: number): string {
@@ -347,62 +212,17 @@ function loadImageElement(src: string): Promise<HTMLImageElement> {
   });
 }
 
-function ContributorsSection() {
-  const { contributors, loading, error, fromCache } = useContributors('NimuthuGanegoda/kagevox');
-
-  if (loading) {
-    return (
-      <div className="contributors-list">
-        {Array.from({ length: FALLBACK_COUNT }, (_, i) => (
-          <div key={i} className="contributor-row skeleton-row">
-            <div className="skeleton-circle" />
-            <div className="contributor-info">
-              <div className="skeleton-line skeleton-line-sm" />
-              <div className="skeleton-line skeleton-line-xs" />
-            </div>
-          </div>
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <div className="contributors-list">
-      {error && (
-        <div className="contributor-fallback-hint" title={error}>
-          <span className="contributors-badge">{fromCache ? 'CACHED' : 'OFFLINE'}</span>
-        </div>
-      )}
-      {contributors.map((c) => (
-        <a
-          key={c.login}
-          href={c.html_url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="contributor-row"
-        >
-          <div className="contributor-avatar-wrapper">
-            <img className="contributor-avatar" src={c.avatar_url} alt={c.name} loading="lazy" />
-          </div>
-          <div className="contributor-info">
-            <span className="contributor-name">{c.name}</span>
-            <span className="contributor-role">{c.role}</span>
-          </div>
-          {c.contributions > 0 && (
-            <span className="contributor-contributions" title={`${c.contributions} contributions`}>
-              {c.contributions}
-            </span>
-          )}
-        </a>
-      ))}
-    </div>
-  );
-}
-
 function App() {
   const [urlConfig] = useState(() =>
     parseStudioUrlParams(typeof window !== 'undefined' ? window.location.search : ''),
   );
+
+  const initialPersona = useMemo(() => {
+    if (urlConfig.avatarPreset) {
+      return findPersonaByAvatarPreset(urlConfig.avatarPreset) ?? DEFAULT_PERSONA;
+    }
+    return DEFAULT_PERSONA;
+  }, [urlConfig.avatarPreset]);
 
   const videoRef = useRef<HTMLVideoElement>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement>(null);
@@ -411,6 +231,10 @@ function App() {
   const vrmRendererRef = useRef<VRMCharacterRenderer | null>(null);
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const bgImageElRef = useRef<HTMLImageElement | null>(null);
+
+  // Instant in-memory cache for bundled 9 anime character illustrated portraits
+  const portraitCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const activeAccentRef = useRef<string>(initialPersona.accentHex);
 
   const vrmObjectUrlRef = useRef<string | null>(null);
   const pngBlobsRef = useRef<{
@@ -450,21 +274,22 @@ function App() {
   } | null>(null);
 
   const [theme, setTheme] = useState<Theme>('dark');
-  const [workspaceView, setWorkspaceView] = useState<WorkspaceView>('studio');
-  const [activeTab, setActiveTab] = useState<TabId>('personas');
-  const [avatarMode, setAvatarMode] = useState<AvatarMode>('studio');
-  const [appearance, setAppearance] = useState<AvatarAppearance>(() =>
-    urlConfig.avatarPreset ? AVATAR_PRESETS[urlConfig.avatarPreset] : readAppearance(),
+  const [viewMode, setViewMode] = useState<ViewMode>('studio');
+  const [leftTab, setLeftTab] = useState<LeftTabId>('cast');
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>('png');
+  const [appearance, setAppearance] = useState<AvatarAppearance>(
+    () => AVATAR_PRESETS[initialPersona.avatarPresetId],
   );
   const [linkAvatarAndVoice, setLinkAvatarAndVoice] = useState<boolean>(true);
-  const [activePersonaId, setActivePersonaId] = useState<string | null>(
-    () => findPersonaByAvatarPreset(urlConfig.avatarPreset ?? readAppearance().presetId)?.id ?? 'yae-miko',
-  );
+  const [activePersonaId, setActivePersonaId] = useState<string | null>(initialPersona.id);
   const [vrmModelName, setVrmModelName] = useState<string | null>(null);
   const [vrmError, setVrmError] = useState<string | null>(null);
   const [vrmPersisted, setVrmPersisted] = useState(false);
 
-  const [pngConfig, setPngConfig] = useState<PngAvatarConfig>(DEFAULT_PNG_AVATAR_CONFIG);
+  const [pngConfig, setPngConfig] = useState<PngAvatarConfig>({
+    ...DEFAULT_PNG_AVATAR_CONFIG,
+    name: initialPersona.name,
+  });
   const [pngHasIdle, setPngHasIdle] = useState(false);
   const [pngHasTalking, setPngHasTalking] = useState(false);
   const [pngHasBlinking, setPngHasBlinking] = useState(false);
@@ -474,8 +299,6 @@ function App() {
   const [newProfileName, setNewProfileName] = useState('');
   const [profileNotice, setProfileNotice] = useState<string | null>(null);
   const [customColor, setCustomColor] = useState('#141828');
-  const [leftOpen, setLeftOpen] = useState(true);
-  const [rightOpen, setRightOpen] = useState(true);
   const [cleanMode, setCleanMode] = useState(urlConfig.cleanMode);
   const [mirrored, setMirrored] = useState(urlConfig.mirrored ?? false);
   const [showChecker, setShowChecker] = useState(true);
@@ -485,15 +308,12 @@ function App() {
   const [snapshotSaved, setSnapshotSaved] = useState(false);
   const [calibratedFlash, setCalibratedFlash] = useState(false);
   const [hasCalibration, setHasCalibration] = useState(false);
-  const [creditsOpen, setCreditsOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [dismissedError, setDismissedError] = useState<string | null>(null);
   const [rebindingAction, setRebindingAction] = useState<string | null>(null);
 
   const [cameraConfig, setCameraConfig] = useState<StageCameraConfig>(DEFAULT_STAGE_CAMERA);
-  const [lightingConfig, setLightingConfig] = useState<StageLightingConfig>(
-    LIGHTING_PRESETS.studio,
-  );
+  const [lightingConfig, setLightingConfig] = useState<StageLightingConfig>(LIGHTING_PRESETS.studio);
   const [trackingTuning, setTrackingTuning] = useState<TrackingTuning>(DEFAULT_TRACKING_TUNING);
 
   const linkAvatarAndVoiceRef = useRef(linkAvatarAndVoice);
@@ -506,8 +326,14 @@ function App() {
   }, [theme]);
 
   const stopStandaloneMicRef = useRef<() => void>(() => {});
+  const activatePersonaPortraitRef = useRef<(persona: CharacterPersona) => Promise<void>>(
+    async () => {},
+  );
 
   const voice = useVoiceStudio({
+    initialOnnxModelId: initialPersona.onnxModelId,
+    initialOnnxTune: initialPersona.recommendedPitch,
+    initialDspPresetId: initialPersona.dspPresetId,
     onBeforeMicStart: () => stopStandaloneMicRef.current(),
     onOnnxModelSelected: (modelId) => {
       if (!linkAvatarAndVoiceRef.current) return;
@@ -515,6 +341,10 @@ function App() {
       if (persona) {
         setActivePersonaId(persona.id);
         setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
+        activeAccentRef.current = persona.accentHex;
+        if (persona.portraitUrl) {
+          void activatePersonaPortraitRef.current(persona);
+        }
       }
     },
   });
@@ -551,7 +381,7 @@ function App() {
   const { pushFrame: popoutPushFrame } = popout;
   const { profiles, saveProfile, deleteProfile } = useProfiles();
 
-  // Mirror state refs for the single persistent 60fps RAF loop
+  // Mirror state refs for persistent 60fps RAF render loop
   const showDebugRef = useRef(settings.showDebug);
   useEffect(() => {
     showDebugRef.current = settings.showDebug;
@@ -624,7 +454,6 @@ function App() {
     isLoadedRef.current = vtuber.isLoaded;
   }, [vtuber.isLoaded]);
 
-  // Apply URL background shortcut on first mount if provided
   useEffect(() => {
     if (urlConfig.background) {
       setBackground(urlConfig.background.type, urlConfig.background.value);
@@ -664,7 +493,34 @@ function App() {
     [settings.delegate, settings.deviceId, updateSettings, vtuber.isLoaded, loadModels],
   );
 
-  // Helper to apply PNG blobs into runtime image elements
+  // Instant cached portrait loader for all 9 illustrated anime VTuber characters
+  const activatePersonaPortrait = useCallback(async (persona: CharacterPersona) => {
+    if (!persona.portraitUrl) return;
+    setPngError(null);
+    try {
+      let img = portraitCacheRef.current.get(persona.portraitUrl);
+      if (!img) {
+        img = await loadImageElement(persona.portraitUrl);
+        portraitCacheRef.current.set(persona.portraitUrl, img);
+      }
+      // Clear any custom talking/blinking sprite overrides when switching characters
+      pngSpritesRef.current = { idle: img, talking: null, blinking: null };
+      pngBlobsRef.current = { name: persona.name, idle: null, talking: null, blinking: null };
+      activeAccentRef.current = persona.accentHex;
+      setPngHasIdle(true);
+      setPngHasTalking(false);
+      setPngHasBlinking(false);
+      setPngConfig((prev) => ({ ...prev, name: persona.name }));
+      setAvatarMode('png');
+    } catch (err) {
+      setPngError(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  useEffect(() => {
+    activatePersonaPortraitRef.current = activatePersonaPortrait;
+  }, [activatePersonaPortrait]);
+
   const loadPngSpriteBlob = useCallback(
     async (slot: 'idle' | 'talking' | 'blinking', blob: Blob): Promise<boolean> => {
       const nextUrl = URL.createObjectURL(blob);
@@ -687,71 +543,32 @@ function App() {
     [],
   );
 
-  // Paired Persona selection (switches Avatar + Voice together when linked)
+  // Clicking ANY anime character loads their real illustrated VTuber model + paired voice!
   const handleSelectPersona = useCallback(
     (persona: CharacterPersona) => {
       setActivePersonaId(persona.id);
       setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
-      setAvatarMode('studio');
+      activeAccentRef.current = persona.accentHex;
+      if (persona.portraitUrl) {
+        void activatePersonaPortrait(persona);
+      } else {
+        setAvatarMode('studio');
+      }
       if (linkAvatarAndVoice) {
         voice.applyPersonaVoice(persona);
       }
     },
-    [linkAvatarAndVoice, voice],
+    [activatePersonaPortrait, linkAvatarAndVoice, voice],
   );
 
-  // Load one of the 5 bundled 768x768 transparent anime portraits directly into PNGTuber HD
-  const handleLoadBuiltInPortrait = useCallback(
-    async (persona: CharacterPersona) => {
-      if (!persona.portraitUrl) return;
-      setPngError(null);
-      try {
-        const resp = await fetch(persona.portraitUrl);
-        if (!resp.ok) {
-          throw new Error(`Could not load portrait (${resp.status}).`);
-        }
-        const blob = await resp.blob();
-        const ok = await loadPngSpriteBlob('idle', blob);
-        if (!ok) {
-          throw new Error(`Could not decode ${persona.name} portrait.`);
-        }
-        // Clear talking/blinking overrides from any previous custom character
-        for (const extraSlot of ['talking', 'blinking'] as const) {
-          const prev = pngUrlsRef.current[extraSlot];
-          if (prev) URL.revokeObjectURL(prev);
-          pngUrlsRef.current[extraSlot] = null;
-          pngSpritesRef.current[extraSlot] = null;
-          pngBlobsRef.current[extraSlot] = null;
-        }
-        setPngHasTalking(false);
-        setPngHasBlinking(false);
-        pngBlobsRef.current.name = persona.name;
-        setPngConfig((prev) => ({ ...prev, name: persona.name }));
-        setAvatarMode('png');
-        setActivePersonaId(persona.id);
-        setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
-        if (linkAvatarAndVoice) {
-          voice.applyPersonaVoice(persona);
-        }
-        void savePngAsset({
-          name: persona.name,
-          idle: blob,
-          talking: null,
-          blinking: null,
-        });
-      } catch (err) {
-        setPngError(err instanceof Error ? err.message : String(err));
-      }
-    },
-    [linkAvatarAndVoice, loadPngSpriteBlob, voice],
-  );
-
-  // Handle Avatar appearance change from AvatarPanel (syncs Voice if linked)
   const handleChangeAppearance = useCallback(
     (next: AvatarAppearance) => {
       setAppearance(next);
       const matched = findPersonaByAvatarPreset(next.presetId);
       setActivePersonaId(matched?.id ?? null);
+      if (matched) {
+        activeAccentRef.current = matched.accentHex;
+      }
       if (linkAvatarAndVoice && matched) {
         voice.applyPersonaVoice(matched);
       }
@@ -759,7 +576,7 @@ function App() {
     [linkAvatarAndVoice, voice],
   );
 
-  // Initialize VRM 3D renderer at crisp 1024×1024 HD + restore local IndexedDB assets
+  // Initialize VRM renderer + auto-load Yae Miko (or saved custom VRM/PNG) immediately on mount
   useEffect(() => {
     const vrmCanvas = vrmCanvasRef.current;
     if (!vrmCanvas) return;
@@ -773,43 +590,51 @@ function App() {
     renderer.setLighting(LIGHTING_PRESETS.studio);
 
     void (async () => {
-      const savedPng = await loadPngAsset();
-      if (!cancelled && savedPng) {
-        const idleOk = await loadPngSpriteBlob('idle', savedPng.idle);
-        if (idleOk && !cancelled) {
-          pngBlobsRef.current.name = savedPng.name;
-          setPngConfig((prev) => ({ ...prev, name: savedPng.name }));
-          if (savedPng.talking) await loadPngSpriteBlob('talking', savedPng.talking);
-          if (savedPng.blinking) await loadPngSpriteBlob('blinking', savedPng.blinking);
-        }
+      // Always preload initial illustrated anime portrait right away so the stage NEVER shows a blank/egg blob
+      if (initialPersona.portraitUrl) {
+        await activatePersonaPortrait(initialPersona);
       }
 
-      const savedVrm = await loadVrmAsset();
-      if (!cancelled && savedVrm) {
-        const blobUrl = URL.createObjectURL(savedVrm.blob);
-        const ok = await renderer.loadModel(blobUrl);
-        if (cancelled) {
+      // Restore user's explicitly saved custom PNG sprites (if any, and no ?avatar= override)
+      if (!urlConfig.avatarPreset) {
+        const savedPng = await loadPngAsset();
+        if (!cancelled && savedPng) {
+          const idleOk = await loadPngSpriteBlob('idle', savedPng.idle);
+          if (idleOk && !cancelled) {
+            pngBlobsRef.current.name = savedPng.name;
+            setPngConfig((prev) => ({ ...prev, name: savedPng.name }));
+            if (savedPng.talking) await loadPngSpriteBlob('talking', savedPng.talking);
+            if (savedPng.blinking) await loadPngSpriteBlob('blinking', savedPng.blinking);
+            setAvatarMode('png');
+          }
+        }
+
+        // Restore user's explicitly saved .vrm model
+        const savedVrm = await loadVrmAsset();
+        if (!cancelled && savedVrm) {
+          const blobUrl = URL.createObjectURL(savedVrm.blob);
+          const ok = await renderer.loadModel(blobUrl);
+          if (cancelled) {
+            URL.revokeObjectURL(blobUrl);
+            return;
+          }
+          if (ok) {
+            vrmObjectUrlRef.current = blobUrl;
+            renderer.setCameraConfig(cameraConfigRef.current);
+            setVrmModelName(savedVrm.name);
+            setVrmPersisted(true);
+            setAvatarMode('vrm');
+            return;
+          }
           URL.revokeObjectURL(blobUrl);
-          return;
         }
-        if (ok) {
-          vrmObjectUrlRef.current = blobUrl;
-          renderer.setCameraConfig(cameraConfigRef.current);
-          setVrmModelName(savedVrm.name);
-          setVrmPersisted(true);
-          setAvatarMode('vrm');
-          return;
-        }
-        URL.revokeObjectURL(blobUrl);
       }
 
+      // Probe optional bundled ./models/character.vrm silently without overriding our anime cast
       if (!cancelled) {
         const ok = await renderer.loadModel(VRM_MODEL_URL);
         if (!cancelled && ok) {
           setVrmModelName('character.vrm');
-          setAvatarMode('vrm');
-        } else if (!cancelled && savedPng && pngSpritesRef.current.idle) {
-          setAvatarMode('png');
         }
       }
     })();
@@ -826,7 +651,7 @@ function App() {
       vrmRendererRef.current?.destroy();
       vrmRendererRef.current = null;
     };
-  }, [loadPngSpriteBlob]);
+  }, [activatePersonaPortrait, initialPersona, loadPngSpriteBlob, urlConfig.avatarPreset]);
 
   const handleVrmUpload = useCallback(async (file: File | undefined) => {
     if (!file) return;
@@ -847,9 +672,7 @@ function App() {
     const nextUrl = URL.createObjectURL(file);
     const ok = await renderer.loadModel(nextUrl);
     if (ok) {
-      if (vrmObjectUrlRef.current) {
-        URL.revokeObjectURL(vrmObjectUrlRef.current);
-      }
+      if (vrmObjectUrlRef.current) URL.revokeObjectURL(vrmObjectUrlRef.current);
       vrmObjectUrlRef.current = nextUrl;
       renderer.setCameraConfig(cameraConfigRef.current);
       setVrmModelName(file.name);
@@ -859,9 +682,7 @@ function App() {
     } else {
       URL.revokeObjectURL(nextUrl);
       const detail = renderer.getLastError();
-      setVrmError(
-        `Could not load "${file.name}"${detail ? `: ${detail}` : '. Ensure it is a valid VRM 0.x/1.0 model.'}`,
-      );
+      setVrmError(`Could not load "${file.name}"${detail ? `: ${detail}` : '.'}`);
     }
   }, []);
 
@@ -967,7 +788,6 @@ function App() {
     setHasCalibration(false);
   }, []);
 
-  // Ensure offscreen 1024×1024 composite canvas exists and draws backdrop + live stage
   const renderCompositeFrame = useCallback((): HTMLCanvasElement | null => {
     const stage = overlayCanvasRef.current;
     if (!stage) return null;
@@ -1009,7 +829,6 @@ function App() {
       return;
     }
     const comp = renderCompositeFrame();
-    // Automatically muxes converted VoiceChanger output when active, else standalone mic!
     stageRecorder.startRecording(comp, audioLipSync.recordingStreamRef.current);
   }, [stageRecorder, renderCompositeFrame, audioLipSync.recordingStreamRef]);
 
@@ -1029,7 +848,6 @@ function App() {
     return () => document.removeEventListener('fullscreenchange', onFsChange);
   }, []);
 
-  // Interactive hotkey rebinding listener
   useEffect(() => {
     if (!rebindingAction) return;
     const onCapture = (e: KeyboardEvent) => {
@@ -1047,7 +865,6 @@ function App() {
     return () => window.removeEventListener('keydown', onCapture, true);
   }, [rebindingAction, updateHotkey]);
 
-  // Studio-level keyboard shortcuts
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (rebindingAction || guideOpen) return;
@@ -1078,7 +895,6 @@ function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [handleCalibrate, rebindingAction, guideOpen, voice]);
 
-  // Direct stage zoom (wheel) & drag pan
   const handleStageWheel = useCallback((e: WheelEvent<HTMLDivElement>) => {
     e.preventDefault();
     const delta = e.deltaY < 0 ? 0.1 : -0.1;
@@ -1091,7 +907,7 @@ function App() {
   const handleStagePointerDown = useCallback((e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0) return;
     const target = e.target as HTMLElement | null;
-    if (target?.closest('button, input, .perf-monitor, .webcam-pip, .stage-toast')) return;
+    if (target?.closest('button, input, .perf-monitor, .webcam-pip, .kv-stage-toast')) return;
     e.currentTarget.setPointerCapture(e.pointerId);
     dragPanRef.current = {
       pointerId: e.pointerId,
@@ -1148,7 +964,7 @@ function App() {
     [handleVrmUpload, handlePngUpload],
   );
 
-  // Persistent crisp 1024×1024 HD RAF render loop (stays alive even in Voice Deck mini-PiP mode!)
+  // Persistent 1024×1024 HD RAF render loop
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     if (!canvas) return;
@@ -1235,10 +1051,11 @@ function App() {
                 pngConfigRef.current,
                 pngRenderStateRef.current,
                 nowMs,
+                activeAccentRef.current,
               )
             : false;
 
-        if (!pngDrawn) {
+        if (!pngDrawn && mode === 'studio') {
           drawCharacter(ctx, currentPose, expression, appearanceRef.current, hairSwayRef.current);
         }
         ctx.restore();
@@ -1271,7 +1088,6 @@ function App() {
       running = false;
       cancelAnimationFrame(animFrameRef.current);
     };
-    // refs & callbacks are stable — single persistent loop
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [renderCompositeFrame, popoutPushFrame]);
 
@@ -1300,20 +1116,20 @@ function App() {
       setLightingConfig(data.lighting);
       setTrackingTuning(data.tuning);
       setMirrored(data.mirrored);
-      if (data.appearance) {
-        setAppearance(data.appearance);
-      }
+      if (data.appearance) setAppearance(data.appearance);
       if (data.voice) {
         if (data.voice.mode) voice.setMode(data.voice.mode);
         if (data.voice.dspPresetId) voice.applyPreset(data.voice.dspPresetId);
         if (data.voice.onnxModelId) voice.selectOnnxModel(data.voice.onnxModelId, false);
         if (typeof data.voice.onnxPitch === 'number') voice.setOnnxTune(data.voice.onnxPitch);
-        if (data.voice.personaId && getPersonaById(data.voice.personaId)) {
-          setActivePersonaId(data.voice.personaId);
+        const p = data.voice.personaId ? getPersonaById(data.voice.personaId) : undefined;
+        if (p) {
+          setActivePersonaId(p.id);
+          if (p.portraitUrl) void activatePersonaPortrait(p);
         }
       }
     },
-    [setExpression, setBackground, setOverlays, voice],
+    [activatePersonaPortrait, setBackground, setExpression, setOverlays, voice],
   );
 
   const handleSaveProfile = useCallback(() => {
@@ -1337,7 +1153,7 @@ function App() {
       },
     });
     setNewProfileName('');
-    setProfileNotice(`Saved "${name}" (Avatar + Voice)`);
+    setProfileNotice(`Saved "${name}"`);
     window.setTimeout(() => setProfileNotice(null), 2200);
   }, [
     activePersonaId,
@@ -1360,9 +1176,7 @@ function App() {
   ]);
 
   const handleExportProfile = useCallback((name: string, data: unknown) => {
-    const blob = new Blob([JSON.stringify({ name, data }, null, 2)], {
-      type: 'application/json',
-    });
+    const blob = new Blob([JSON.stringify({ name, data }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
@@ -1371,6 +1185,7 @@ function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 4000);
   }, []);
 
+  const activePersona = getPersonaById(activePersonaId ?? '') ?? DEFAULT_PERSONA;
   const isImageBg = vtuber.background === 'image' && /^data:image\//i.test(vtuber.backgroundValue);
   const backgroundStyle =
     vtuber.background === 'none' || isImageBg ? 'transparent' : vtuber.backgroundValue;
@@ -1378,36 +1193,22 @@ function App() {
   const cameraBooting = !vtuber.isLoaded && vtuber.progress > 0 && vtuber.progress < 100;
   const visibleCameraError = vtuber.error && vtuber.error !== dismissedError ? vtuber.error : null;
 
-  const activeRendererLabel =
+  const activeRendererTag =
     avatarMode === 'vrm' && vrmModelName
-      ? 'VRM 3D HD'
-      : avatarMode === 'png' && pngHasIdle
-        ? 'PNGTuber HD'
-        : 'Studio 2D HD';
+      ? 'VRM 3D'
+      : avatarMode === 'png'
+        ? 'Anime 2.5D'
+        : 'Vector Rig';
 
-  const activeAvatarTitle =
+  const activeAvatarName =
     avatarMode === 'vrm' && vrmModelName
       ? vrmModelName
-      : avatarMode === 'png' && pngHasIdle
-        ? pngConfig.name || 'PNG Avatar'
-        : (getPersonaById(activePersonaId ?? '')?.name ??
-          `${appearance.presetId[0]!.toUpperCase() + appearance.presetId.slice(1)} Rig`);
-
-  const statusTone = visibleCameraError
-    ? 'paused'
-    : vtuber.isLoaded
-      ? vtuber.isTracking
-        ? 'online'
-        : 'paused'
-      : audioLipSync.enabled
-        ? 'online'
-        : 'offline';
-
-  const showLeftPanel = !cleanMode && leftOpen && workspaceView === 'studio';
-  const showRightPanel = !cleanMode && rightOpen && workspaceView === 'studio';
+      : avatarMode === 'png'
+        ? pngConfig.name || activePersona.name
+        : activePersona.name;
 
   return (
-    <div className={`app ${cleanMode ? 'clean-mode' : ''} view-${workspaceView}`}>
+    <div className={`kv-app ${cleanMode ? 'clean-mode' : ''} mode-${viewMode}`}>
       {/* Hidden File Inputs */}
       <input
         ref={vrmInputRef}
@@ -1472,7 +1273,6 @@ function App() {
         }}
       />
 
-      {/* OBS, Virtual Mic & Discord Stream Setup Guide Modal */}
       <StreamGuideModal
         open={guideOpen}
         mirrored={mirrored}
@@ -1481,120 +1281,85 @@ function App() {
         onOpenPopout={popout.openPopout}
       />
 
-      {/* Top KageVox Studio Bar */}
+      {/* Sleek Single-Row KageVox Top Bar */}
       {!cleanMode && (
-        <header className="header">
-          <div className="header-left">
-            {workspaceView === 'studio' && (
-              <button
-                type="button"
-                className={`icon-btn ${leftOpen ? 'active' : ''}`}
-                onClick={() => setLeftOpen((v) => !v)}
-                aria-label="Toggle Control Panel"
-                title="Toggle Control Panel"
-              >
-                <PanelLeftIcon size={16} />
-              </button>
-            )}
-            <div className="brand-mark" aria-hidden="true">
-              KV
-            </div>
-            <div className="brand-text">
-              <span className="logo-text">KageVox</span>
-              <span className="logo-badge">Studio</span>
+        <header className="kv-header">
+          <div className="kv-header-group">
+            <div className="kv-brand">
+              <span className="kv-mark" aria-hidden="true">
+                KV
+              </span>
+              <span className="kv-title">KageVox</span>
             </div>
 
-            <div className="workspace-switch" role="tablist" aria-label="Workspace view">
+            <div className="kv-nav-pills" role="tablist" aria-label="Workspace view">
               <button
                 type="button"
                 role="tab"
-                aria-selected={workspaceView === 'studio'}
-                className={`ws-btn ${workspaceView === 'studio' ? 'active' : ''}`}
-                onClick={() => setWorkspaceView('studio')}
+                aria-selected={viewMode === 'studio'}
+                className={`kv-nav-pill ${viewMode === 'studio' ? 'active' : ''}`}
+                onClick={() => setViewMode('studio')}
               >
                 Studio
               </button>
               <button
                 type="button"
                 role="tab"
-                aria-selected={workspaceView === 'voice'}
-                className={`ws-btn ${workspaceView === 'voice' ? 'active' : ''}`}
-                onClick={() => setWorkspaceView('voice')}
+                aria-selected={viewMode === 'voice'}
+                className={`kv-nav-pill ${viewMode === 'voice' ? 'active' : ''}`}
+                onClick={() => setViewMode('voice')}
               >
-                Voice Deck
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={workspaceView === 'stage'}
-                className={`ws-btn ${workspaceView === 'stage' ? 'active' : ''}`}
-                onClick={() => setWorkspaceView('stage')}
-              >
-                Stage
+                Voice Lab
               </button>
             </div>
           </div>
 
-          <div className="header-center">
-            <div className="status-pill" role="status" aria-live="polite">
-              <span className={`status-indicator ${statusTone}`} />
-              <span className="status-text">
-                {vtuber.isLoaded
-                  ? vtuber.isTracking
-                    ? `Cam (${vtuber.delegate})`
-                    : 'Cam Paused'
-                  : cameraBooting
-                    ? vtuber.status
-                    : 'Cam Standby'}
-                {' · '}
-                {voice.lipSyncActive
-                  ? voice.clipPlaying
-                    ? 'ONNX Sync'
-                    : `Voice ${voice.mode.toUpperCase()}`
-                  : audioLipSync.enabled
-                    ? 'Direct Mic'
-                    : 'Voice Idle'}
-              </span>
+          <div className="kv-header-group center">
+            <div className="kv-persona-pill" title="Active VTuber character and voice pairing">
+              {activePersona.portraitUrl && (
+                <img src={activePersona.portraitUrl} alt="" className="kv-persona-dot-img" />
+              )}
+              <span className="kv-persona-pill-name">{activeAvatarName}</span>
+              <span className="kv-persona-pill-sub">{activeRendererTag}</span>
             </div>
 
             {vtuber.isLoaded ? (
-              <>
+              <div className="kv-split-btn">
                 <button
                   type="button"
-                  className={`header-action-btn ${vtuber.isTracking ? '' : 'paused'}`}
+                  className={`kv-top-btn ${vtuber.isTracking ? 'live' : ''}`}
                   onClick={vtuber.toggleTracking}
                 >
-                  {vtuber.isTracking ? <PauseIcon size={13} /> : <PlayIcon size={13} />}
-                  <span className="hide-sm">{vtuber.isTracking ? 'Pause Cam' : 'Resume'}</span>
+                  {vtuber.isTracking ? <PauseIcon size={12} /> : <PlayIcon size={12} />}
+                  <span>{vtuber.isTracking ? 'Cam Live' : 'Paused'}</span>
                 </button>
                 <button
                   type="button"
-                  className="icon-btn danger-hover"
+                  className="kv-top-icon danger"
                   onClick={stopCamera}
                   aria-label="Turn off camera"
-                  title="Turn off webcam hardware (Privacy Off)"
+                  title="Turn off camera"
                 >
-                  <PowerIcon size={15} />
+                  <PowerIcon size={13} />
                 </button>
-              </>
+              </div>
             ) : (
               <button
                 type="button"
-                className="header-action-btn primary"
+                className="kv-top-btn primary"
                 disabled={cameraBooting}
                 onClick={startTracking}
               >
-                <PlayIcon size={13} />
-                <span>{cameraBooting ? 'Starting...' : 'Start Cam'}</span>
+                <PlayIcon size={12} />
+                <span>{cameraBooting ? 'Starting...' : 'Start Camera'}</span>
               </button>
             )}
 
             <button
               type="button"
-              className={`header-action-btn ${voice.telemetry.running || voice.onnxMicRecording ? 'voice-live' : ''}`}
+              className={`kv-top-btn ${voice.telemetry.running || voice.clipPlaying || voice.onnxMicRecording ? 'live' : ''}`}
               disabled={voice.mode === 'onnx' && voice.onnxBusy}
               onClick={() => void voice.handleToggleStart()}
-              title="Quick start/stop KageVox Voice Changer (drives avatar lip-sync)"
             >
               <WaveIcon size={13} />
               <span>
@@ -1611,321 +1376,158 @@ function App() {
             {stageRecorder.isRecording && (
               <button
                 type="button"
-                className="rec-pill"
+                className="kv-rec-badge"
                 onClick={stageRecorder.stopRecording}
-                title="Stop recording and save WebM clip"
+                title="Stop recording and save WebM"
               >
-                <span className="rec-dot" />
-                <span>REC {formatDuration(stageRecorder.durationSec)}</span>
+                <span className="kv-rec-dot" />
+                <span className="mono">{formatDuration(stageRecorder.durationSec)}</span>
               </button>
             )}
           </div>
 
-          <div className="header-right">
-            <div className="telemetry-pill hide-md" aria-label="Live performance metrics">
-              <div className="metric">
-                <span className="metric-val">{vtuber.fps}</span>
-                <span className="metric-unit">FPS</span>
-              </div>
-              <span className="metric-sep" aria-hidden="true" />
-              <div className="metric">
-                <span className="metric-val">
-                  {voice.telemetry.running ? voice.telemetry.latencyMs : vtuber.inferenceTime}
-                </span>
-                <span className="metric-unit">ms</span>
-              </div>
-            </div>
-
+          <div className="kv-header-group">
+            <span className="kv-fps-chip mono hide-md">{vtuber.fps} FPS</span>
             <button
               type="button"
-              className="icon-btn"
+              className="kv-top-icon"
               onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
-              aria-label="Toggle dark/light theme"
-              title={theme === 'dark' ? 'Switch to Light UI' : 'Switch to Dark UI'}
+              aria-label="Toggle theme"
+              title={theme === 'dark' ? 'Light UI' : 'Dark UI'}
             >
-              {theme === 'dark' ? <SunIcon size={15} /> : <MoonIcon size={15} />}
+              {theme === 'dark' ? <SunIcon size={14} /> : <MoonIcon size={14} />}
             </button>
-
             <button
               type="button"
-              className="header-action-btn"
+              className="kv-top-btn"
               onClick={() => setGuideOpen(true)}
-              title="OBS Studio, Virtual Mic & Discord setup guide"
+              title="OBS Studio, Virtual Mic & Discord Guide"
             >
-              <HelpCircleIcon size={14} />
-              <span className="hide-sm">OBS Guide</span>
+              <HelpCircleIcon size={13} />
+              <span className="hide-sm">OBS</span>
             </button>
-
             <a
-              className="header-action-btn hide-md"
+              className="kv-top-btn hide-md"
               href="https://github.com/NimuthuGanegoda/kagevox/releases"
               target="_blank"
               rel="noopener noreferrer"
-              title="Download KageVox Windows Desktop & Server EXEs"
+              title="Download Windows Desktop & Server EXEs"
             >
               <DownloadIcon size={13} />
-              <span>Desktop</span>
+              <span>EXEs</span>
             </a>
-
-            {workspaceView === 'studio' && (
-              <button
-                type="button"
-                className={`icon-btn ${rightOpen ? 'active' : ''}`}
-                onClick={() => setRightOpen((v) => !v)}
-                aria-label="Toggle Inspector Panel"
-                title="Toggle Inspector Panel"
-              >
-                <PanelRightIcon size={16} />
-              </button>
-            )}
           </div>
         </header>
       )}
 
-      <div className="main-layout">
-        {/* Left Control Dock */}
-        {showLeftPanel && (
-          <aside className="left-panel" aria-label="Studio Controls">
-            <div className="tab-nav cols-4" role="tablist" aria-label="Control categories">
-              {TABS.map((tab) => (
+      {/* Main 3-Zone Studio Grid */}
+      <div className="kv-workspace">
+        {/* LEFT RAIL: Anime Cast, Look, Stage, Setup */}
+        {!cleanMode && viewMode === 'studio' && (
+          <aside className="kv-rail left" aria-label="Character & Stage Controls">
+            <nav className="kv-tabs" role="tablist" aria-label="Control tabs">
+              {LEFT_TABS.map((t) => (
                 <button
-                  key={tab.id}
+                  key={t.id}
                   type="button"
                   role="tab"
-                  aria-selected={activeTab === tab.id}
-                  className={`tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                  onClick={() => setActiveTab(tab.id)}
+                  aria-selected={leftTab === t.id}
+                  className={`kv-tab ${leftTab === t.id ? 'active' : ''}`}
+                  onClick={() => setLeftTab(t.id)}
                 >
-                  <span className="tab-icon">{tab.icon}</span>
-                  <span className="tab-label">{tab.label}</span>
+                  {t.icon}
+                  <span>{t.label}</span>
                 </button>
               ))}
-            </div>
+            </nav>
 
-            <div className="tab-content">
-              {/* TAB 1: Paired Character Personas */}
-              {activeTab === 'personas' && (
+            <div className="kv-rail-body">
+              {leftTab === 'cast' && (
                 <PersonasPanel
                   activePersonaId={activePersonaId}
+                  avatarMode={avatarMode}
                   linkAvatarAndVoice={linkAvatarAndVoice}
+                  pngConfig={pngConfig}
                   onToggleLink={setLinkAvatarAndVoice}
                   onSelectPersona={handleSelectPersona}
-                  onLoadPortraitPng={(persona) => void handleLoadBuiltInPortrait(persona)}
-                  onOpenVoiceDeck={() => setWorkspaceView('voice')}
-                />
-              )}
-
-              {/* TAB 2: Voice AI (ONNX / DSP / Server Bridge) */}
-              {activeTab === 'voice' && (
-                <VoicePanel
-                  voice={voice}
-                  variant="compact"
-                  onOpenExpanded={() => setWorkspaceView('voice')}
-                />
-              )}
-
-              {/* TAB 3: Avatar Studio (Built-in Customizer, PNGTuber 2D, VRM 3D) */}
-              {activeTab === 'avatar' && (
-                <AvatarPanel
-                  avatarMode={avatarMode}
-                  onSelectMode={setAvatarMode}
-                  appearance={appearance}
-                  onChangeAppearance={handleChangeAppearance}
-                  vrmModelName={vrmModelName}
-                  vrmError={vrmError}
-                  vrmPersisted={vrmPersisted}
+                  onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
                   onBrowseVrm={() => vrmInputRef.current?.click()}
-                  onResetVrm={handleVrmReset}
-                  pngConfig={pngConfig}
-                  pngHasIdle={pngHasIdle}
-                  pngHasTalking={pngHasTalking}
-                  pngHasBlinking={pngHasBlinking}
-                  pngError={pngError}
-                  onBrowsePngSlot={(slot) => {
-                    pngTargetSlotRef.current = slot;
+                  onBrowsePng={() => {
+                    pngTargetSlotRef.current = 'idle';
                     pngInputRef.current?.click();
                   }}
-                  onClearPngSlot={handleClearPngSlot}
-                  onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
-                  onLoadBuiltInPortrait={(persona) => void handleLoadBuiltInPortrait(persona)}
                 />
               )}
 
-              {/* TAB 4: Face Expressions & Unified Voice Lip-Sync */}
-              {activeTab === 'expressions' && (
-                <div className="panel">
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Voice Lip-Sync Router</h3>
-                      <span className={`mini-toggle ${audioLipSync.enabled ? 'on' : ''}`}>
-                        {audioLipSync.sourceLabel}
-                      </span>
-                    </div>
-                    <div className="mic-card">
-                      <div className="mic-meter-row">
-                        <button
-                          type="button"
-                          className={`icon-btn ${audioLipSync.enabled ? 'active' : ''}`}
-                          onClick={() => {
-                            if (audioLipSync.usingExternal) {
-                              setActiveTab('voice');
-                            } else {
-                              audioLipSync.toggle();
-                            }
-                          }}
-                          aria-label={
-                            audioLipSync.usingExternal
-                              ? 'Open Voice controls'
-                              : audioLipSync.enabled
-                                ? 'Disable mic lip-sync'
-                                : 'Enable direct mic lip-sync'
-                          }
-                          title={
-                            audioLipSync.usingExternal
-                              ? 'Driven by KageVox Voice Changer output — click to open Voice controls'
-                              : 'Toggle standalone Direct Mic lip-sync'
-                          }
-                        >
-                          {audioLipSync.enabled ? <MicIcon size={15} /> : <MicOffIcon size={15} />}
-                        </button>
-                        <div className="vu-track" aria-label="Lip-sync audio level">
-                          <div
-                            className="vu-fill"
-                            style={{ width: `${Math.round(audioLipSync.level * 100)}%` }}
-                          />
-                        </div>
-                        <span className="expr-pct">{Math.round(audioLipSync.level * 100)}%</span>
-                      </div>
-                      <p className="panel-hint">
-                        {audioLipSync.usingExternal
-                          ? `Synced automatically to ${audioLipSync.sourceLabel} — HD recordings also capture this converted audio.`
-                          : 'Start Voice Changer for converted-voice lip-sync, or click the mic icon for raw direct mic.'}
-                      </p>
-                      <div className="overlay-controls-grid">
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>Gain</span>
-                            <span>{audioLipSync.sensitivity.toFixed(1)}×</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="0.5"
-                            max="6"
-                            step="0.1"
-                            value={audioLipSync.sensitivity}
-                            style={
-                              {
-                                '--range-pct': `${((audioLipSync.sensitivity - 0.5) / 5.5) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) =>
-                              audioLipSync.setSensitivity(parseFloat(e.target.value))
-                            }
-                          />
-                        </label>
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>Gate</span>
-                            <span>{Math.round(audioLipSync.noiseGate * 100)}%</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="0"
-                            max="0.15"
-                            step="0.005"
-                            value={audioLipSync.noiseGate}
-                            style={
-                              {
-                                '--range-pct': `${(audioLipSync.noiseGate / 0.15) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) => audioLipSync.setNoiseGate(parseFloat(e.target.value))}
-                          />
-                        </label>
-                      </div>
-                      {audioLipSync.error && <p className="vrm-error-text">{audioLipSync.error}</p>}
-                    </div>
-                  </div>
+              {leftTab === 'look' && (
+                <div className="kv-panel">
+                  <AvatarPanel
+                    avatarMode={avatarMode}
+                    onSelectMode={setAvatarMode}
+                    appearance={appearance}
+                    onChangeAppearance={handleChangeAppearance}
+                    vrmModelName={vrmModelName}
+                    vrmError={vrmError}
+                    vrmPersisted={vrmPersisted}
+                    onBrowseVrm={() => vrmInputRef.current?.click()}
+                    onResetVrm={handleVrmReset}
+                    pngConfig={pngConfig}
+                    pngHasIdle={pngHasIdle}
+                    pngHasTalking={pngHasTalking}
+                    pngHasBlinking={pngHasBlinking}
+                    pngError={pngError}
+                    onBrowsePngSlot={(slot) => {
+                      pngTargetSlotRef.current = slot;
+                      pngInputRef.current?.click();
+                    }}
+                    onClearPngSlot={handleClearPngSlot}
+                    onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
+                    onLoadBuiltInPortrait={handleSelectPersona}
+                  />
 
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Emotion Presets</h3>
-                      <button
-                        type="button"
-                        className="link-action"
-                        onClick={vtuber.resetExpression}
-                      >
-                        <RotateCcwIcon size={12} />
-                        Reset
+                  <div className="kv-section">
+                    <div className="kv-section-head">
+                      <span className="kv-label">Expressions</span>
+                      <button type="button" className="kv-link" onClick={vtuber.resetExpression}>
+                        <RotateCcwIcon size={11} /> Reset
                       </button>
                     </div>
-                    <div className="preset-grid cols-3">
-                      {EXPRESSION_PRESETS.map((preset) => {
-                        const isMatch = EXPRESSION_CONTROLS.every(
-                          (c) =>
-                            Math.abs(
-                              (vtuber.expression[c.key] ?? 0) - (preset.values[c.key] ?? 0),
-                            ) < 0.05,
-                        );
-                        return (
-                          <button
-                            key={preset.name}
-                            type="button"
-                            className={`preset-chip ${isMatch ? 'active' : ''}`}
-                            onClick={() => vtuber.setExpression(preset.values)}
-                          >
-                            {preset.name}
-                          </button>
-                        );
-                      })}
+                    <div className="kv-chip-row">
+                      {EXPRESSION_PRESETS.map((preset) => (
+                        <button
+                          key={preset.name}
+                          type="button"
+                          className="kv-chip-btn"
+                          onClick={() => vtuber.setExpression(preset.values)}
+                        >
+                          {preset.name}
+                        </button>
+                      ))}
                     </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Expression Mix</h3>
-                      <span className="section-hint">Keys 1–4</span>
-                    </div>
-                    <div className="expression-list">
+                    <div className="kv-card kv-stack">
                       {EXPRESSION_CONTROLS.map((expr) => {
                         const val = vtuber.expression[expr.key] ?? 0;
-                        const isActive = val > 0.05;
                         return (
-                          <div key={expr.key} className={`expr-card ${isActive ? 'active' : ''}`}>
-                            <div className="expr-card-top">
-                              <div className="expr-meta">
-                                {expr.hotkey && <kbd className="mini-kbd">{expr.hotkey}</kbd>}
-                                <span className="expr-label">{expr.label}</span>
-                              </div>
-                              <div className="expr-actions">
-                                <span className="expr-pct">{Math.round(val * 100)}%</span>
-                                <button
-                                  type="button"
-                                  className={`mini-toggle ${val > 0.5 ? 'on' : ''}`}
-                                  onClick={() =>
-                                    vtuber.setExpression({ [expr.key]: val > 0.5 ? 0 : 1 })
-                                  }
-                                >
-                                  {val > 0.5 ? 'ON' : 'OFF'}
-                                </button>
-                              </div>
-                            </div>
+                          <label key={expr.key} className="kv-slider">
+                            <span className="kv-slider-top">
+                              <span>
+                                {expr.hotkey ? `[${expr.hotkey}] ` : ''}
+                                {expr.label}
+                              </span>
+                              <span className="mono">{Math.round(val * 100)}%</span>
+                            </span>
                             <input
                               type="range"
-                              className="studio-range"
+                              className="kv-range"
                               min="0"
                               max="1"
                               step="0.05"
-                              aria-label={expr.label}
                               value={val}
-                              style={{ '--range-pct': `${val * 100}%` } as React.CSSProperties}
                               onChange={(e) =>
                                 vtuber.setExpression({ [expr.key]: parseFloat(e.target.value) })
                               }
                             />
-                          </div>
+                          </label>
                         );
                       })}
                     </div>
@@ -1933,311 +1535,171 @@ function App() {
                 </div>
               )}
 
-              {/* TAB 5: Stage Camera, Lighting & Backdrops */}
-              {activeTab === 'backgrounds' && (
-                <div className="panel">
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Camera Framing</h3>
-                      <button
-                        type="button"
-                        className="link-action"
-                        onClick={() => setCameraConfig(DEFAULT_STAGE_CAMERA)}
-                      >
-                        <RotateCcwIcon size={12} />
-                        Center
-                      </button>
-                    </div>
-                    <div className="card-box">
-                      <div className="overlay-controls-grid">
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>Zoom</span>
-                            <span>{cameraConfig.zoom.toFixed(2)}×</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="0.5"
-                            max="2.5"
-                            step="0.05"
-                            value={cameraConfig.zoom}
-                            style={
-                              {
-                                '--range-pct': `${((cameraConfig.zoom - 0.5) / 2) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) =>
-                              setCameraConfig((prev) => ({
-                                ...prev,
-                                zoom: parseFloat(e.target.value),
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>3D Orbit</span>
-                            <span>{cameraConfig.orbitYaw}°</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="-45"
-                            max="45"
-                            step="1"
-                            value={cameraConfig.orbitYaw}
-                            style={
-                              {
-                                '--range-pct': `${((cameraConfig.orbitYaw + 45) / 90) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) =>
-                              setCameraConfig((prev) => ({
-                                ...prev,
-                                orbitYaw: parseFloat(e.target.value),
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>Pan X</span>
-                            <span>{Math.round(cameraConfig.offsetX * 100)}%</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="-0.4"
-                            max="0.4"
-                            step="0.02"
-                            value={cameraConfig.offsetX}
-                            style={
-                              {
-                                '--range-pct': `${((cameraConfig.offsetX + 0.4) / 0.8) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) =>
-                              setCameraConfig((prev) => ({
-                                ...prev,
-                                offsetX: parseFloat(e.target.value),
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>Pan Y</span>
-                            <span>{Math.round(cameraConfig.offsetY * 100)}%</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="-0.4"
-                            max="0.4"
-                            step="0.02"
-                            value={cameraConfig.offsetY}
-                            style={
-                              {
-                                '--range-pct': `${((cameraConfig.offsetY + 0.4) / 0.8) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) =>
-                              setCameraConfig((prev) => ({
-                                ...prev,
-                                offsetY: parseFloat(e.target.value),
-                              }))
-                            }
-                          />
-                        </label>
-                      </div>
-                      <p className="panel-hint">
-                        Scroll on stage to zoom, drag to pan, double-click to recenter.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">
-                        <SunIcon size={12} style={{ verticalAlign: -1, marginRight: 4 }} />
-                        3D Studio Lighting
-                      </h3>
-                    </div>
-                    <div className="preset-grid">
-                      {(['studio', 'neon', 'sunset', 'moonlight'] as const).map((presetKey) => (
-                        <button
-                          key={presetKey}
-                          type="button"
-                          className={`preset-chip ${lightingConfig.preset === presetKey ? 'active' : ''}`}
-                          onClick={() => setLightingConfig(LIGHTING_PRESETS[presetKey])}
-                        >
-                          {presetKey[0]!.toUpperCase() + presetKey.slice(1)}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="card-box">
-                      <div className="overlay-controls-grid">
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>Key Light</span>
-                            <span>{lightingConfig.keyIntensity.toFixed(1)}</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="0"
-                            max="2.5"
-                            step="0.1"
-                            value={lightingConfig.keyIntensity}
-                            style={
-                              {
-                                '--range-pct': `${(lightingConfig.keyIntensity / 2.5) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) =>
-                              setLightingConfig((prev) => ({
-                                ...prev,
-                                keyIntensity: parseFloat(e.target.value),
-                              }))
-                            }
-                          />
-                        </label>
-                        <label className="slider-field">
-                          <span className="slider-head">
-                            <span>Rim Light</span>
-                            <span>{lightingConfig.rimIntensity.toFixed(1)}</span>
-                          </span>
-                          <input
-                            type="range"
-                            className="studio-range"
-                            min="0"
-                            max="2.5"
-                            step="0.1"
-                            value={lightingConfig.rimIntensity}
-                            style={
-                              {
-                                '--range-pct': `${(lightingConfig.rimIntensity / 2.5) * 100}%`,
-                              } as React.CSSProperties
-                            }
-                            onChange={(e) =>
-                              setLightingConfig((prev) => ({
-                                ...prev,
-                                rimIntensity: parseFloat(e.target.value),
-                              }))
-                            }
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <h3 className="panel-title">Broadcast &amp; Keying</h3>
-                    <div className="background-grid">
-                      {BACKGROUND_PRESETS.filter((b) => b.group === 'broadcast').map((bg) => (
+              {leftTab === 'stage' && (
+                <div className="kv-panel">
+                  <div className="kv-section">
+                    <span className="kv-label">Stage Backdrops</span>
+                    <div className="kv-bg-grid">
+                      {BACKGROUND_PRESETS.map((bg) => (
                         <button
                           key={bg.label}
                           type="button"
-                          className={`bg-btn ${
+                          className={`kv-bg-tile ${
                             vtuber.background === bg.id && vtuber.backgroundValue === bg.value
                               ? 'active'
                               : ''
                           }`}
                           onClick={() => vtuber.setBackground(bg.id, bg.value)}
                         >
-                          <div
-                            className={`bg-preview ${bg.checker ? 'checker-surface' : ''}`}
+                          <span
+                            className={`kv-bg-swatch ${bg.checker ? 'checker-surface' : ''}`}
                             style={bg.checker ? undefined : { background: bg.preview }}
                           />
-                          <span className="bg-label">{bg.label}</span>
+                          <span className="kv-bg-name">{bg.label}</span>
                         </button>
                       ))}
                     </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <h3 className="panel-title">Studio Gradients</h3>
-                    <div className="background-grid">
-                      {BACKGROUND_PRESETS.filter((b) => b.group === 'studio').map((bg) => (
-                        <button
-                          key={bg.label}
-                          type="button"
-                          className={`bg-btn ${
-                            vtuber.background === bg.id && vtuber.backgroundValue === bg.value
-                              ? 'active'
-                              : ''
-                          }`}
-                          onClick={() => vtuber.setBackground(bg.id, bg.value)}
-                        >
-                          <div className="bg-preview" style={{ background: bg.preview }} />
-                          <span className="bg-label">{bg.label}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <h3 className="panel-title">Custom Color or Image</h3>
-                    <div className="color-picker-row">
-                      <label className="color-swatch-label">
+                    <div className="kv-btn-row">
+                      <label className="kv-color-inline">
                         <input
                           type="color"
-                          className="color-input"
                           value={customColor}
                           onChange={(e) => {
                             setCustomColor(e.target.value);
                             vtuber.setBackground('gradient', e.target.value);
                           }}
                         />
-                        <span className="color-hex">{customColor.toUpperCase()}</span>
+                        <span className="mono">{customColor.toUpperCase()}</span>
                       </label>
                       <button
                         type="button"
-                        className="btn-secondary compact-btn"
-                        onClick={() => vtuber.setBackground('gradient', customColor)}
-                      >
-                        Apply
-                      </button>
-                    </div>
-                    <div className="vrm-card-actions">
-                      <button
-                        type="button"
-                        className="btn-secondary icon-label-btn"
+                        className="kv-btn flex-1"
                         onClick={() => bgImageInputRef.current?.click()}
                       >
-                        <ImageIcon size={14} />
-                        <span>
-                          {isImageBg ? 'Replace Background Image' : 'Upload Background Image'}
-                        </span>
+                        <ImageIcon size={13} />
+                        <span>{isImageBg ? 'Swap BG Image' : 'BG Image'}</span>
                       </button>
-                      {isImageBg && (
+                    </div>
+                  </div>
+
+                  <div className="kv-section">
+                    <div className="kv-section-head">
+                      <span className="kv-label">Camera Framing</span>
+                      <button
+                        type="button"
+                        className="kv-link"
+                        onClick={() => setCameraConfig(DEFAULT_STAGE_CAMERA)}
+                      >
+                        Center
+                      </button>
+                    </div>
+                    <div className="kv-card kv-grid-2">
+                      <label className="kv-slider">
+                        <span className="kv-slider-top">
+                          <span>Zoom</span>
+                          <span className="mono">{cameraConfig.zoom.toFixed(2)}×</span>
+                        </span>
+                        <input
+                          type="range"
+                          className="kv-range"
+                          min="0.5"
+                          max="2.5"
+                          step="0.05"
+                          value={cameraConfig.zoom}
+                          onChange={(e) =>
+                            setCameraConfig((p) => ({ ...p, zoom: parseFloat(e.target.value) }))
+                          }
+                        />
+                      </label>
+                      <label className="kv-slider">
+                        <span className="kv-slider-top">
+                          <span>3D Orbit</span>
+                          <span className="mono">{cameraConfig.orbitYaw}°</span>
+                        </span>
+                        <input
+                          type="range"
+                          className="kv-range"
+                          min="-45"
+                          max="45"
+                          step="1"
+                          value={cameraConfig.orbitYaw}
+                          onChange={(e) =>
+                            setCameraConfig((p) => ({ ...p, orbitYaw: parseFloat(e.target.value) }))
+                          }
+                        />
+                      </label>
+                      <label className="kv-slider">
+                        <span className="kv-slider-top">
+                          <span>Pan X</span>
+                          <span className="mono">{Math.round(cameraConfig.offsetX * 100)}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          className="kv-range"
+                          min="-0.4"
+                          max="0.4"
+                          step="0.02"
+                          value={cameraConfig.offsetX}
+                          onChange={(e) =>
+                            setCameraConfig((p) => ({ ...p, offsetX: parseFloat(e.target.value) }))
+                          }
+                        />
+                      </label>
+                      <label className="kv-slider">
+                        <span className="kv-slider-top">
+                          <span>Pan Y</span>
+                          <span className="mono">{Math.round(cameraConfig.offsetY * 100)}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          className="kv-range"
+                          min="-0.4"
+                          max="0.4"
+                          step="0.02"
+                          value={cameraConfig.offsetY}
+                          onChange={(e) =>
+                            setCameraConfig((p) => ({ ...p, offsetY: parseFloat(e.target.value) }))
+                          }
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="kv-section">
+                    <span className="kv-label">3D Lighting</span>
+                    <div className="kv-chip-row">
+                      {(['studio', 'neon', 'sunset', 'moonlight'] as const).map((k) => (
+                        <button
+                          key={k}
+                          type="button"
+                          className={`kv-chip-btn ${lightingConfig.preset === k ? 'on' : ''}`}
+                          onClick={() => setLightingConfig(LIGHTING_PRESETS[k])}
+                        >
+                          {k[0]!.toUpperCase() + k.slice(1)}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="kv-section">
+                    <div className="kv-section-head">
+                      <span className="kv-label">Overlays ({vtuber.overlays.length})</span>
+                      {vtuber.overlays.length > 0 && (
                         <button
                           type="button"
-                          className="btn-ghost"
-                          onClick={() =>
-                            vtuber.setBackground('gradient', BACKGROUND_PRESETS[4]!.value)
-                          }
+                          className="kv-link"
+                          onClick={() => vtuber.setOverlays([])}
                         >
                           Clear
                         </button>
                       )}
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 6: Overlays */}
-              {activeTab === 'overlays' && (
-                <div className="panel">
-                  <div className="panel-section">
-                    <h3 className="panel-title">Add Layer</h3>
-                    <div className="overlay-add-stack">
-                      <div className="overlay-text-form">
+                    <div className="kv-card kv-stack">
+                      <div className="kv-btn-row">
                         <input
                           type="text"
-                          className="overlay-text-input"
-                          placeholder="Add stream text label..."
+                          className="kv-input flex-1"
+                          placeholder="Add stream label..."
                           maxLength={40}
                           value={newOverlayText}
                           onChange={(e) => setNewOverlayText(e.target.value)}
@@ -2247,25 +1709,19 @@ function App() {
                         />
                         <button
                           type="button"
-                          className="btn-secondary overlay-add-btn"
+                          className="kv-btn"
                           disabled={!newOverlayText.trim()}
                           onClick={addTextOverlay}
                         >
                           Add
                         </button>
                       </div>
-
-                      <div
-                        className="emoji-picker-row"
-                        role="group"
-                        aria-label="Quick emoji stickers"
-                      >
+                      <div className="kv-emoji-row">
                         {QUICK_EMOJIS.map((emoji) => (
                           <button
                             key={emoji}
                             type="button"
-                            className="emoji-chip"
-                            title={`Add ${emoji} overlay`}
+                            className="kv-emoji-btn"
                             onClick={() =>
                               vtuber.addOverlay({
                                 id: `overlay-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -2283,7 +1739,6 @@ function App() {
                           </button>
                         ))}
                       </div>
-
                       <input
                         ref={overlayImageInputRef}
                         type="file"
@@ -2300,8 +1755,8 @@ function App() {
                                 id: `overlay-${Date.now()}`,
                                 type: 'image',
                                 content: reader.result,
-                                x: 0.18,
-                                y: 0.18,
+                                x: 0.2,
+                                y: 0.2,
                                 scale: 1,
                                 rotation: 0,
                                 opacity: 1,
@@ -2313,328 +1768,24 @@ function App() {
                       />
                       <button
                         type="button"
-                        className="btn-secondary icon-label-btn"
+                        className="kv-btn"
                         onClick={() => overlayImageInputRef.current?.click()}
                       >
-                        <ImageIcon size={14} />
-                        <span>Import Image Layer</span>
+                        <ImageIcon size={13} />
+                        <span>Add Image Sticker</span>
                       </button>
-                    </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Active Layers ({vtuber.overlays.length})</h3>
-                      {vtuber.overlays.length > 0 && (
-                        <button
-                          type="button"
-                          className="link-action danger"
-                          onClick={() => vtuber.setOverlays([])}
-                        >
-                          Clear All
-                        </button>
-                      )}
-                    </div>
-
-                    {vtuber.overlays.length === 0 ? (
-                      <div className="empty-card">
-                        No active overlays. Add text, an emoji sticker, or a transparent PNG above.
-                      </div>
-                    ) : (
-                      <div className="overlay-list">
-                        {vtuber.overlays.map((item) => (
-                          <div key={item.id} className="overlay-item">
-                            <div className="overlay-item-header">
-                              <div className="overlay-preview">
-                                {item.type === 'emoji' ? (
-                                  <span className="overlay-emoji">{item.content}</span>
-                                ) : item.type === 'image' && item.content ? (
-                                  <img
-                                    className="overlay-thumb"
-                                    src={item.content}
-                                    alt="Overlay layer"
-                                  />
-                                ) : (
-                                  <span className="overlay-type-badge">TXT</span>
-                                )}
-                              </div>
-                              <div className="overlay-item-title">
-                                <span className="overlay-name">
-                                  {item.type === 'image' ? 'Image Layer' : item.content}
-                                </span>
-                                <span className="overlay-kind">{item.type}</span>
-                              </div>
-                              <button
-                                type="button"
-                                className="btn-icon danger"
-                                aria-label="Remove overlay"
-                                onClick={() => vtuber.removeOverlay(item.id)}
-                              >
-                                <TrashIcon size={13} />
-                              </button>
-                            </div>
-
-                            <div className="overlay-controls-grid">
-                              <label className="slider-field">
-                                <span className="slider-head">
-                                  <span>Pos X</span>
-                                  <span>{Math.round(item.x * 100)}%</span>
-                                </span>
-                                <input
-                                  type="range"
-                                  className="studio-range"
-                                  min="0.05"
-                                  max="0.95"
-                                  step="0.02"
-                                  value={item.x}
-                                  style={
-                                    {
-                                      '--range-pct': `${((item.x - 0.05) / 0.9) * 100}%`,
-                                    } as React.CSSProperties
-                                  }
-                                  onChange={(e) =>
-                                    vtuber.updateOverlay(item.id, {
-                                      x: parseFloat(e.target.value),
-                                    })
-                                  }
-                                />
-                              </label>
-                              <label className="slider-field">
-                                <span className="slider-head">
-                                  <span>Pos Y</span>
-                                  <span>{Math.round(item.y * 100)}%</span>
-                                </span>
-                                <input
-                                  type="range"
-                                  className="studio-range"
-                                  min="0.05"
-                                  max="0.95"
-                                  step="0.02"
-                                  value={item.y}
-                                  style={
-                                    {
-                                      '--range-pct': `${((item.y - 0.05) / 0.9) * 100}%`,
-                                    } as React.CSSProperties
-                                  }
-                                  onChange={(e) =>
-                                    vtuber.updateOverlay(item.id, {
-                                      y: parseFloat(e.target.value),
-                                    })
-                                  }
-                                />
-                              </label>
-                              <label className="slider-field">
-                                <span className="slider-head">
-                                  <span>Scale</span>
-                                  <span>{item.scale.toFixed(1)}×</span>
-                                </span>
-                                <input
-                                  type="range"
-                                  className="studio-range"
-                                  min="0.4"
-                                  max="3"
-                                  step="0.1"
-                                  value={item.scale}
-                                  style={
-                                    {
-                                      '--range-pct': `${((item.scale - 0.4) / 2.6) * 100}%`,
-                                    } as React.CSSProperties
-                                  }
-                                  onChange={(e) =>
-                                    vtuber.updateOverlay(item.id, {
-                                      scale: parseFloat(e.target.value),
-                                    })
-                                  }
-                                />
-                              </label>
-                              <label className="slider-field">
-                                <span className="slider-head">
-                                  <span>Opacity</span>
-                                  <span>{Math.round(item.opacity * 100)}%</span>
-                                </span>
-                                <input
-                                  type="range"
-                                  className="studio-range"
-                                  min="0"
-                                  max="1"
-                                  step="0.05"
-                                  value={item.opacity}
-                                  style={
-                                    {
-                                      '--range-pct': `${item.opacity * 100}%`,
-                                    } as React.CSSProperties
-                                  }
-                                  onChange={(e) =>
-                                    vtuber.updateOverlay(item.id, {
-                                      opacity: parseFloat(e.target.value),
-                                    })
-                                  }
-                                />
-                              </label>
-                              <label className="slider-field span-2">
-                                <span className="slider-head">
-                                  <span>Rotation</span>
-                                  <span>{item.rotation}°</span>
-                                </span>
-                                <input
-                                  type="range"
-                                  className="studio-range"
-                                  min="-180"
-                                  max="180"
-                                  step="5"
-                                  value={item.rotation}
-                                  style={
-                                    {
-                                      '--range-pct': `${((item.rotation + 180) / 360) * 100}%`,
-                                    } as React.CSSProperties
-                                  }
-                                  onChange={(e) =>
-                                    vtuber.updateOverlay(item.id, {
-                                      rotation: parseFloat(e.target.value),
-                                    })
-                                  }
-                                />
-                              </label>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* TAB 7: Saved Scene Profiles (Avatar + Voice) & Editable Hotkeys */}
-              {activeTab === 'hotkeys' && (
-                <div className="panel">
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Scene Profiles (Avatar + Voice)</h3>
-                      <button
-                        type="button"
-                        className="link-action"
-                        onClick={() => profileImportRef.current?.click()}
-                      >
-                        <UploadIcon size={12} />
-                        Import JSON
-                      </button>
-                    </div>
-                    <div className="overlay-text-form">
-                      <input
-                        type="text"
-                        className="overlay-text-input"
-                        placeholder="Profile name (e.g. Yae Stream)"
-                        maxLength={48}
-                        value={newProfileName}
-                        onChange={(e) => setNewProfileName(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') handleSaveProfile();
-                        }}
-                      />
-                      <button
-                        type="button"
-                        className="btn-secondary overlay-add-btn icon-label-btn"
-                        onClick={handleSaveProfile}
-                      >
-                        <SaveIcon size={13} />
-                        Save
-                      </button>
-                    </div>
-                    {profileNotice && <p className="profile-notice">{profileNotice}</p>}
-                    {profiles.length === 0 ? (
-                      <div className="empty-card">
-                        Save your Avatar style, Voice Persona, DSP preset, backdrop, lighting,
-                        camera framing, and expressions as reusable KageVox scenes.
-                      </div>
-                    ) : (
-                      <div className="profile-list">
-                        {profiles.map((prof) => (
-                          <div key={prof.id} className="profile-row">
-                            <button
-                              type="button"
-                              className="profile-load-btn"
-                              onClick={() => {
-                                applyStudioProfile(prof.data);
-                                setProfileNotice(`Loaded "${prof.name}"`);
-                                window.setTimeout(() => setProfileNotice(null), 1800);
-                              }}
-                            >
-                              <span className="profile-name">{prof.name}</span>
-                              <span className="profile-meta">
-                                {prof.data.camera.zoom.toFixed(1)}× · {prof.data.lighting.preset}
-                                {prof.data.voice?.personaId ? ` · ${prof.data.voice.personaId}` : ''}
-                              </span>
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-icon"
-                              title="Export profile JSON"
-                              aria-label={`Export ${prof.name}`}
-                              onClick={() => handleExportProfile(prof.name, prof.data)}
-                            >
-                              <DownloadIcon size={13} />
-                            </button>
-                            <button
-                              type="button"
-                              className="btn-icon danger"
-                              title="Delete profile"
-                              aria-label={`Delete ${prof.name}`}
-                              onClick={() => deleteProfile(prof.id)}
-                            >
-                              <TrashIcon size={13} />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Avatar Hotkeys (Click to Rebind)</h3>
-                      <button
-                        type="button"
-                        className="link-action"
-                        onClick={() => {
-                          setRebindingAction(null);
-                          vtuber.resetHotkeys();
-                        }}
-                      >
-                        <RotateCcwIcon size={12} />
-                        Defaults
-                      </button>
-                    </div>
-                    <div className="hotkey-list">
-                      {vtuber.hotkeys.map((hk) => {
-                        const isListening = rebindingAction === hk.action;
-                        return (
-                          <div key={hk.action} className="hotkey-row">
-                            <span className="hotkey-action">{hk.label}</span>
-                            <button
-                              type="button"
-                              className={`hotkey-bind-btn ${isListening ? 'listening' : ''}`}
-                              onClick={() => setRebindingAction(isListening ? null : hk.action)}
-                              title="Click then press a key to rebind (Esc to cancel)"
-                            >
-                              {isListening
-                                ? 'Press key...'
-                                : hk.key === ' '
-                                  ? 'Space'
-                                  : hk.key.toUpperCase()}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <h3 className="panel-title">Studio &amp; Voice Shortcuts</h3>
-                    <div className="hotkey-list">
-                      {STUDIO_SHORTCUTS.map((item) => (
-                        <div key={item.key} className="hotkey-row">
-                          <span className="hotkey-action">{item.label}</span>
-                          <kbd>{item.key}</kbd>
+                      {vtuber.overlays.map((item) => (
+                        <div key={item.id} className="kv-slot-row">
+                          <span className="kv-slot-name">
+                            {item.type === 'image' ? 'Image Layer' : item.content}
+                          </span>
+                          <button
+                            type="button"
+                            className="kv-chip-btn danger"
+                            onClick={() => vtuber.removeOverlay(item.id)}
+                          >
+                            <TrashIcon size={11} />
+                          </button>
                         </div>
                       ))}
                     </div>
@@ -2642,170 +1793,157 @@ function App() {
                 </div>
               )}
 
-              {/* TAB 8: Setup, Tracking Calibration & Camera Hardware */}
-              {activeTab === 'settings' && (
-                <div className="panel">
-                  <div className="panel-section">
-                    <div className="section-header">
-                      <h3 className="panel-title">Tracking Calibration &amp; Motion</h3>
+              {leftTab === 'setup' && (
+                <div className="kv-panel">
+                  <div className="kv-section">
+                    <div className="kv-section-head">
+                      <span className="kv-label">Scene Profiles</span>
+                      <button
+                        type="button"
+                        className="kv-link"
+                        onClick={() => profileImportRef.current?.click()}
+                      >
+                        Import
+                      </button>
+                    </div>
+                    <div className="kv-card kv-stack">
+                      <div className="kv-btn-row">
+                        <input
+                          type="text"
+                          className="kv-input flex-1"
+                          placeholder="Scene name..."
+                          maxLength={48}
+                          value={newProfileName}
+                          onChange={(e) => setNewProfileName(e.target.value)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter') handleSaveProfile();
+                          }}
+                        />
+                        <button type="button" className="kv-btn primary" onClick={handleSaveProfile}>
+                          <SaveIcon size={12} />
+                          <span>Save</span>
+                        </button>
+                      </div>
+                      {profileNotice && <span className="kv-tag ok">{profileNotice}</span>}
+                      {profiles.map((prof) => (
+                        <div key={prof.id} className="kv-slot-row">
+                          <button
+                            type="button"
+                            className="kv-link"
+                            onClick={() => applyStudioProfile(prof.data)}
+                          >
+                            {prof.name}
+                          </button>
+                          <div className="kv-chip-row">
+                            <button
+                              type="button"
+                              className="kv-chip-btn"
+                              onClick={() => handleExportProfile(prof.name, prof.data)}
+                            >
+                              <DownloadIcon size={11} />
+                            </button>
+                            <button
+                              type="button"
+                              className="kv-chip-btn danger"
+                              onClick={() => deleteProfile(prof.id)}
+                            >
+                              <TrashIcon size={11} />
+                            </button>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="kv-section">
+                    <div className="kv-section-head">
+                      <span className="kv-label">Camera &amp; Tracking</span>
                       {hasCalibration && (
-                        <button
-                          type="button"
-                          className="link-action"
-                          onClick={handleResetCalibration}
-                        >
-                          Clear Zero
+                        <button type="button" className="kv-link" onClick={handleResetCalibration}>
+                          Reset Zero
                         </button>
                       )}
                     </div>
-                    <div className="card-box">
-                      <button
-                        type="button"
-                        className={`ctrl-btn ${calibratedFlash ? 'active' : ''}`}
-                        onClick={handleCalibrate}
-                      >
-                        <TargetIcon size={14} />
-                        <span>
-                          {calibratedFlash
-                            ? 'Neutral Pose Calibrated!'
-                            : hasCalibration
-                              ? 'Re-Calibrate Center (C)'
-                              : 'Calibrate Neutral Pose (C)'}
-                        </span>
+                    <div className="kv-card kv-stack">
+                      <button type="button" className="kv-btn" onClick={handleCalibrate}>
+                        <TargetIcon size={13} />
+                        <span>{calibratedFlash ? 'Centered!' : 'Calibrate Neutral Pose (C)'}</span>
                       </button>
 
-                      <div className="overlay-controls-grid" style={{ marginTop: 10 }}>
-                        <label className="slider-field">
-                          <span className="slider-head">
+                      <div className="kv-grid-2">
+                        <label className="kv-slider">
+                          <span className="kv-slider-top">
                             <span>Sensitivity</span>
-                            <span>{trackingTuning.headSensitivity.toFixed(2)}×</span>
+                            <span className="mono">{trackingTuning.headSensitivity.toFixed(1)}×</span>
                           </span>
                           <input
                             type="range"
-                            className="studio-range"
+                            className="kv-range"
                             min="0.3"
                             max="2.0"
                             step="0.05"
                             value={trackingTuning.headSensitivity}
-                            style={
-                              {
-                                '--range-pct': `${((trackingTuning.headSensitivity - 0.3) / 1.7) * 100}%`,
-                              } as React.CSSProperties
-                            }
                             onChange={(e) =>
-                              setTrackingTuning((prev) => ({
-                                ...prev,
+                              setTrackingTuning((p) => ({
+                                ...p,
                                 headSensitivity: parseFloat(e.target.value),
                               }))
                             }
                           />
                         </label>
-                        <label className="slider-field">
-                          <span className="slider-head">
+                        <label className="kv-slider">
+                          <span className="kv-slider-top">
                             <span>Smoothing</span>
-                            <span>{Math.round(trackingTuning.smoothing * 100)}%</span>
+                            <span className="mono">{Math.round(trackingTuning.smoothing * 100)}%</span>
                           </span>
                           <input
                             type="range"
-                            className="studio-range"
+                            className="kv-range"
                             min="0"
                             max="0.9"
                             step="0.05"
                             value={trackingTuning.smoothing}
-                            style={
-                              {
-                                '--range-pct': `${(trackingTuning.smoothing / 0.9) * 100}%`,
-                              } as React.CSSProperties
-                            }
                             onChange={(e) =>
-                              setTrackingTuning((prev) => ({
-                                ...prev,
+                              setTrackingTuning((p) => ({
+                                ...p,
                                 smoothing: parseFloat(e.target.value),
                               }))
                             }
                           />
                         </label>
                       </div>
-                    </div>
 
-                    <div className="setting-group">
-                      <div className="setting-row">
-                        <span>Auto-Blink</span>
-                        <label className="toggle">
-                          <input
-                            type="checkbox"
-                            checked={trackingTuning.autoBlink}
-                            onChange={(e) =>
-                              setTrackingTuning((prev) => ({
-                                ...prev,
-                                autoBlink: e.target.checked,
-                              }))
-                            }
-                          />
-                          <span className="toggle-slider" />
-                        </label>
-                      </div>
-                      <div className="setting-row">
-                        <span>Idle Breathing</span>
-                        <label className="toggle">
-                          <input
-                            type="checkbox"
-                            checked={trackingTuning.idleBreathing}
-                            onChange={(e) =>
-                              setTrackingTuning((prev) => ({
-                                ...prev,
-                                idleBreathing: e.target.checked,
-                              }))
-                            }
-                          />
-                          <span className="toggle-slider" />
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <h3 className="panel-title">Camera &amp; Inference</h3>
-                    <div className="setting-group">
-                      <div className="setting-row stacked">
-                        <div className="setting-label-row">
-                          <span>Camera Source</span>
-                          <button
-                            type="button"
-                            className="link-action"
-                            onClick={() => void vtuber.refreshCameras()}
-                            title="Refresh camera list"
-                          >
-                            <RefreshIcon size={12} />
-                            Refresh
-                          </button>
-                        </div>
-                        <select
-                          className="setting-select full"
-                          value={settings.deviceId ?? ''}
-                          onChange={(e) => restartWith({ deviceId: e.target.value || null })}
+                      <div className="kv-section-head">
+                        <span className="kv-mini-val">Camera Source</span>
+                        <button
+                          type="button"
+                          className="kv-link"
+                          onClick={() => void vtuber.refreshCameras()}
                         >
-                          <option value="">Default Webcam</option>
-                          {vtuber.cameras.map((cam, i) => (
-                            <option key={cam.deviceId} value={cam.deviceId}>
-                              {cam.label || `Camera ${i + 1}`}
-                            </option>
-                          ))}
-                        </select>
+                          <RefreshIcon size={11} /> Refresh
+                        </button>
                       </div>
+                      <select
+                        className="kv-select"
+                        value={settings.deviceId ?? ''}
+                        onChange={(e) => restartWith({ deviceId: e.target.value || null })}
+                      >
+                        <option value="">Default Webcam</option>
+                        {vtuber.cameras.map((cam, i) => (
+                          <option key={cam.deviceId} value={cam.deviceId}>
+                            {cam.label || `Camera ${i + 1}`}
+                          </option>
+                        ))}
+                      </select>
 
-                      <div className="setting-row">
-                        <span>Delegate</span>
-                        <div
-                          className="segmented-control"
-                          role="group"
-                          aria-label="Inference delegate"
-                        >
+                      <div className="kv-slot-row">
+                        <span className="kv-slot-name">Delegate</span>
+                        <div className="kv-seg compact">
                           {(['GPU', 'CPU'] as const).map((del) => (
                             <button
                               key={del}
                               type="button"
-                              className={`seg-btn ${settings.delegate === del ? 'active' : ''}`}
+                              className={`kv-seg-btn ${settings.delegate === del ? 'active' : ''}`}
                               onClick={() => restartWith({ delegate: del })}
                             >
                               {del}
@@ -2814,14 +1952,14 @@ function App() {
                         </div>
                       </div>
 
-                      <div className="setting-row">
-                        <span>Target FPS</span>
-                        <div className="segmented-control" role="group" aria-label="Max FPS">
+                      <div className="kv-slot-row">
+                        <span className="kv-slot-name">Max FPS</span>
+                        <div className="kv-seg compact">
                           {MAX_FPS_CHOICES.map((fps) => (
                             <button
                               key={fps}
                               type="button"
-                              className={`seg-btn ${settings.maxFps === fps ? 'active' : ''}`}
+                              className={`kv-seg-btn ${settings.maxFps === fps ? 'active' : ''}`}
                               onClick={() => {
                                 if (isMaxFps(fps)) updateSettings({ maxFps: fps });
                               }}
@@ -2832,78 +1970,96 @@ function App() {
                         </div>
                       </div>
 
-                      <div className="setting-row">
-                        <span>
-                          Worker Thread
-                          <span
-                            className={`worker-indicator ${vtuber.useWorker ? 'active' : ''}`}
-                            title={
-                              vtuber.useWorker
-                                ? 'Off-thread pose extraction active'
-                                : 'Main-thread extraction'
+                      <div className="kv-check-row">
+                        <label className="kv-check">
+                          <input
+                            type="checkbox"
+                            checked={trackingTuning.autoBlink}
+                            onChange={(e) =>
+                              setTrackingTuning((p) => ({ ...p, autoBlink: e.target.checked }))
                             }
                           />
-                        </span>
-                        <label className="toggle">
+                          <span>Auto-Blink</span>
+                        </label>
+                        <label className="kv-check">
+                          <input
+                            type="checkbox"
+                            checked={trackingTuning.idleBreathing}
+                            onChange={(e) =>
+                              setTrackingTuning((p) => ({ ...p, idleBreathing: e.target.checked }))
+                            }
+                          />
+                          <span>Breathing</span>
+                        </label>
+                        <label className="kv-check">
                           <input
                             type="checkbox"
                             checked={vtuber.useWorker}
                             onChange={(e) => vtuber.setUseWorker(e.target.checked)}
                           />
-                          <span className="toggle-slider" />
+                          <span>Worker</span>
                         </label>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="panel-section">
-                    <h3 className="panel-title">Studio Preferences</h3>
-                    <div className="setting-group">
-                      <div className="setting-row">
-                        <span>Canvas Debug Readout</span>
-                        <label className="toggle">
-                          <input
-                            type="checkbox"
-                            checked={settings.showDebug}
-                            onChange={(e) => updateSettings({ showDebug: e.target.checked })}
-                          />
-                          <span className="toggle-slider" />
-                        </label>
-                      </div>
-                      <div className="setting-row">
-                        <span>Auto-Start Camera</span>
-                        <label className="toggle">
-                          <input
-                            type="checkbox"
-                            checked={settings.autoStart}
-                            onChange={(e) => updateSettings({ autoStart: e.target.checked })}
-                          />
-                          <span className="toggle-slider" />
-                        </label>
-                      </div>
-                      <div className="setting-row">
-                        <span>Transparency Grid</span>
-                        <label className="toggle">
+                        <label className="kv-check">
                           <input
                             type="checkbox"
                             checked={showChecker}
                             onChange={(e) => setShowChecker(e.target.checked)}
                           />
-                          <span className="toggle-slider" />
+                          <span>Alpha Grid</span>
                         </label>
                       </div>
                     </div>
                   </div>
 
-                  <div className="panel-section">
-                    <h3 className="panel-title">Local Desktop Suite</h3>
-                    <div className="card-box">
-                      <div className="vc-cmd-box mono">$ bash start_kagevox.sh</div>
-                      <div className="vc-cmd-box mono">&gt; start_kagevox.bat</div>
-                      <p className="panel-hint">
-                        Runs both the local Python AI Voice Server (:18888) and EasyVtuber Desktop
-                        Engine (:8000 / Virtual Cam).
-                      </p>
+                  <div className="kv-section">
+                    <span className="kv-label">Lip-Sync Envelope Tuning</span>
+                    <div className="kv-card kv-grid-2">
+                      <label className="kv-slider">
+                        <span className="kv-slider-top">
+                          <span>Gain</span>
+                          <span className="mono">{audioLipSync.sensitivity.toFixed(1)}×</span>
+                        </span>
+                        <input
+                          type="range"
+                          className="kv-range"
+                          min="0.5"
+                          max="6"
+                          step="0.1"
+                          value={audioLipSync.sensitivity}
+                          onChange={(e) => audioLipSync.setSensitivity(parseFloat(e.target.value))}
+                        />
+                      </label>
+                      <label className="kv-slider">
+                        <span className="kv-slider-top">
+                          <span>Gate</span>
+                          <span className="mono">{Math.round(audioLipSync.noiseGate * 100)}%</span>
+                        </span>
+                        <input
+                          type="range"
+                          className="kv-range"
+                          min="0"
+                          max="0.15"
+                          step="0.005"
+                          value={audioLipSync.noiseGate}
+                          onChange={(e) => audioLipSync.setNoiseGate(parseFloat(e.target.value))}
+                        />
+                      </label>
+                    </div>
+                  </div>
+
+                  <div className="kv-section">
+                    <span className="kv-label">Shortcuts &amp; Local CLI</span>
+                    <div className="kv-card kv-stack">
+                      <div className="kv-shortcut-grid">
+                        {STUDIO_SHORTCUTS.map((s) => (
+                          <div key={s.key} className="kv-shortcut-item">
+                            <span>{s.label}</span>
+                            <kbd>{s.key}</kbd>
+                          </div>
+                        ))}
+                      </div>
+                      <div className="kv-cmd mono">$ bash start_kagevox.sh</div>
+                      <div className="kv-cmd mono">&gt; start_kagevox.bat</div>
                     </div>
                   </div>
                 </div>
@@ -2912,37 +2068,47 @@ function App() {
           </aside>
         )}
 
-        {/* Center Broadcast Stage OR Expanded Voice Deck */}
+        {/* CENTER STAGE (OR FULL-WIDTH VOICE LAB + LIVE MINI AVATAR PIP) */}
         <main
           ref={stageContainerRef}
-          className={`viewport ${workspaceView === 'voice' ? 'voice-deck-viewport' : ''}`}
+          className={`kv-stage-area ${viewMode === 'voice' ? 'voice-lab' : ''}`}
           onDragOver={handleStageDragOver}
           onDragLeave={handleStageDragLeave}
           onDrop={handleStageDrop}
         >
           {cleanMode && (
-            <button type="button" className="exit-clean-pill" onClick={() => setCleanMode(false)}>
+            <button type="button" className="kv-exit-clean" onClick={() => setCleanMode(false)}>
               <EyeIcon size={14} />
               <span>Exit Clean Mode (Esc)</span>
             </button>
           )}
 
-          {workspaceView === 'voice' && !cleanMode && (
-            <div className="voice-deck-scroll">
-              <div className="voice-deck-inner">
-                <VoicePanel voice={voice} variant="expanded" />
+          {viewMode === 'voice' && !cleanMode && (
+            <div className="kv-lab-scroll">
+              <div className="kv-lab-inner">
+                <VoicePanel
+                  voice={voice}
+                  variant="expanded"
+                  lipSyncLabel={audioLipSync.usingExternal ? 'Synced -> Avatar' : audioLipSync.sourceLabel}
+                  lipSyncSynced={audioLipSync.usingExternal}
+                />
               </div>
             </div>
           )}
 
-          <div
-            className={`stage-column ${workspaceView === 'voice' && !cleanMode ? 'mini-stage-pip' : ''}`}
-          >
+          <div className={`kv-stage-stack ${viewMode === 'voice' && !cleanMode ? 'pip-mode' : ''}`}>
             <div
-              className={`render-canvas-wrapper ${showTransparentGrid ? 'checker-surface' : ''} ${
+              className={`kv-canvas-frame ${showTransparentGrid ? 'checker-surface' : ''} ${
                 isDraggingAsset ? 'dragging' : ''
               }`}
-              style={showTransparentGrid ? undefined : { background: backgroundStyle }}
+              style={
+                showTransparentGrid
+                  ? undefined
+                  : {
+                      background: backgroundStyle,
+                      '--stage-accent': activePersona.accentHex,
+                    } as React.CSSProperties
+              }
               onWheel={handleStageWheel}
               onPointerDown={handleStagePointerDown}
               onPointerMove={handleStagePointerMove}
@@ -2963,37 +2129,31 @@ function App() {
               <canvas ref={overlayCanvasRef} className="overlay-canvas" />
 
               {isDraggingAsset && (
-                <div className="drop-overlay">
+                <div className="kv-drop-zone">
                   <UploadIcon size={28} />
-                  <span>Drop a .vrm 3D model or .png avatar</span>
+                  <span>Drop .vrm 3D model or .png / .webp avatar</span>
                 </div>
               )}
 
-              {!cleanMode && workspaceView !== 'voice' && cameraBooting && (
-                <div className="stage-toast" role="status" aria-live="polite">
-                  <div className="stage-toast-spinner" />
-                  <div className="stage-toast-body">
-                    <span className="stage-toast-text">{vtuber.status}</span>
-                    <div className="progress-bar compact">
-                      <div className="progress-fill" style={{ width: `${vtuber.progress}%` }} />
-                    </div>
-                  </div>
-                  <button type="button" className="mini-toggle" onClick={stopCamera}>
+              {!cleanMode && viewMode === 'studio' && cameraBooting && (
+                <div className="kv-stage-toast" role="status">
+                  <span>{vtuber.status}</span>
+                  <button type="button" className="kv-chip-btn" onClick={stopCamera}>
                     Cancel
                   </button>
                 </div>
               )}
 
               {!cleanMode &&
-                workspaceView !== 'voice' &&
+                viewMode === 'studio' &&
                 !cameraBooting &&
                 (visibleCameraError ||
                   vtuber.trackingError ||
                   stageRecorder.error ||
                   popout.error) && (
-                  <div className="stage-toast error" role="status">
-                    <AlertTriangleIcon size={15} />
-                    <span className="stage-toast-text">
+                  <div className="kv-stage-toast error" role="status">
+                    <AlertTriangleIcon size={14} />
+                    <span>
                       {stageRecorder.error ??
                         popout.error ??
                         visibleCameraError ??
@@ -3001,80 +2161,58 @@ function App() {
                     </span>
                     {visibleCameraError && (
                       <>
-                        <button type="button" className="mini-toggle on" onClick={startTracking}>
+                        <button type="button" className="kv-chip-btn on" onClick={startTracking}>
                           Retry
                         </button>
                         <button
                           type="button"
-                          className="perf-close"
-                          aria-label="Dismiss message"
+                          className="kv-chip-btn"
                           onClick={() => setDismissedError(vtuber.error)}
                         >
-                          <XIcon size={12} />
+                          <XIcon size={11} />
                         </button>
                       </>
                     )}
                   </div>
                 )}
 
-              {/* Subtle Stage HUD */}
               {!cleanMode && (
-                <div className="viewport-hud">
-                  <div className="hud-left-group">
-                    <div className="hud-pill">
-                      <span
-                        className={`hud-dot ${
-                          vtuber.isLoaded
-                            ? vtuber.isTracking
-                              ? 'active'
-                              : ''
-                            : audioLipSync.enabled
-                              ? 'active'
-                              : ''
-                        }`}
-                      />
-                      <span>
-                        {vtuber.isLoaded
-                          ? vtuber.isTracking
-                            ? 'LIVE'
-                            : 'PAUSED'
-                          : audioLipSync.usingExternal
-                            ? 'VOICE SYNC'
-                            : audioLipSync.enabled
-                              ? 'MIC MODE'
-                              : 'PREVIEW'}
-                      </span>
-                    </div>
-                    {workspaceView === 'voice' && (
-                      <button
-                        type="button"
-                        className="hud-pill clickable"
-                        onClick={() => setWorkspaceView('studio')}
-                      >
-                        Return to Studio
-                      </button>
-                    )}
-                    {workspaceView !== 'voice' && popout.isOpen && (
-                      <div className="hud-pill popout">
-                        <span>OBS POP-OUT</span>
-                      </div>
-                    )}
-                    {stageRecorder.isRecording && (
-                      <div className="hud-pill rec">
-                        <span className="rec-dot" />
-                        <span>REC {formatDuration(stageRecorder.durationSec)}</span>
-                      </div>
-                    )}
+                <div className="kv-stage-hud">
+                  <div className="kv-hud-pill">
+                    <span
+                      className={`kv-dot ${
+                        (vtuber.isLoaded && vtuber.isTracking) || audioLipSync.enabled ? 'live' : ''
+                      }`}
+                    />
+                    <span>
+                      {vtuber.isLoaded && vtuber.isTracking
+                        ? 'LIVE'
+                        : audioLipSync.usingExternal
+                          ? 'VOICE SYNC'
+                          : audioLipSync.enabled
+                            ? 'MIC LIVE'
+                            : activeAvatarName}
+                    </span>
                   </div>
-                  {workspaceView !== 'voice' && vtuber.pose && (
-                    <div className="hud-pill mono">
-                      {`Y ${(vtuber.pose.headX * 10).toFixed(1)}° · P ${(vtuber.pose.headY * 10).toFixed(1)}°`}
-                    </div>
+                  {viewMode === 'voice' ? (
+                    <button
+                      type="button"
+                      className="kv-hud-pill clickable"
+                      onClick={() => setViewMode('studio')}
+                    >
+                      Studio
+                    </button>
+                  ) : (
+                    vtuber.pose && (
+                      <span className="kv-hud-pill mono">
+                        {`${(vtuber.pose.headX * 10).toFixed(0)}° / ${(vtuber.pose.headY * 10).toFixed(0)}°`}
+                      </span>
+                    )
                   )}
                 </div>
               )}
 
-              {!cleanMode && workspaceView !== 'voice' && showWebcamPip && (
+              {!cleanMode && viewMode === 'studio' && showWebcamPip && (
                 <WebcamPreview
                   videoRef={videoRef}
                   landmarksRef={vtuber.landmarksRef}
@@ -3082,7 +2220,7 @@ function App() {
                 />
               )}
 
-              {!cleanMode && workspaceView !== 'voice' && (
+              {!cleanMode && viewMode === 'studio' && (
                 <PerformanceMonitor
                   fps={vtuber.fps}
                   inferenceTime={vtuber.inferenceTime}
@@ -3091,44 +2229,32 @@ function App() {
               )}
             </div>
 
-            {/* Compact Pro Stage Action Dock */}
-            {!cleanMode && workspaceView !== 'voice' && (
-              <div className="stage-toolbar" role="toolbar" aria-label="Stage actions">
+            {/* Clean Zero-Overflow Floating Stage Action Dock */}
+            {!cleanMode && viewMode === 'studio' && (
+              <div className="kv-dock" role="toolbar" aria-label="Stage actions">
                 <button
                   type="button"
-                  className={`dock-btn ${vtuber.isLoaded && !vtuber.isTracking ? 'warn' : ''}`}
+                  className={`kv-dock-btn ${vtuber.isTracking ? 'active' : ''}`}
                   onClick={vtuber.isLoaded ? vtuber.toggleTracking : startTracking}
                   disabled={cameraBooting}
-                  title="Start / Pause Camera Tracking (Space)"
+                  title="Start / Pause Webcam Tracking (Space)"
                 >
                   {vtuber.isLoaded && vtuber.isTracking ? (
                     <PauseIcon size={14} />
                   ) : (
                     <PlayIcon size={14} />
                   )}
-                  <span>
-                    {!vtuber.isLoaded ? 'Camera' : vtuber.isTracking ? 'Pause' : 'Resume'}
-                  </span>
+                  <span>{vtuber.isLoaded && vtuber.isTracking ? 'Pause' : 'Cam'}</span>
                 </button>
 
                 <button
                   type="button"
-                  className={`dock-btn ${voice.telemetry.running || voice.clipPlaying ? 'active' : ''}`}
-                  onClick={() => void voice.handleToggleStart()}
-                  title="Start / Stop Voice Changer (feeds Avatar lip-sync & Recording)"
-                >
-                  <WaveIcon size={14} />
-                  <span>{voice.telemetry.running ? 'Voice ON' : 'Voice'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  className={`dock-btn ${audioLipSync.enabled && !audioLipSync.usingExternal ? 'active' : ''}`}
+                  className={`kv-dock-btn ${audioLipSync.enabled ? 'active' : ''}`}
                   onClick={audioLipSync.toggle}
                   disabled={audioLipSync.usingExternal}
                   title={
                     audioLipSync.usingExternal
-                      ? 'Lip-Sync is currently driven by Voice Changer output'
+                      ? 'Lip-Sync driven automatically by Voice Changer'
                       : 'Toggle Direct Microphone Lip-Sync'
                   }
                 >
@@ -3138,56 +2264,56 @@ function App() {
 
                 <button
                   type="button"
-                  className={`dock-btn ${calibratedFlash ? 'success' : hasCalibration ? 'active' : ''}`}
+                  className={`kv-dock-btn ${calibratedFlash ? 'ok' : hasCalibration ? 'active' : ''}`}
                   onClick={handleCalibrate}
                   disabled={!vtuber.isLoaded}
-                  title="Calibrate neutral center pose (C)"
+                  title="Calibrate Neutral Center Pose (C)"
                 >
                   <TargetIcon size={14} />
-                  <span>{calibratedFlash ? 'Centered' : 'Calibrate'}</span>
+                  <span>Center</span>
                 </button>
+
+                <span className="kv-dock-sep" aria-hidden="true" />
 
                 <button
                   type="button"
-                  className={`dock-btn ${showWebcamPip ? 'active' : ''}`}
+                  className={`kv-dock-icon ${showWebcamPip ? 'active' : ''}`}
                   onClick={() => setShowWebcamPip((v) => !v)}
-                  title="Show Webcam & Face Mesh Overlay (V)"
+                  aria-label="Face Mesh PiP"
+                  title="Webcam Face Mesh PiP (V)"
                 >
                   <VideoIcon size={14} />
-                  <span>Mesh</span>
                 </button>
-
-                <span className="dock-sep" aria-hidden="true" />
 
                 <button
                   type="button"
-                  className={`dock-btn ${mirrored ? 'active' : ''}`}
+                  className={`kv-dock-icon ${mirrored ? 'active' : ''}`}
                   onClick={() => setMirrored((v) => !v)}
-                  title="Mirror avatar horizontally (M)"
+                  aria-label="Mirror Avatar"
+                  title="Mirror Avatar (M)"
                 >
                   <FlipHorizontalIcon size={14} />
-                  <span>Mirror</span>
                 </button>
 
                 <button
                   type="button"
-                  className={`dock-btn ${snapshotSaved ? 'success' : ''}`}
+                  className={`kv-dock-icon ${snapshotSaved ? 'ok' : ''}`}
                   onClick={handleSnapshot}
-                  title="Save crisp 1024×1024 PNG snapshot"
+                  aria-label="Save HD Snapshot"
+                  title="Save 1024×1024 PNG Snapshot"
                 >
                   {snapshotSaved ? <CheckIcon size={14} /> : <CameraIcon size={14} />}
-                  <span>{snapshotSaved ? 'Saved' : 'Snap'}</span>
                 </button>
 
                 {stageRecorder.supported && (
                   <button
                     type="button"
-                    className={`dock-btn ${stageRecorder.isRecording ? 'danger' : ''}`}
+                    className={`kv-dock-btn ${stageRecorder.isRecording ? 'danger' : ''}`}
                     onClick={handleToggleRecording}
-                    title="Record HD stage video with Converted Voice / Mic audio (.webm)"
+                    title="Record HD WebM video with converted voice audio"
                   >
                     {stageRecorder.isRecording ? (
-                      <StopSquareIcon size={14} />
+                      <StopSquareIcon size={13} />
                     ) : (
                       <RecordIcon size={14} />
                     )}
@@ -3195,32 +2321,33 @@ function App() {
                   </button>
                 )}
 
-                <span className="dock-sep" aria-hidden="true" />
+                <span className="kv-dock-sep" aria-hidden="true" />
 
                 <button
                   type="button"
-                  className={`dock-btn ${popout.isOpen ? 'active' : ''}`}
+                  className={`kv-dock-btn ${popout.isOpen ? 'active' : ''}`}
                   onClick={popout.togglePopout}
-                  title="Open clean Pop-Out OBS Stage Window"
+                  title="Open Frameless OBS Pop-Out Stage Window"
                 >
-                  <ExternalLinkIcon size={14} />
-                  <span>Pop-Out</span>
+                  <ExternalLinkIcon size={13} />
+                  <span>OBS</span>
                 </button>
 
                 <button
                   type="button"
-                  className="dock-btn"
+                  className="kv-dock-icon"
                   onClick={() => setCleanMode(true)}
+                  aria-label="OBS Clean Mode"
                   title="OBS Clean Mode (Z)"
                 >
                   <EyeOffIcon size={14} />
-                  <span>Clean</span>
                 </button>
 
                 <button
                   type="button"
-                  className="dock-btn"
+                  className="kv-dock-icon"
                   onClick={toggleFullscreen}
+                  aria-label="Toggle Fullscreen"
                   title="Toggle Fullscreen"
                 >
                   {isFullscreen ? <MinimizeIcon size={14} /> : <MaximizeIcon size={14} />}
@@ -3230,229 +2357,20 @@ function App() {
           </div>
         </main>
 
-        {/* Right Live Inspector (Avatar + Voice Oscilloscope + Signals) */}
-        {showRightPanel && (
-          <aside className="right-panel" aria-label="Live Inspector">
-            <div className="avatar-card">
-              <div className="avatar-card-icon">
-                <CubeIcon size={20} />
-              </div>
-              <div className="avatar-card-info">
-                <span className="avatar-card-name">{activeAvatarTitle}</span>
-                <span className="avatar-card-sub">
-                  {activeRendererLabel}
-                  {linkAvatarAndVoice ? ' · Linked' : ''}
-                </span>
-              </div>
-              <button
-                type="button"
-                className="avatar-card-btn"
-                onClick={() => vrmInputRef.current?.click()}
-                title="Load a custom .vrm 3D avatar"
-              >
-                <UploadIcon size={13} />
-                <span>.VRM</span>
-              </button>
-            </div>
-
-            {/* Live Voice Oscilloscope & Audio Routing */}
-            <div className="inspector-section">
-              <div className="section-header">
-                <h3 className="panel-title">Voice Scope &amp; Lip-Sync</h3>
-                <button
-                  type="button"
-                  className="link-action"
-                  onClick={() => setWorkspaceView('voice')}
-                >
-                  Deck
-                </button>
-              </div>
-              <div className="inspector-scope-card">
-                <div className="inspector-voice-meta">
-                  <span className="inspector-voice-name" title={voice.activeVoiceLabel}>
-                    {voice.activeVoiceLabel}
-                  </span>
-                  <span className={`vc-badge ${audioLipSync.enabled ? 'ok' : ''}`}>
-                    {audioLipSync.usingExternal ? (
-                      <>
-                        <LinkIcon size={10} /> Synced
-                      </>
-                    ) : (
-                      audioLipSync.sourceLabel
-                    )}
-                  </span>
-                </div>
-                <Oscilloscope
-                  inputAnalyser={voice.analysers.input}
-                  outputAnalyser={voice.analysers.output}
-                  running={voice.telemetry.running || voice.clipPlaying}
-                  bypass={voice.params.bypass}
-                />
-                <div className="vc-meter-pair compact">
-                  <div className="vc-meter">
-                    <div className="slider-head">
-                      <span>Dry</span>
-                      <span className="mono">{formatDb(voice.telemetry.inPeak)}</span>
-                    </div>
-                    <div className="vu-track">
-                      <div
-                        className="vu-fill dry"
-                        style={{ width: `${meterPercent(voice.telemetry.inPeak)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="vc-meter">
-                    <div className="slider-head">
-                      <span>Wet</span>
-                      <span className="mono">{formatDb(voice.telemetry.outPeak)}</span>
-                    </div>
-                    <div className="vu-track">
-                      <div
-                        className="vu-fill"
-                        style={{ width: `${meterPercent(voice.telemetry.outPeak)}%` }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="inspector-section">
-              <h3 className="panel-title">Tracking Telemetry</h3>
-              <div className="stats-grid">
-                <div className="stat-card">
-                  <div className="stat-value">
-                    {vtuber.pose || audioLipSync.enabled
-                      ? `${Math.round(Math.max(vtuber.pose?.mouthRatio ?? 0, audioLipSync.level) * 100)}%`
-                      : '—'}
-                  </div>
-                  <div className="stat-label">Mouth Open</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value">
-                    {vtuber.pose ? `${(vtuber.pose.headX * 10).toFixed(1)}°` : '—'}
-                  </div>
-                  <div className="stat-label">Head Yaw</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value">
-                    {vtuber.pose ? `${(vtuber.pose.headY * 10).toFixed(1)}°` : '—'}
-                  </div>
-                  <div className="stat-label">Head Pitch</div>
-                </div>
-                <div className="stat-card">
-                  <div className="stat-value small">
-                    {voice.telemetry.running
-                      ? `${Math.round(voice.telemetry.sampleRate / 1000)}k`
-                      : vtuber.videoResolution}
-                  </div>
-                  <div className="stat-label">
-                    {voice.telemetry.running ? 'Voice Rate' : 'Camera Feed'}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="inspector-section">
-              <h3 className="panel-title">Face &amp; Voice Signals</h3>
-              <div className="pose-bars">
-                {vtuber.pose || audioLipSync.enabled ? (
-                  <>
-                    <PoseBar label="Left Eye" value={vtuber.pose?.eyeLHTemp ?? 0} />
-                    <PoseBar label="Right Eye" value={vtuber.pose?.eyeRHTemp ?? 0} />
-                    <PoseBar
-                      label="Mouth"
-                      value={Math.min(
-                        Math.max(vtuber.pose?.mouthRatio ?? 0, audioLipSync.level),
-                        1,
-                      )}
-                    />
-                    <PoseBar label="Voice Lip-Sync" value={audioLipSync.level} />
-                    <PoseBar label="Gaze X" value={Math.abs(vtuber.pose?.eyeXRatio ?? 0) / 5} />
-                  </>
-                ) : (
-                  <p className="empty-inline">Start Camera or Voice to inspect live signals.</p>
-                )}
-              </div>
-            </div>
-
-            <div className="inspector-section">
-              <h3 className="panel-title">Runtime Diagnostics</h3>
-              <div className="sys-info">
-                <div className="sys-row">
-                  <span>Camera</span>
-                  <span className={`sys-status ${vtuber.isLoaded ? 'ok' : 'busy'}`}>
-                    {vtuber.isLoaded ? 'Active' : cameraBooting ? 'Starting' : 'Standby'}
-                  </span>
-                </div>
-                <div className="sys-row">
-                  <span>Voice Engine</span>
-                  <span
-                    className={`sys-status ${voice.telemetry.running || voice.clipPlaying ? 'ok' : 'busy'}`}
-                  >
-                    {voice.clipPlaying ? 'ONNX Sync' : voice.telemetry.engineKind}
-                  </span>
-                </div>
-                <div className="sys-row">
-                  <span>Output HD</span>
-                  <span>
-                    {STAGE_RENDER_SIZE}×{STAGE_RENDER_SIZE}
-                  </span>
-                </div>
-                <div className="sys-row">
-                  <span>OBS Pop-Out</span>
-                  <span>{popout.isOpen ? 'Connected' : 'Closed'}</span>
-                </div>
-                <div className="sys-row">
-                  <span>Delegate</span>
-                  <span>{vtuber.delegate}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="inspector-section">
-              <button
-                type="button"
-                className="accordion-trigger"
-                aria-expanded={creditsOpen}
-                onClick={() => setCreditsOpen((v) => !v)}
-              >
-                <span className="panel-title">Credits &amp; Contributors</span>
-                <ChevronDownIcon
-                  size={14}
-                  className={`accordion-chevron ${creditsOpen ? 'open' : ''}`}
-                />
-              </button>
-              {creditsOpen && <ContributorsSection />}
+        {/* RIGHT RAIL: ALWAYS-LIVE VOICE CHANGER RACK & OSCILLOSCOPE */}
+        {!cleanMode && viewMode === 'studio' && (
+          <aside className="kv-rail right" aria-label="Voice Changer Rack">
+            <div className="kv-rail-body">
+              <VoicePanel
+                voice={voice}
+                variant="compact"
+                lipSyncLabel={audioLipSync.usingExternal ? 'Synced' : audioLipSync.sourceLabel}
+                lipSyncSynced={audioLipSync.usingExternal}
+                onOpenExpanded={() => setViewMode('voice')}
+              />
             </div>
           </aside>
         )}
-      </div>
-    </div>
-  );
-}
-
-function PoseBar({ label, value }: { label: string; value: number }) {
-  const clamped = Math.max(0, Math.min(1, value));
-  return (
-    <div className="pose-bar">
-      <div className="pose-bar-label">
-        <span>{label}</span>
-        <span>{(clamped * 100).toFixed(0)}%</span>
-      </div>
-      <div className="pose-bar-track">
-        <div
-          className="pose-bar-fill"
-          style={{
-            width: `${clamped * 100}%`,
-            background:
-              clamped > 0.7
-                ? 'linear-gradient(90deg, var(--accent), var(--violet))'
-                : clamped > 0.35
-                  ? 'var(--accent)'
-                  : 'rgba(244, 114, 182, 0.45)',
-          }}
-        />
       </div>
     </div>
   );

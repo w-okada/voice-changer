@@ -27,15 +27,15 @@ Running a live VTuber avatar and an AI voice changer used to mean juggling two s
 
 | Persona | Series | Avatar Rig | Illustrated PNG Portrait | In-Browser ONNX & Server RVC Voice | Rec. Pitch |
 | :--- | :--- | :--- | :---: | :--- | :---: |
-| **Yae Miko** | Genshin Impact | Studio 2D (`yae-miko`, Fox Ears) | — | `YaeMiko_RVC` (40 kHz) | `+10 st` |
-| **Makima** | Chainsaw Man | Studio 2D (`makima`, Braid + Ringed Eyes) | `makima.webp` | `Makima_RVC` (40 kHz) | `+8 st` |
-| **Power** | Chainsaw Man | Studio 2D (`power`, Horns + Cross Eyes) | `power.webp` | `Power_RVC` (40 kHz) | `+10 st` |
-| **Hinata Hyuga** | Naruto | Studio 2D (`hinata`, Hime + Pearl Eyes) | `hinata.webp` | `HinataHyuga_RVC` (48 kHz) | `+12 st` |
-| **Mikasa Ackerman** | Attack on Titan | Studio 2D (`mikasa`, Bob + Red Scarf) | `mikasa.webp` | `MikasaAckerman_RVC` (48 kHz) | `+8 st` |
-| **Misa Amane** | Death Note | Studio 2D (`misa`, Twintails + Choker) | `misa.webp` | `MisaAmane_RVC` (48 kHz) | `+12 st` |
-| **Raiden Shogun** | Genshin Impact | Studio 2D (`raiden`, Braid + Ringed Eyes) | — | `RaidenShogun_RVC` (40 kHz) | `+8 st` |
-| **Zenin Maki** | Jujutsu Kaisen | Studio 2D (`maki`, Glasses + Uniform) | — | `ZeninMaki_RVC` (48 kHz) | `+8 st` |
-| **Gojo Satoru** | Jujutsu Kaisen | Studio 2D (`gojo`, Six Eyes) | — | `GojoSatoru_RVC` (40 kHz) | `0 st` |
+| **Yae Miko** | Genshin Impact | Anime 2.5D + Studio 2D (`yae-miko`) | `yae-miko.webp` | `YaeMiko_RVC` (40 kHz) | `+10 st` |
+| **Makima** | Chainsaw Man | Anime 2.5D + Studio 2D (`makima`) | `makima.webp` | `Makima_RVC` (40 kHz) | `+8 st` |
+| **Power** | Chainsaw Man | Anime 2.5D + Studio 2D (`power`) | `power.webp` | `Power_RVC` (40 kHz) | `+10 st` |
+| **Hinata Hyuga** | Naruto | Anime 2.5D + Studio 2D (`hinata`) | `hinata.webp` | `HinataHyuga_RVC` (48 kHz) | `+12 st` |
+| **Mikasa Ackerman** | Attack on Titan | Anime 2.5D + Studio 2D (`mikasa`) | `mikasa.webp` | `MikasaAckerman_RVC` (48 kHz) | `+8 st` |
+| **Misa Amane** | Death Note | Anime 2.5D + Studio 2D (`misa`) | `misa.webp` | `MisaAmane_RVC` (48 kHz) | `+12 st` |
+| **Raiden Shogun** | Genshin Impact | Anime 2.5D + Studio 2D (`raiden`) | `raiden.webp` | `RaidenShogun_RVC` (40 kHz) | `+8 st` |
+| **Zenin Maki** | Jujutsu Kaisen | Anime 2.5D + Studio 2D (`maki`) | `maki.webp` | `ZeninMaki_RVC` (48 kHz) | `+8 st` |
+| **Gojo Satoru** | Jujutsu Kaisen | Anime 2.5D + Studio 2D (`gojo`) | `gojo.webp` | `GojoSatoru_RVC` (40 kHz) | `0 st` |
 
 Plus **5 KageVox Studio Originals** (`Sakura`, `Kitsune`, `Neko`, `Cyber`, `Midnight`) paired with official Hugging Face ONNX models (`Tsukuyomi-chan`, `Kikoto Mahiro`, `Amitaro`, `Kikoto Kurage`, `Tokina Shigure`), plus full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
 

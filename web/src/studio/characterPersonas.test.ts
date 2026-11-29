@@ -30,18 +30,22 @@ describe('KageVox unified characterPersonas registry', () => {
         expect(serverIds.has(persona.serverSampleId)).toBe(true);
       }
       if (persona.portraitUrl) {
-        expect(persona.portraitUrl).toMatch(/^\.\/avatars\/[a-z]+\.webp$/);
+        expect(persona.portraitUrl).toMatch(/^\.\/avatars\/[a-z-]+\.webp$/);
       }
     }
   });
 
-  it('provides all 5 bundled illustrated portraits and bidirectional lookups', () => {
+  it('provides all 9 bundled illustrated anime portraits and bidirectional lookups', () => {
     expect(ILLUSTRATED_PORTRAITS.map((p) => p.id)).toEqual([
+      'yae-miko',
       'makima',
       'power',
       'hinata',
       'mikasa',
       'misa',
+      'raiden',
+      'maki',
+      'gojo',
     ]);
 
     expect(getPersonaById('yae-miko')?.onnxModelId).toBe('YaeMiko_RVC');
