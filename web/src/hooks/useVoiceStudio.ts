@@ -41,6 +41,10 @@ export const meterPercent = (peak: number): number => {
 };
 
 export interface UseVoiceStudioOptions {
+  /** Initial paired ONNX model ID (e.g. from URL ?avatar=gojo). */
+  initialOnnxModelId?: string;
+  initialOnnxTune?: number;
+  initialDspPresetId?: string;
   /** Called right before VoiceChanger opens the microphone so standalone mic lip-sync can yield cleanly. */
   onBeforeMicStart?: () => void;
   /** Called when the user explicitly chooses an ONNX voice model (so linked Avatar can follow). */
@@ -55,10 +59,15 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     onOnnxModelSelectedRef.current = options?.onOnnxModelSelected;
   }, [options?.onBeforeMicStart, options?.onOnnxModelSelected]);
 
-  const [mode, setModeState] = useState<EngineMode>('browser');
+  const initialPreset =
+    VOICE_PRESETS.find((p) => p.id === options?.initialDspPresetId) ?? VOICE_PRESETS[0];
+
+  const [mode, setModeState] = useState<EngineMode>('onnx');
   const [source, setSource] = useState<AudioSourceKind>('mic');
-  const [params, setParams] = useState<DSPParams>(VOICE_PRESETS[0]?.params ?? DEFAULT_DSP_PARAMS);
-  const [activePresetId, setActivePresetId] = useState<string>(VOICE_PRESETS[0]?.id ?? 'natural-fem');
+  const [params, setParams] = useState<DSPParams>(initialPreset?.params ?? DEFAULT_DSP_PARAMS);
+  const [activePresetId, setActivePresetId] = useState<string>(
+    initialPreset?.id ?? 'natural-fem',
+  );
   const [presetQuery, setPresetQuery] = useState<string>('');
 
   const [monitorEnabled, setMonitorEnabled] = useState<boolean>(false);
@@ -117,13 +126,15 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const [exportingOnnx, setExportingOnnx] = useState<boolean>(false);
 
   // Browser Neural ONNX RVC State
-  const [selectedOnnxId, setSelectedOnnxId] = useState<string>('YaeMiko_RVC');
+  const [selectedOnnxId, setSelectedOnnxId] = useState<string>(
+    options?.initialOnnxModelId ?? 'YaeMiko_RVC',
+  );
   const [onnxCustomName, setOnnxCustomName] = useState<string>('');
   const [contentVecReady, setContentVecReady] = useState<boolean>(false);
   const [onnxVoiceReady, setOnnxVoiceReady] = useState<boolean>(false);
   const [crepeReady, setCrepeReady] = useState<boolean>(false);
   const [onnxPitchMethod, setOnnxPitchMethod] = useState<PitchMethod>('yin');
-  const [onnxTune, setOnnxTune] = useState<number>(10);
+  const [onnxTune, setOnnxTune] = useState<number>(options?.initialOnnxTune ?? 10);
   const [onnxStatus, setOnnxStatus] = useState<string>(
     'Pick a Persona or anime model and click Convert Voice — ContentVec & ONNX weights cache locally in your browser.',
   );

@@ -7,20 +7,29 @@ import { Oscilloscope } from './Oscilloscope';
 interface VoicePanelProps {
   voice: VoiceStudioApi;
   variant?: 'compact' | 'expanded';
+  lipSyncLabel?: string;
+  lipSyncSynced?: boolean;
   onOpenExpanded?: () => void;
 }
 
-export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: VoicePanelProps) {
+export function VoicePanel({
+  voice,
+  variant = 'compact',
+  lipSyncLabel,
+  lipSyncSynced,
+  onOpenExpanded,
+}: VoicePanelProps) {
   const isExpanded = variant === 'expanded';
+  const activeOnnxModel = BROWSER_ONNX_MODELS.find((m) => m.id === voice.selectedOnnxId);
 
   return (
-    <div className={`voice-panel ${isExpanded ? 'expanded' : 'compact'}`}>
+    <div className={`kv-voice-rack ${isExpanded ? 'expanded' : 'compact'}`}>
       {voice.errorMsg && (
-        <div className="vc-error-banner" role="alert">
+        <div className="kv-alert" role="alert">
           <span>{voice.errorMsg}</span>
           <button
             type="button"
-            className="mini-toggle"
+            className="kv-chip-btn"
             onClick={() => voice.setErrorMsg(null)}
             aria-label="Dismiss voice error"
           >
@@ -29,46 +38,38 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
         </div>
       )}
 
-      {/* Mode Switcher */}
-      <div className="vc-card">
-        <div className="section-header">
-          <h3 className="panel-title">
-            <WaveIcon size={12} style={{ verticalAlign: -1, marginRight: 4 }} />
-            Voice Engine
-          </h3>
-          <div className="vc-badge-row">
-            <span className={`vc-badge ${voice.telemetry.running || voice.clipPlaying ? 'ok' : ''}`}>
-              {voice.clipPlaying ? 'ONNX Playing' : voice.telemetry.engineKind}
+      {/* Header + Engine Mode + Scope */}
+      <div className="kv-card">
+        <div className="kv-section-head">
+          <span className="kv-label">
+            <WaveIcon size={12} />
+            <span>Voice Changer</span>
+          </span>
+          <div className="kv-inline-tags">
+            <span className={`kv-tag ${voice.telemetry.running || voice.clipPlaying ? 'ok' : ''}`}>
+              {voice.clipPlaying
+                ? 'ONNX Live'
+                : voice.telemetry.running
+                  ? `${voice.telemetry.latencyMs}ms`
+                  : 'Idle'}
             </span>
-            {voice.telemetry.running && (
-              <span className="vc-badge mono">~{voice.telemetry.latencyMs}ms</span>
-            )}
-            {voice.telemetry.serverRttMs !== null && (
-              <span className="vc-badge warn mono">RTT {voice.telemetry.serverRttMs}ms</span>
+            {lipSyncLabel && (
+              <span className={`kv-tag ${lipSyncSynced ? 'accent' : ''}`}>{lipSyncLabel}</span>
             )}
             {!isExpanded && onOpenExpanded && (
-              <button type="button" className="link-action" onClick={onOpenExpanded}>
-                Expand
+              <button type="button" className="kv-link" onClick={onOpenExpanded}>
+                Lab
               </button>
             )}
           </div>
         </div>
 
-        <div className="segmented-control" role="tablist" aria-label="Voice processing engine mode">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={voice.mode === 'browser'}
-            className={`seg-btn ${voice.mode === 'browser' ? 'active' : ''}`}
-            onClick={() => voice.setMode('browser')}
-          >
-            Live DSP
-          </button>
+        <div className="kv-seg" role="tablist" aria-label="Voice processing engine mode">
           <button
             type="button"
             role="tab"
             aria-selected={voice.mode === 'onnx'}
-            className={`seg-btn ${voice.mode === 'onnx' ? 'active' : ''}`}
+            className={`kv-seg-btn ${voice.mode === 'onnx' ? 'active' : ''}`}
             onClick={() => voice.setMode('onnx')}
           >
             Neural ONNX
@@ -76,104 +77,168 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
           <button
             type="button"
             role="tab"
+            aria-selected={voice.mode === 'browser'}
+            className={`kv-seg-btn ${voice.mode === 'browser' ? 'active' : ''}`}
+            onClick={() => voice.setMode('browser')}
+          >
+            Live DSP
+          </button>
+          <button
+            type="button"
+            role="tab"
             aria-selected={voice.mode === 'server'}
-            className={`seg-btn ${voice.mode === 'server' ? 'active' : ''}`}
+            className={`kv-seg-btn ${voice.mode === 'server' ? 'active' : ''}`}
             onClick={() => voice.setMode('server')}
           >
             AI Server
           </button>
         </div>
 
+        {/* Live Oscilloscope + Dry/Wet Meters */}
+        <div className="kv-scope-box">
+          <Oscilloscope
+            inputAnalyser={voice.analysers.input}
+            outputAnalyser={voice.analysers.output}
+            running={voice.telemetry.running || voice.clipPlaying}
+            bypass={voice.params.bypass}
+          />
+          <div className="kv-meters">
+            <div className="kv-meter">
+              <div className="kv-slider-top">
+                <span>In</span>
+                <span className="mono">{formatDb(voice.telemetry.inPeak)}</span>
+              </div>
+              <div className="kv-vu-track">
+                <div
+                  className="kv-vu-fill muted"
+                  style={{ width: `${meterPercent(voice.telemetry.inPeak)}%` }}
+                />
+              </div>
+            </div>
+            <div className="kv-meter">
+              <div className="kv-slider-top">
+                <span>Out</span>
+                <span className="mono">{formatDb(voice.telemetry.outPeak)}</span>
+              </div>
+              <div className="kv-vu-track">
+                <div
+                  className="kv-vu-fill"
+                  style={{ width: `${meterPercent(voice.telemetry.outPeak)}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
         {/* Source Pills */}
-        <div className="vc-source-row">
+        <div className="kv-seg subtle">
           <button
             type="button"
-            className={`preset-chip ${voice.source === 'mic' ? 'active' : ''}`}
+            className={`kv-seg-btn ${voice.source === 'mic' ? 'active' : ''}`}
             onClick={() => voice.handleSourceSwitch('mic')}
           >
-            Live Mic
+            Mic
           </button>
           <button
             type="button"
-            className={`preset-chip ${voice.source === 'sample' ? 'active' : ''}`}
+            className={`kv-seg-btn ${voice.source === 'sample' ? 'active' : ''}`}
             onClick={() => voice.handleSourceSwitch('sample')}
           >
-            Vocal Sample
+            Test Phrase
           </button>
           <button
             type="button"
-            className={`preset-chip ${voice.source === 'file' ? 'active' : ''}`}
+            className={`kv-seg-btn ${voice.source === 'file' ? 'active' : ''}`}
             onClick={() => voice.handleSourceSwitch('file')}
           >
-            Audio File {voice.uploadedName ? `(${voice.uploadedDuration.toFixed(1)}s)` : ''}
+            File {voice.uploadedName ? `(${voice.uploadedDuration.toFixed(1)}s)` : ''}
           </button>
         </div>
 
-        {/* Primary Transport Actions */}
-        <div className="vc-transport-actions">
+        {/* Transport Actions */}
+        <div className="kv-transport-row">
           <button
             type="button"
-            className={`vc-btn ${voice.telemetry.running || voice.onnxMicRecording ? 'danger' : 'primary'}`}
+            className={`kv-btn flex-1 ${voice.telemetry.running || voice.onnxMicRecording ? 'danger' : 'primary'}`}
             disabled={voice.mode === 'onnx' && voice.onnxBusy}
             onClick={() => void voice.handleToggleStart()}
           >
             {voice.telemetry.running
-              ? 'Stop Voice Engine'
+              ? 'Stop Voice'
               : voice.mode === 'onnx'
                 ? voice.onnxMicRecording
                   ? 'Stop Mic Capture'
                   : voice.onnxBusy
-                    ? 'Synthesizing ONNX...'
+                    ? 'Synthesizing...'
                     : voice.source === 'mic'
-                      ? 'Record Mic (ONNX)'
-                      : 'Convert Voice (ONNX)'
-                : 'Start Voice Changer'}
+                      ? 'Record Phrase'
+                      : 'Convert & Sync'
+                : 'Start Live Voice'}
           </button>
-
           <button
             type="button"
-            className={`vc-btn ${voice.params.bypass ? 'active' : ''}`}
+            className={`kv-btn ${voice.params.bypass ? 'active' : ''}`}
             disabled={!voice.telemetry.running && !voice.params.bypass}
             onClick={() => voice.updateParams({ bypass: !voice.params.bypass }, false)}
+            title="Bypass voice conversion (X)"
           >
-            {voice.params.bypass ? 'Bypass: ON' : 'Bypass'}
+            {voice.params.bypass ? 'Bypassed' : 'Bypass'}
           </button>
-
           <button
             type="button"
-            className={`vc-btn ${voice.recording ? 'danger' : ''}`}
+            className={`kv-btn ${voice.recording ? 'danger' : ''}`}
             disabled={!voice.telemetry.running}
             onClick={voice.handleToggleRecord}
+            title="Record converted voice WAV"
           >
-            {voice.recording ? 'Stop WAV' : 'Rec WAV'}
+            {voice.recording ? 'Stop' : 'WAV'}
           </button>
         </div>
 
-        {/* Source-Specific Drawers */}
+        {/* Monitor Volume Row */}
+        <div className="kv-monitor-bar">
+          <button
+            type="button"
+            className={`kv-chip-btn ${voice.monitorEnabled ? 'on' : ''}`}
+            onClick={() => voice.setMonitor(!voice.monitorEnabled, voice.monitorVolume)}
+            title="Toggle speaker monitoring (use headphones)"
+          >
+            <VolumeIcon size={12} />
+            <span>{voice.monitorEnabled ? 'Hear' : 'Muted'}</span>
+          </button>
+          <input
+            type="range"
+            className="kv-range flex-1"
+            min={0}
+            max={1.5}
+            step={0.05}
+            value={voice.monitorVolume}
+            onChange={(e) => voice.setMonitor(voice.monitorEnabled, Number(e.target.value))}
+          />
+          <span className="mono kv-mini-val">{Math.round(voice.monitorVolume * 100)}%</span>
+        </div>
+
+        {/* Mic Options */}
         {voice.source === 'mic' && (
-          <div className="vc-subdrawer">
-            <label className="vc-field">
-              <span className="slider-head">
-                <span>Microphone Input</span>
-              </span>
-              <select
-                className="setting-select full"
-                value={voice.selectedMicId}
-                onChange={(e) => voice.setSelectedMicId(e.target.value)}
-              >
-                {voice.mics.length === 0 ? (
-                  <option value="">Default System Microphone</option>
-                ) : (
-                  voice.mics.map((mic, i) => (
-                    <option key={mic.deviceId || `mic-${i}`} value={mic.deviceId}>
-                      {mic.label || `Microphone ${i + 1}`}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
-            <div className="vc-check-row">
-              <label className="vc-check">
+          <div className="kv-subbox">
+            <select
+              aria-label="Microphone Input"
+              className="kv-select"
+              value={voice.selectedMicId}
+              onChange={(e) => voice.setSelectedMicId(e.target.value)}
+            >
+              {voice.mics.length === 0 ? (
+                <option value="">Default System Microphone</option>
+              ) : (
+                voice.mics.map((mic, i) => (
+                  <option key={mic.deviceId || `mic-${i}`} value={mic.deviceId}>
+                    {mic.label || `Microphone ${i + 1}`}
+                  </option>
+                ))
+              )}
+            </select>
+            <div className="kv-check-row">
+              <label className="kv-check">
                 <input
                   type="checkbox"
                   checked={voice.echoCancellation}
@@ -181,7 +246,7 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
                 />
                 <span>Echo Cancel</span>
               </label>
-              <label className="vc-check">
+              <label className="kv-check">
                 <input
                   type="checkbox"
                   checked={voice.noiseSuppression}
@@ -189,60 +254,48 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
                 />
                 <span>Denoise</span>
               </label>
-              <label className="vc-check" title="Use headphones to prevent feedback">
-                <input
-                  type="checkbox"
-                  checked={voice.monitorEnabled}
-                  onChange={(e) => voice.setMonitor(e.target.checked, voice.monitorVolume)}
-                />
-                <span>Monitor Audio</span>
-              </label>
             </div>
           </div>
         )}
 
+        {/* File Options */}
         {voice.source === 'file' && (
-          <div className="vc-subdrawer">
-            <label className="vc-field">
-              <span className="slider-head">
-                <span>Upload Speech (.wav, .mp3, .ogg, .flac, .m4a)</span>
-              </span>
-              <input
-                type="file"
-                accept="audio/*"
-                className="vc-file-input"
-                onChange={(e) => void voice.handleFileUpload(e)}
-              />
-            </label>
+          <div className="kv-subbox">
+            <input
+              type="file"
+              accept="audio/*"
+              className="kv-file-input"
+              onChange={(e) => void voice.handleFileUpload(e)}
+            />
             {voice.mode === 'browser' && voice.uploadedName && (
               <button
                 type="button"
-                className="vc-btn primary"
+                className="kv-btn primary"
                 disabled={voice.exportBusy}
                 onClick={() => void voice.handleOfflineExport()}
               >
-                {voice.exportBusy ? 'Rendering...' : 'Render & Export DSP WAV'}
+                {voice.exportBusy ? 'Rendering...' : 'Export DSP WAV'}
               </button>
             )}
             {voice.mode === 'server' && voice.uploadedName && (
               <button
                 type="button"
-                className="vc-btn primary"
+                className="kv-btn primary"
                 disabled={!voice.serverInfo || voice.serverConvertBusy}
                 onClick={() => void voice.handleServerConvertFile()}
               >
-                {voice.serverConvertBusy ? 'Converting...' : 'Convert File via Server (Clean RVC)'}
+                {voice.serverConvertBusy ? 'Converting...' : 'Convert via Server'}
               </button>
             )}
             {voice.exportedFileUrl && (
-              <div className="vc-audio-row">
-                <audio controls src={voice.exportedFileUrl} className="vc-audio-player" />
+              <div className="kv-audio-wrap">
+                <audio controls src={voice.exportedFileUrl} className="kv-audio" />
                 <a
-                  className="vc-btn"
+                  className="kv-chip-btn"
                   href={voice.exportedFileUrl}
                   download={`kagevox_${voice.uploadedName.replace(/\.[^.]+$/, '')}.wav`}
                 >
-                  Save WAV
+                  Save
                 </a>
               </div>
             )}
@@ -250,164 +303,118 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
         )}
 
         {voice.recordedUrl && (
-          <div className="vc-audio-row">
-            <span className="mono vc-mini-label">Rec {voice.recordedSeconds.toFixed(1)}s</span>
-            <audio controls src={voice.recordedUrl} className="vc-audio-player" />
-            <a className="vc-btn primary" href={voice.recordedUrl} download="kagevox-voice.wav">
-              WAV
+          <div className="kv-audio-wrap">
+            <audio controls src={voice.recordedUrl} className="kv-audio" />
+            <a className="kv-chip-btn on" href={voice.recordedUrl} download="kagevox-voice.wav">
+              WAV ({voice.recordedSeconds.toFixed(1)}s)
             </a>
-          </div>
-        )}
-
-        {/* Monitor Volume + Compact Scope in Expanded Mode */}
-        <div className="vc-monitor-row">
-          <VolumeIcon size={13} />
-          <span className="vc-mini-label">Monitor</span>
-          <input
-            type="range"
-            className="studio-range"
-            min={0}
-            max={1.5}
-            step={0.05}
-            value={voice.monitorVolume}
-            style={{ '--range-pct': `${(voice.monitorVolume / 1.5) * 100}%` } as React.CSSProperties}
-            onChange={(e) => voice.setMonitor(voice.monitorEnabled, Number(e.target.value))}
-          />
-          <span className="mono vc-mini-label">
-            {voice.monitorEnabled ? `${Math.round(voice.monitorVolume * 100)}%` : 'Muted'}
-          </span>
-        </div>
-
-        {isExpanded && (
-          <div className="vc-scope-block">
-            <Oscilloscope
-              inputAnalyser={voice.analysers.input}
-              outputAnalyser={voice.analysers.output}
-              running={voice.telemetry.running || voice.clipPlaying}
-              bypass={voice.params.bypass}
-            />
-            <div className="vc-meter-pair">
-              <div className="vc-meter">
-                <div className="slider-head">
-                  <span>Dry Input</span>
-                  <span className="mono">{formatDb(voice.telemetry.inPeak)}</span>
-                </div>
-                <div className="vu-track">
-                  <div
-                    className="vu-fill dry"
-                    style={{ width: `${meterPercent(voice.telemetry.inPeak)}%` }}
-                  />
-                </div>
-              </div>
-              <div className="vc-meter">
-                <div className="slider-head">
-                  <span>Converted Output</span>
-                  <span className="mono">{formatDb(voice.telemetry.outPeak)}</span>
-                </div>
-                <div className="vu-track">
-                  <div
-                    className="vu-fill"
-                    style={{ width: `${meterPercent(voice.telemetry.outPeak)}%` }}
-                  />
-                </div>
-              </div>
-            </div>
           </div>
         )}
       </div>
 
-      {/* MODE 1: BROWSER NEURAL ONNX */}
+      {/* MODE: BROWSER NEURAL ONNX */}
       {voice.mode === 'onnx' && (
-        <div className="vc-card">
-          <div className="section-header">
-            <h3 className="panel-title">In-Browser Neural RVC (ONNX)</h3>
-            <div className="vc-badge-row">
-              <span className={`vc-badge ${voice.contentVecReady ? 'ok' : ''}`}>
-                {voice.contentVecReady ? 'ContentVec OK' : 'ContentVec Auto'}
-              </span>
-              <span className={`vc-badge ${voice.onnxVoiceReady ? 'ok' : ''}`}>
-                {voice.onnxCustomName || voice.selectedOnnxId}
-              </span>
+        <div className="kv-card">
+          <div className="kv-section-head">
+            <span className="kv-label">Neural RVC Voice (ONNX)</span>
+            <span className={`kv-tag ${voice.contentVecReady ? 'ok' : ''}`}>
+              {voice.contentVecReady ? 'Cached' : 'Zero-Python'}
+            </span>
+          </div>
+
+          {!isExpanded ? (
+            <select
+              aria-label="Select Neural ONNX Voice Model"
+              className="kv-select"
+              value={voice.selectedOnnxId}
+              onChange={(e) => voice.selectOnnxModel(e.target.value)}
+            >
+              {BROWSER_ONNX_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} ({Math.round(m.sampleRate / 1000)}k · {m.recommendedTune >= 0 ? `+${m.recommendedTune}` : m.recommendedTune} st)
+                </option>
+              ))}
+            </select>
+          ) : (
+            <div className="kv-model-grid cols-3">
+              {BROWSER_ONNX_MODELS.map((model) => {
+                const isSelected = !voice.onnxCustomName && voice.selectedOnnxId === model.id;
+                return (
+                  <button
+                    key={model.id}
+                    type="button"
+                    className={`kv-model-card ${isSelected ? 'active' : ''}`}
+                    onClick={() => voice.selectOnnxModel(model.id)}
+                  >
+                    <div className="kv-model-top">
+                      <span className="kv-model-name">{model.name}</span>
+                      <span className="kv-tag mono">{Math.round(model.sampleRate / 1000)}k</span>
+                    </div>
+                    <span className="kv-model-desc">{model.description}</span>
+                  </button>
+                );
+              })}
             </div>
-          </div>
-          <p className="panel-hint">
-            Runs RVC v2 neural voices directly inside your browser via WebAssembly — zero Python
-            needed. Converted playback automatically lip-syncs your VTuber avatar.
-          </p>
+          )}
 
-          <div className={`vc-model-grid ${isExpanded ? 'cols-3' : 'cols-2'}`}>
-            {BROWSER_ONNX_MODELS.map((model) => {
-              const isSelected = !voice.onnxCustomName && voice.selectedOnnxId === model.id;
-              return (
-                <button
-                  key={model.id}
-                  type="button"
-                  className={`vc-preset-card ${isSelected ? 'active' : ''}`}
-                  onClick={() => voice.selectOnnxModel(model.id)}
-                >
-                  <div className="vc-preset-top">
-                    <span className="vc-preset-name">{model.name}</span>
-                    <span className="vc-badge mono">{Math.round(model.sampleRate / 1000)}k</span>
-                  </div>
-                  {isExpanded && <div className="vc-preset-desc">{model.description}</div>}
-                </button>
-              );
-            })}
-          </div>
+          {!isExpanded && activeOnnxModel && (
+            <p className="kv-hint">
+              {voice.onnxCustomName ? `Custom: ${voice.onnxCustomName}` : activeOnnxModel.description}
+            </p>
+          )}
 
-          <div className={`vc-sliders-grid ${isExpanded ? 'cols-3' : 'cols-1'}`}>
-            <div className="slider-field">
-              <div className="slider-head">
+          <div className={isExpanded ? 'kv-grid-3' : 'kv-stack'}>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
                 <span>Pitch Tune</span>
-                <strong className="mono">
+                <span className="mono">
                   {voice.onnxTune >= 0 ? `+${voice.onnxTune}` : voice.onnxTune} st
-                </strong>
-              </div>
+                </span>
+              </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={-16}
                 max={16}
                 step={1}
                 value={voice.onnxTune}
-                style={{ '--range-pct': `${((voice.onnxTune + 16) / 32) * 100}%` } as React.CSSProperties}
                 onChange={(e) => voice.setOnnxTune(Number(e.target.value))}
               />
-              <div className="vc-quick-row">
-                <button type="button" className="mini-toggle" onClick={() => voice.setOnnxTune(12)}>
+              <div className="kv-chip-row">
+                <button type="button" className="kv-chip-btn" onClick={() => voice.setOnnxTune(12)}>
                   +12 Fem
                 </button>
-                <button type="button" className="mini-toggle" onClick={() => voice.setOnnxTune(0)}>
+                <button type="button" className="kv-chip-btn" onClick={() => voice.setOnnxTune(0)}>
                   0 Same
                 </button>
-                <button type="button" className="mini-toggle" onClick={() => voice.setOnnxTune(-12)}>
+                <button type="button" className="kv-chip-btn" onClick={() => voice.setOnnxTune(-12)}>
                   -12 Deep
                 </button>
               </div>
-            </div>
+            </label>
 
-            <div className="slider-field">
-              <div className="slider-head">
-                <span>Pitch Extractor</span>
-                <span className="mono">{voice.onnxPitchMethod === 'crepe' ? 'CREPE' : 'YIN'}</span>
-              </div>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Pitch Tracker</span>
+                <span className="mono">{voice.onnxPitchMethod.toUpperCase()}</span>
+              </span>
               <select
-                className="setting-select full"
+                className="kv-select"
                 value={voice.onnxPitchMethod}
                 onChange={(e) => voice.setOnnxPitchMethod(e.target.value as PitchMethod)}
               >
-                <option value="yin">YIN Pitch Tracker (0 MB)</option>
+                <option value="yin">YIN Instant (0 MB)</option>
                 <option value="crepe">CREPE-tiny ONNX (~2 MB)</option>
               </select>
-            </div>
+            </label>
 
-            <div className="slider-field">
-              <div className="slider-head">
-                <span>Local .onnx Weights</span>
-                <span className="mono">{voice.onnxCustomName ? 'Custom' : 'CDN'}</span>
-              </div>
-              <div className="vc-quick-row">
-                <label className="mini-toggle" style={{ cursor: 'pointer' }}>
+            <div className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Local Weights</span>
+                <span className="mono">{voice.onnxCustomName ? 'Local' : 'CDN'}</span>
+              </span>
+              <div className="kv-chip-row">
+                <label className="kv-chip-btn" style={{ cursor: 'pointer' }}>
                   Voice .onnx
                   <input
                     type="file"
@@ -416,8 +423,8 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
                     onChange={(e) => void voice.handleLoadLocalOnnxVoice(e)}
                   />
                 </label>
-                <label className="mini-toggle" style={{ cursor: 'pointer' }}>
-                  ContentVec .onnx
+                <label className="kv-chip-btn" style={{ cursor: 'pointer' }}>
+                  ContentVec
                   <input
                     type="file"
                     accept=".onnx"
@@ -429,17 +436,17 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
             </div>
           </div>
 
-          <div className="vc-transport-actions">
+          <div className="kv-btn-row">
             <button
               type="button"
-              className={`vc-btn ${voice.onnxMicRecording ? 'danger' : ''}`}
+              className={`kv-btn ${voice.onnxMicRecording ? 'danger' : ''}`}
               disabled={voice.onnxBusy}
               onClick={() => void voice.handleOnnxMicToggle()}
             >
-              {voice.onnxMicRecording ? 'Stop Mic Rec' : '1. Record Phrase'}
+              {voice.onnxMicRecording ? 'Stop Mic' : 'Record'}
             </button>
-            <label className="vc-btn" style={{ cursor: 'pointer' }}>
-              1. Upload Audio
+            <label className="kv-btn" style={{ cursor: 'pointer' }}>
+              Upload
               <input
                 type="file"
                 accept="audio/*"
@@ -449,84 +456,88 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
             </label>
             <button
               type="button"
-              className="vc-btn primary"
+              className="kv-btn primary flex-1"
               disabled={voice.onnxBusy}
               onClick={() => void voice.handleRunOnnxConvert()}
             >
-              {voice.onnxBusy ? 'Synthesizing...' : '2. Convert & Lip-Sync'}
+              {voice.onnxBusy ? 'Running...' : 'Convert & Sync'}
             </button>
           </div>
 
-          <div className="vc-status-line mono">{voice.onnxStatus}</div>
+          <div className="kv-status mono">{voice.onnxStatus}</div>
 
           {voice.onnxResultUrl && (
-            <div className="vc-onnx-result">
-              <div className="vc-onnx-result-head">
-                <span className="mono vc-mini-label">
-                  Neural Output ({voice.onnxCustomName || voice.selectedOnnxId})
+            <div className="kv-result-card">
+              <div className="kv-section-head">
+                <span className="mono kv-mini-val">
+                  {voice.onnxCustomName || voice.selectedOnnxId}
                 </span>
-                <div className="vc-quick-row">
+                <div className="kv-chip-row">
                   {voice.hasOnnxClip && (
                     <button
                       type="button"
-                      className={`vc-btn ${voice.clipPlaying ? 'danger' : 'primary'}`}
+                      className={`kv-chip-btn ${voice.clipPlaying ? 'danger' : 'on'}`}
                       onClick={() => void voice.playOnnxOutput()}
                     >
-                      {voice.clipPlaying ? <StopSquareIcon size={12} /> : <PlayIcon size={12} />}
-                      <span>{voice.clipPlaying ? 'Stop Avatar Sync' : 'Play on Avatar'}</span>
+                      {voice.clipPlaying ? <StopSquareIcon size={11} /> : <PlayIcon size={11} />}
+                      <span>{voice.clipPlaying ? 'Stop Sync' : 'Play on Avatar'}</span>
                     </button>
                   )}
                   <a
-                    className="vc-btn"
+                    className="kv-chip-btn"
                     href={voice.onnxResultUrl}
-                    download={`kagevox_neural_${(voice.onnxCustomName || voice.selectedOnnxId).replace(/[^a-zA-Z0-9_-]/g, '_')}.wav`}
+                    download={`kagevox_${(voice.onnxCustomName || voice.selectedOnnxId).replace(/[^a-zA-Z0-9_-]/g, '_')}.wav`}
                   >
-                    Download WAV
+                    WAV
                   </a>
                 </div>
               </div>
-              <audio controls src={voice.onnxResultUrl} className="vc-audio-player full" />
+              <audio controls src={voice.onnxResultUrl} className="kv-audio" />
             </div>
           )}
         </div>
       )}
 
-      {/* MODE 2: BROWSER DSP */}
+      {/* MODE: LIVE AUDIO WORKLET DSP */}
       {voice.mode === 'browser' && (
-        <div className="vc-card">
-          <div className="section-header">
-            <h3 className="panel-title">Live AudioWorklet DSP ({VOICE_PRESETS.length} Presets)</h3>
-            <span className="vc-badge">Zero Latency · Live Lip-Sync</span>
+        <div className="kv-card">
+          <div className="kv-section-head">
+            <span className="kv-label">Live DSP Shaper ({VOICE_PRESETS.length})</span>
+            <span className="kv-tag">Zero Latency</span>
           </div>
-          <input
-            type="search"
-            aria-label="Filter browser DSP presets"
-            className="overlay-text-input"
-            placeholder="Filter DSP presets..."
-            value={voice.presetQuery}
-            onChange={(e) => voice.setPresetQuery(e.target.value)}
-          />
-          <div className={`vc-model-grid ${isExpanded ? 'cols-4' : 'cols-2'}`}>
+
+          {isExpanded && (
+            <input
+              type="search"
+              aria-label="Filter browser DSP presets"
+              className="kv-input"
+              placeholder="Filter DSP presets..."
+              value={voice.presetQuery}
+              onChange={(e) => voice.setPresetQuery(e.target.value)}
+            />
+          )}
+
+          <div className={`kv-model-grid ${isExpanded ? 'cols-4' : 'cols-2'}`}>
             {voice.filteredPresets.map((preset) => (
               <button
                 key={preset.id}
                 type="button"
-                className={`vc-preset-card ${voice.activePresetId === preset.id ? 'active' : ''}`}
+                className={`kv-model-card ${voice.activePresetId === preset.id ? 'active' : ''}`}
                 onClick={() => voice.applyPreset(preset.id)}
               >
-                <div className="vc-preset-top">
-                  <span className="vc-preset-name">{preset.name}</span>
-                  <span className="vc-badge mono">{preset.badge}</span>
+                <div className="kv-model-top">
+                  <span className="kv-model-name">{preset.name}</span>
+                  <span className="kv-tag mono">{preset.badge}</span>
                 </div>
-                {isExpanded && <div className="vc-preset-desc">{preset.description}</div>}
+                {isExpanded && <span className="kv-model-desc">{preset.description}</span>}
               </button>
             ))}
           </div>
 
-          <div className={`vc-sliders-grid ${isExpanded ? 'cols-4' : 'cols-2'}`}>
-            <label className="slider-field">
-              <span className="slider-head">
-                <span>Pitch Shift</span>
+          <div className={isExpanded ? 'kv-grid-4' : 'kv-grid-2'}>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Pitch</span>
                 <span className="mono">
                   {voice.params.semitones >= 0 ? '+' : ''}
                   {voice.params.semitones.toFixed(1)} st
@@ -534,19 +545,20 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
               </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={-12}
                 max={12}
                 step={0.5}
                 value={voice.params.semitones}
-                style={{ '--range-pct': `${((voice.params.semitones + 12) / 24) * 100}%` } as React.CSSProperties}
-                onChange={(e) => voice.updateParams({ semitones: Number(e.target.value), bypass: false })}
+                onChange={(e) =>
+                  voice.updateParams({ semitones: Number(e.target.value), bypass: false })
+                }
               />
             </label>
 
-            <label className="slider-field">
-              <span className="slider-head">
-                <span>Formant Shift</span>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Formant</span>
                 <span className="mono">
                   {voice.params.formantShift >= 0 ? '+' : ''}
                   {voice.params.formantShift.toFixed(1)}
@@ -554,201 +566,198 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
               </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={-6}
                 max={6}
                 step={0.5}
                 value={voice.params.formantShift}
-                style={{ '--range-pct': `${((voice.params.formantShift + 6) / 12) * 100}%` } as React.CSSProperties}
-                onChange={(e) => voice.updateParams({ formantShift: Number(e.target.value), bypass: false })}
+                onChange={(e) =>
+                  voice.updateParams({ formantShift: Number(e.target.value), bypass: false })
+                }
               />
             </label>
 
-            <label className="slider-field">
-              <span className="slider-head">
+            <label className="kv-slider">
+              <span className="kv-slider-top">
                 <span>Noise Gate</span>
                 <span className="mono">
-                  {voice.params.gateThresholdDb <= -79 ? 'Off' : `${voice.params.gateThresholdDb} dB`}
+                  {voice.params.gateThresholdDb <= -79 ? 'Off' : `${voice.params.gateThresholdDb}dB`}
                 </span>
               </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={-80}
                 max={-20}
                 step={1}
                 value={voice.params.gateThresholdDb}
-                style={{ '--range-pct': `${((voice.params.gateThresholdDb + 80) / 60) * 100}%` } as React.CSSProperties}
                 onChange={(e) => voice.updateParams({ gateThresholdDb: Number(e.target.value) })}
               />
             </label>
 
-            <label className="slider-field">
-              <span className="slider-head">
-                <span>High-Pass</span>
-                <span className="mono">{voice.params.highpassHz} Hz</span>
-              </span>
-              <input
-                type="range"
-                className="studio-range"
-                min={30}
-                max={320}
-                step={5}
-                value={voice.params.highpassHz}
-                style={{ '--range-pct': `${((voice.params.highpassHz - 30) / 290) * 100}%` } as React.CSSProperties}
-                onChange={(e) => voice.updateParams({ highpassHz: Number(e.target.value), bypass: false })}
-              />
-            </label>
-
-            <label className="slider-field">
-              <span className="slider-head">
-                <span>Presence EQ</span>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Presence</span>
                 <span className="mono">
                   {voice.params.presenceDb >= 0 ? '+' : ''}
-                  {voice.params.presenceDb.toFixed(1)} dB
+                  {voice.params.presenceDb.toFixed(1)}dB
                 </span>
               </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={-6}
                 max={10}
                 step={0.5}
                 value={voice.params.presenceDb}
-                style={{ '--range-pct': `${((voice.params.presenceDb + 6) / 16) * 100}%` } as React.CSSProperties}
-                onChange={(e) => voice.updateParams({ presenceDb: Number(e.target.value), bypass: false })}
+                onChange={(e) =>
+                  voice.updateParams({ presenceDb: Number(e.target.value), bypass: false })
+                }
               />
             </label>
 
-            <label className="slider-field">
-              <span className="slider-head">
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>High-Pass</span>
+                <span className="mono">{voice.params.highpassHz}Hz</span>
+              </span>
+              <input
+                type="range"
+                className="kv-range"
+                min={30}
+                max={320}
+                step={5}
+                value={voice.params.highpassHz}
+                onChange={(e) =>
+                  voice.updateParams({ highpassHz: Number(e.target.value), bypass: false })
+                }
+              />
+            </label>
+
+            <label className="kv-slider">
+              <span className="kv-slider-top">
                 <span>Wet / Dry</span>
                 <span className="mono">{Math.round(voice.params.wetMix * 100)}%</span>
               </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={0}
                 max={1}
                 step={0.05}
                 value={voice.params.wetMix}
-                style={{ '--range-pct': `${voice.params.wetMix * 100}%` } as React.CSSProperties}
-                onChange={(e) => voice.updateParams({ wetMix: Number(e.target.value), bypass: false })}
+                onChange={(e) =>
+                  voice.updateParams({ wetMix: Number(e.target.value), bypass: false })
+                }
               />
             </label>
 
-            <label className="slider-field">
-              <span className="slider-head">
-                <span>Holo Robot</span>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Robot</span>
                 <span className="mono">{Math.round(voice.params.robotMix * 100)}%</span>
               </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={0}
                 max={1}
                 step={0.05}
                 value={voice.params.robotMix}
-                style={{ '--range-pct': `${voice.params.robotMix * 100}%` } as React.CSSProperties}
-                onChange={(e) => voice.updateParams({ robotMix: Number(e.target.value), bypass: false })}
+                onChange={(e) =>
+                  voice.updateParams({ robotMix: Number(e.target.value), bypass: false })
+                }
               />
             </label>
 
-            <label className="slider-field">
-              <span className="slider-head">
-                <span>Echo Space</span>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Echo</span>
                 <span className="mono">{Math.round(voice.params.echoMix * 100)}%</span>
               </span>
               <input
                 type="range"
-                className="studio-range"
+                className="kv-range"
                 min={0}
                 max={0.6}
                 step={0.02}
                 value={voice.params.echoMix}
-                style={{ '--range-pct': `${(voice.params.echoMix / 0.6) * 100}%` } as React.CSSProperties}
-                onChange={(e) => voice.updateParams({ echoMix: Number(e.target.value), bypass: false })}
+                onChange={(e) =>
+                  voice.updateParams({ echoMix: Number(e.target.value), bypass: false })
+                }
               />
             </label>
           </div>
         </div>
       )}
 
-      {/* MODE 3: LOCAL AI SERVER BRIDGE */}
+      {/* MODE: LOCAL AI SERVER BRIDGE */}
       {voice.mode === 'server' && (
-        <div className="vc-card">
-          <div className="section-header">
-            <h3 className="panel-title">
-              <ServerIcon size={12} style={{ verticalAlign: -1, marginRight: 4 }} />
-              Local AI Server Bridge (RVC · MMVC · SVC)
-            </h3>
-            <span className={`vc-badge ${voice.serverInfo ? 'ok' : 'warn'}`}>
-              {voice.serverInfo ? `Slot #${voice.serverInfo.modelSlotIndex ?? '?'}` : 'Disconnected'}
+        <div className="kv-card">
+          <div className="kv-section-head">
+            <span className="kv-label">
+              <ServerIcon size={12} />
+              <span>Local AI Server</span>
+            </span>
+            <span className={`kv-tag ${voice.serverInfo ? 'ok' : 'warn'}`}>
+              {voice.serverInfo ? `Slot #${voice.serverInfo.modelSlotIndex ?? 0}` : 'Offline'}
             </span>
           </div>
 
-          <div className="vc-server-inputs">
-            <label className="vc-field">
-              <span className="slider-head">
-                <span>Server URL</span>
-              </span>
-              <input
-                type="url"
-                className="overlay-text-input mono"
-                value={voice.serverUrl}
-                onChange={(e) => voice.setServerUrl(e.target.value)}
-                placeholder="http://127.0.0.1:18888"
-              />
-            </label>
-            <label className="vc-field">
-              <span className="slider-head">
-                <span>Bearer Token (optional)</span>
-              </span>
-              <input
-                type="password"
-                className="overlay-text-input mono"
-                value={voice.accessToken}
-                onChange={(e) => voice.setAccessToken(e.target.value)}
-                placeholder="--access-token"
-              />
-            </label>
+          <div className="kv-stack">
+            <input
+              type="url"
+              aria-label="Server URL"
+              className="kv-input mono"
+              value={voice.serverUrl}
+              onChange={(e) => voice.setServerUrl(e.target.value)}
+              placeholder="http://127.0.0.1:18888"
+            />
+            <input
+              type="password"
+              aria-label="Bearer Access Token"
+              className="kv-input mono"
+              value={voice.accessToken}
+              onChange={(e) => voice.setAccessToken(e.target.value)}
+              placeholder="Optional --access-token"
+            />
           </div>
 
-          <div className="vc-transport-actions">
+          <div className="kv-btn-row">
             <button
               type="button"
-              className="vc-btn primary"
+              className="kv-btn primary flex-1"
               disabled={voice.serverConnecting}
               onClick={() => void voice.handleConnectServer()}
             >
-              {voice.serverConnecting ? 'Connecting...' : 'Connect & Sync'}
+              {voice.serverConnecting ? 'Connecting...' : 'Connect'}
             </button>
             {voice.validServerHref && (
               <a
-                className="vc-btn"
+                className="kv-btn"
                 href={voice.validServerHref}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                Server UI
+                UI
               </a>
             )}
             <a
-              className="vc-btn"
+              className="kv-btn"
               href="http://127.0.0.1:8000/"
               target="_blank"
               rel="noopener noreferrer"
-              title="Open EasyVtuber Desktop MJPEG Stream (when running desktop --output_web)"
+              title="EasyVtuber Desktop MJPEG Stream (:8000)"
             >
-              Desktop VTuber Feed
+              Feed
             </a>
           </div>
 
-          <div className="vc-cmd-box mono">
+          <div className="kv-cmd mono">
             <span>{voice.corsOriginCommand}</span>
             <button
               type="button"
-              className="mini-toggle"
+              className="kv-chip-btn"
               onClick={() => {
                 void navigator.clipboard?.writeText(voice.corsOriginCommand);
                 voice.setCopiedCmd(true);
@@ -758,81 +767,68 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
               {voice.copiedCmd ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <div className="vc-cmd-box mono">
-            <span>$ {voice.linuxCorsOriginCommand}</span>
-          </div>
-
-          {voice.serverHealth && (
-            <div className="vc-status-line mono">
-              modelLoaded={String(voice.serverHealth.modelLoaded)} · uptime=
-              {Math.round(voice.serverHealth.uptimeSeconds ?? 0)}s
-            </div>
-          )}
 
           {voice.serverInfo && (
             <>
-              <div className={`vc-sliders-grid ${isExpanded ? 'cols-4' : 'cols-2'}`}>
-                <label className="slider-field">
-                  <span className="slider-head">
-                    <span>AI Pitch (tran)</span>
+              <div className="kv-grid-2">
+                <label className="kv-slider">
+                  <span className="kv-slider-top">
+                    <span>AI Pitch</span>
                     <span className="mono">{voice.serverInfo.tran ?? 0} st</span>
                   </span>
                   <input
                     type="range"
-                    className="studio-range"
+                    className="kv-range"
                     min={-24}
                     max={24}
                     step={1}
                     value={voice.serverInfo.tran ?? 0}
-                    style={{ '--range-pct': `${(((voice.serverInfo.tran ?? 0) + 24) / 48) * 100}%` } as React.CSSProperties}
                     onChange={(e) => void voice.handleServerSetting('tran', Number(e.target.value))}
                   />
                 </label>
 
-                <label className="slider-field">
-                  <span className="slider-head">
-                    <span>Index Ratio</span>
+                <label className="kv-slider">
+                  <span className="kv-slider-top">
+                    <span>Index</span>
                     <span className="mono">{(voice.serverInfo.indexRatio ?? 0).toFixed(2)}</span>
                   </span>
                   <input
                     type="range"
-                    className="studio-range"
+                    className="kv-range"
                     min={0}
                     max={1}
                     step={0.05}
                     value={voice.serverInfo.indexRatio ?? 0}
-                    style={{ '--range-pct': `${(voice.serverInfo.indexRatio ?? 0) * 100}%` } as React.CSSProperties}
                     onChange={(e) =>
                       void voice.handleServerSetting('indexRatio', Number(e.target.value))
                     }
                   />
                 </label>
 
-                <label className="slider-field">
-                  <span className="slider-head">
+                <label className="kv-slider">
+                  <span className="kv-slider-top">
                     <span>Protect</span>
                     <span className="mono">{(voice.serverInfo.protect ?? 0.5).toFixed(2)}</span>
                   </span>
                   <input
                     type="range"
-                    className="studio-range"
+                    className="kv-range"
                     min={0}
                     max={0.5}
                     step={0.05}
                     value={voice.serverInfo.protect ?? 0.5}
-                    style={{ '--range-pct': `${((voice.serverInfo.protect ?? 0.5) / 0.5) * 100}%` } as React.CSSProperties}
                     onChange={(e) =>
                       void voice.handleServerSetting('protect', Number(e.target.value))
                     }
                   />
                 </label>
 
-                <label className="slider-field">
-                  <span className="slider-head">
-                    <span>F0 Detector</span>
+                <label className="kv-slider">
+                  <span className="kv-slider-top">
+                    <span>F0</span>
                   </span>
                   <select
-                    className="setting-select full"
+                    className="kv-select"
                     value={voice.serverInfo.f0Detector ?? 'rmvpe'}
                     onChange={(e) => void voice.handleServerSetting('f0Detector', e.target.value)}
                   >
@@ -848,34 +844,29 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
               </div>
 
               {voice.activeSlots.length > 0 && (
-                <div className="vc-subdrawer">
-                  <div className="section-header">
-                    <span className="panel-title">Loaded Slots</span>
+                <div className="kv-subbox">
+                  <div className="kv-section-head">
+                    <span className="kv-label">Slots</span>
                     <button
                       type="button"
-                      className="mini-toggle on"
+                      className="kv-chip-btn on"
                       disabled={voice.exportingOnnx}
                       onClick={() => void voice.handleExportSlotToBrowserOnnx()}
                     >
-                      {voice.exportingOnnx ? 'Exporting...' : 'Export -> Browser .onnx'}
+                      {voice.exportingOnnx ? 'Exporting...' : 'Export .onnx'}
                     </button>
                   </div>
-                  <div className={`vc-model-grid ${isExpanded ? 'cols-3' : 'cols-2'}`}>
+                  <div className="kv-chip-row">
                     {voice.activeSlots.map((slot) => (
                       <button
                         key={String(slot.slotIndex)}
                         type="button"
-                        className={`vc-preset-card ${voice.serverInfo?.modelSlotIndex === slot.slotIndex ? 'active' : ''}`}
+                        className={`kv-chip-btn ${voice.serverInfo?.modelSlotIndex === slot.slotIndex ? 'on' : ''}`}
                         onClick={() =>
                           void voice.handleServerSetting('modelSlotIndex', slot.slotIndex)
                         }
                       >
-                        <div className="vc-preset-top">
-                          <span className="vc-preset-name">
-                            {slot.name || `Slot ${slot.slotIndex}`}
-                          </span>
-                          <span className="vc-badge mono">#{slot.slotIndex}</span>
-                        </div>
+                        #{slot.slotIndex} {slot.name || 'Model'}
                       </button>
                     ))}
                   </div>
@@ -883,14 +874,14 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
               )}
 
               {Object.keys(voice.serverPresets).length > 0 && (
-                <div className="vc-subdrawer">
-                  <span className="panel-title">Server Presets</span>
-                  <div className="vc-quick-row">
+                <div className="kv-subbox">
+                  <span className="kv-label">Presets</span>
+                  <div className="kv-chip-row">
                     {Object.keys(voice.serverPresets).map((presetName) => (
                       <button
                         key={presetName}
                         type="button"
-                        className="vc-btn"
+                        className="kv-chip-btn"
                         onClick={() => void voice.handleApplyServerPreset(presetName)}
                       >
                         {presetName}
@@ -901,25 +892,23 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
               )}
 
               {voice.soundboardFiles.length > 0 && (
-                <div className="vc-subdrawer">
-                  <div className="section-header">
-                    <span className="panel-title">
-                      Soundboard {voice.soundboardStatus?.active ? '· Playing' : ''}
-                    </span>
+                <div className="kv-subbox">
+                  <div className="kv-section-head">
+                    <span className="kv-label">Soundboard</span>
                     <button
                       type="button"
-                      className="mini-toggle"
+                      className="kv-chip-btn"
                       onClick={() => void voice.handleStopSounds()}
                     >
-                      Stop All
+                      Stop
                     </button>
                   </div>
-                  <div className="vc-quick-row">
+                  <div className="kv-chip-row">
                     {voice.soundboardFiles.map((file) => (
                       <button
                         key={file}
                         type="button"
-                        className="vc-btn"
+                        className="kv-chip-btn"
                         onClick={() => void voice.handlePlaySound(file)}
                       >
                         {file}
@@ -931,13 +920,13 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
             </>
           )}
 
-          {/* RVC Catalog & Slot Installer */}
-          <div className="vc-subdrawer">
-            <div className="section-header">
-              <span className="panel-title">RVC .zip Slot Installer</span>
+          {/* RVC Slot Installer */}
+          <div className="kv-subbox">
+            <div className="kv-section-head">
+              <span className="kv-label">RVC Catalog Installer</span>
               <select
                 aria-label="Target model slot"
-                className="setting-select"
+                className="kv-select compact"
                 value={voice.targetSlot}
                 onChange={(e) => voice.setTargetSlot(Number(e.target.value))}
               >
@@ -948,8 +937,8 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
                 ))}
               </select>
             </div>
-            <div className="vc-check-row">
-              <label className="vc-check">
+            <div className="kv-check-row">
+              <label className="kv-check">
                 <input
                   type="checkbox"
                   checked={voice.useIndexOnInstall}
@@ -958,13 +947,13 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
                 <span>Use .index</span>
               </label>
               <label
-                className="mini-toggle"
+                className="kv-chip-btn"
                 style={{
                   cursor: voice.serverInfo ? 'pointer' : 'not-allowed',
-                  opacity: voice.serverInfo ? 1 : 0.55,
+                  opacity: voice.serverInfo ? 1 : 0.5,
                 }}
               >
-                {voice.uploadProgress || 'Upload .zip / .pth'}
+                {voice.uploadProgress || 'Upload .zip/.pth'}
                 <input
                   type="file"
                   accept=".zip,.pth,.onnx,.index"
@@ -978,45 +967,29 @@ export function VoicePanel({ voice, variant = 'compact', onOpenExpanded }: Voice
             <input
               type="search"
               aria-label="Search RVC catalog"
-              className="overlay-text-input"
-              placeholder="Search anime RVC models..."
+              className="kv-input"
+              placeholder="Search RVC models..."
               value={voice.catalogQuery}
               onChange={(e) => voice.setCatalogQuery(e.target.value)}
             />
-            {voice.serverNote && <div className="vc-badge ok">{voice.serverNote}</div>}
-            <div className={`vc-model-grid ${isExpanded ? 'cols-3' : 'cols-1'}`}>
+            {voice.serverNote && <div className="kv-tag ok">{voice.serverNote}</div>}
+            <div className={isExpanded ? 'kv-model-grid cols-3' : 'kv-stack'}>
               {voice.aiCatalog.map((sample) => {
                 const isBusy = voice.busySampleId === sample.id;
-                const safeDownloadHref =
-                  sample.modelUrl && /^https?:\/\//i.test(sample.modelUrl) ? sample.modelUrl : null;
                 return (
-                  <div key={sample.id} className="vc-catalog-row">
-                    <div className="vc-catalog-info">
-                      <span className="vc-preset-name">{sample.name}</span>
-                      <span className="vc-preset-desc">
-                        {sample.credit ? `by ${sample.credit}` : sample.voiceChangerType || 'RVC'}
-                      </span>
+                  <div key={sample.id} className="kv-catalog-item">
+                    <div className="kv-catalog-meta">
+                      <span className="kv-model-name">{sample.name}</span>
+                      <span className="kv-model-desc">{sample.credit || 'RVC v2'}</span>
                     </div>
-                    <div className="vc-quick-row">
-                      <button
-                        type="button"
-                        className="vc-btn primary"
-                        disabled={!voice.serverInfo || Boolean(voice.busySampleId)}
-                        onClick={() => void voice.handleInstallSample(sample)}
-                      >
-                        {isBusy ? 'Installing...' : voice.serverInfo ? `-> #${voice.targetSlot}` : 'Connect'}
-                      </button>
-                      {safeDownloadHref && (
-                        <a
-                          className="mini-toggle"
-                          href={safeDownloadHref}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                        >
-                          .zip
-                        </a>
-                      )}
-                    </div>
+                    <button
+                      type="button"
+                      className="kv-chip-btn on"
+                      disabled={!voice.serverInfo || Boolean(voice.busySampleId)}
+                      onClick={() => void voice.handleInstallSample(sample)}
+                    >
+                      {isBusy ? '...' : voice.serverInfo ? `#${voice.targetSlot}` : 'Connect'}
+                    </button>
                   </div>
                 );
               })}

@@ -33,19 +33,16 @@ interface AvatarPanelProps {
   onLoadBuiltInPortrait?: (persona: CharacterPersona) => void;
 }
 
-const ANIME_PRESETS: { id: Exclude<AvatarPresetId, 'custom'>; label: string; series: string }[] = [
-  { id: 'yae-miko', label: 'Yae Miko', series: 'Genshin' },
-  { id: 'makima', label: 'Makima', series: 'Chainsaw Man' },
-  { id: 'power', label: 'Power', series: 'Chainsaw Man' },
-  { id: 'hinata', label: 'Hinata', series: 'Naruto' },
-  { id: 'mikasa', label: 'Mikasa', series: 'AoT' },
-  { id: 'misa', label: 'Misa', series: 'Death Note' },
-  { id: 'raiden', label: 'Raiden', series: 'Genshin' },
-  { id: 'maki', label: 'Maki', series: 'JJK' },
-  { id: 'gojo', label: 'Gojo', series: 'JJK' },
-];
-
-const ORIGINAL_PRESETS: { id: Exclude<AvatarPresetId, 'custom'>; label: string }[] = [
+const STUDIO_PRESETS: { id: Exclude<AvatarPresetId, 'custom'>; label: string }[] = [
+  { id: 'yae-miko', label: 'Yae Miko' },
+  { id: 'makima', label: 'Makima' },
+  { id: 'power', label: 'Power' },
+  { id: 'hinata', label: 'Hinata' },
+  { id: 'mikasa', label: 'Mikasa' },
+  { id: 'misa', label: 'Misa' },
+  { id: 'raiden', label: 'Raiden' },
+  { id: 'maki', label: 'Maki' },
+  { id: 'gojo', label: 'Gojo' },
   { id: 'sakura', label: 'Sakura' },
   { id: 'kitsune', label: 'Kitsune' },
   { id: 'neko', label: 'Neko' },
@@ -69,8 +66,8 @@ const EYE_STYLES: { id: AvatarEyeStyle; label: string }[] = [
 ];
 
 const OUTFIT_STYLES: { id: AvatarOutfitStyle; label: string }[] = [
-  { id: 'suit', label: 'Suit & Tie' },
-  { id: 'scarf', label: 'Red Scarf' },
+  { id: 'suit', label: 'Suit' },
+  { id: 'scarf', label: 'Scarf' },
   { id: 'choker', label: 'Choker' },
   { id: 'shinobi', label: 'Shinobi' },
   { id: 'sailor', label: 'Sailor' },
@@ -79,8 +76,8 @@ const OUTFIT_STYLES: { id: AvatarOutfitStyle; label: string }[] = [
 const ACCESSORIES: { id: AvatarAccessory; label: string }[] = [
   { id: 'none', label: 'None' },
   { id: 'horns', label: 'Horns' },
-  { id: 'fox-ears', label: 'Fox Ears' },
-  { id: 'cat-ears', label: 'Cat Ears' },
+  { id: 'fox-ears', label: 'Fox' },
+  { id: 'cat-ears', label: 'Cat' },
   { id: 'halo', label: 'Halo' },
   { id: 'glasses', label: 'Glasses' },
 ];
@@ -106,480 +103,316 @@ export function AvatarPanel({
   onLoadBuiltInPortrait,
 }: AvatarPanelProps) {
   return (
-    <div className="panel">
-      <div className="panel-section">
-        <h3 className="panel-title">Avatar Engine</h3>
-        <div className="mode-grid" role="group" aria-label="Avatar mode">
+    <div className="kv-stack">
+      <div className="kv-section">
+        <span className="kv-label">Render Engine</span>
+        <div className="kv-seg" role="group" aria-label="Avatar mode">
           <button
             type="button"
-            className={`mode-card ${avatarMode === 'studio' ? 'active' : ''}`}
-            onClick={() => onSelectMode('studio')}
-          >
-            <SparklesIcon size={16} />
-            <span className="mode-card-title">Studio 2D</span>
-            <span className="mode-card-sub">Built-in rig</span>
-          </button>
-          <button
-            type="button"
-            className={`mode-card ${avatarMode === 'png' ? 'active' : ''}`}
+            className={`kv-seg-btn ${avatarMode === 'png' ? 'active' : ''}`}
             onClick={() => onSelectMode('png')}
           >
-            <UserIcon size={16} />
-            <span className="mode-card-title">PNGTuber</span>
-            <span className="mode-card-sub">Any PNG art</span>
+            <UserIcon size={12} />
+            <span>Anime 2.5D</span>
           </button>
           <button
             type="button"
-            className={`mode-card ${avatarMode === 'vrm' ? 'active' : ''}`}
+            className={`kv-seg-btn ${avatarMode === 'vrm' ? 'active' : ''}`}
             onClick={() => onSelectMode('vrm')}
           >
-            <CubeIcon size={16} />
-            <span className="mode-card-title">VRM 3D</span>
-            <span className="mode-card-sub">.vrm model</span>
+            <CubeIcon size={12} />
+            <span>VRM 3D</span>
+          </button>
+          <button
+            type="button"
+            className={`kv-seg-btn ${avatarMode === 'studio' ? 'active' : ''}`}
+            onClick={() => onSelectMode('studio')}
+          >
+            <SparklesIcon size={12} />
+            <span>Vector Rig</span>
           </button>
         </div>
       </div>
 
-      {/* Studio Procedural Customizer */}
-      {avatarMode === 'studio' && (
-        <>
-          <div className="panel-section">
-            <h3 className="panel-title">Anime Roster ({ANIME_PRESETS.length})</h3>
-            <div className="preset-grid">
-              {ANIME_PRESETS.map((p) => {
-                const preset = AVATAR_PRESETS[p.id];
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`anime-preset-card ${appearance.presetId === p.id ? 'active' : ''}`}
-                    onClick={() => onChangeAppearance(preset)}
-                  >
-                    <span
-                      className="anime-swatch"
-                      style={{
-                        background: `linear-gradient(135deg, ${preset.hairColor} 50%, ${preset.eyeColor} 50%)`,
-                      }}
-                    />
-                    <span className="anime-preset-meta">
-                      <span className="anime-preset-name">{p.label}</span>
-                      <span className="anime-preset-series">{p.series}</span>
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="panel-section">
-            <h3 className="panel-title">Studio Originals</h3>
-            <div className="preset-grid cols-3">
-              {ORIGINAL_PRESETS.map((p) => {
-                const preset = AVATAR_PRESETS[p.id];
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    className={`preset-chip swatch-chip ${appearance.presetId === p.id ? 'active' : ''}`}
-                    onClick={() => onChangeAppearance(preset)}
-                  >
-                    <span className="swatch-dot" style={{ background: preset.hairColor }} />
-                    <span>{p.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          <div className="panel-section">
-            <h3 className="panel-title">Hair, Eyes &amp; Outfit</h3>
-            <div className="card-box">
-              <span className="slider-head">
-                <span>Hairstyle</span>
-              </span>
-              <div className="preset-grid cols-3">
-                {HAIR_STYLES.map((h) => (
-                  <button
-                    key={h.id}
-                    type="button"
-                    className={`preset-chip ${appearance.hairStyle === h.id ? 'active' : ''}`}
-                    onClick={() =>
-                      onChangeAppearance({ ...appearance, presetId: 'custom', hairStyle: h.id })
-                    }
-                  >
-                    {h.label}
-                  </button>
-                ))}
-              </div>
-              <span className="slider-head" style={{ marginTop: 4 }}>
-                <span>Eye Style</span>
-              </span>
-              <div className="preset-grid">
-                {EYE_STYLES.map((eye) => (
-                  <button
-                    key={eye.id}
-                    type="button"
-                    className={`preset-chip ${appearance.eyeStyle === eye.id ? 'active' : ''}`}
-                    onClick={() =>
-                      onChangeAppearance({ ...appearance, presetId: 'custom', eyeStyle: eye.id })
-                    }
-                  >
-                    {eye.label}
-                  </button>
-                ))}
-              </div>
-              <span className="slider-head" style={{ marginTop: 4 }}>
-                <span>Outfit</span>
-              </span>
-              <div className="preset-grid cols-3">
-                {OUTFIT_STYLES.map((outfit) => (
-                  <button
-                    key={outfit.id}
-                    type="button"
-                    className={`preset-chip ${appearance.outfitStyle === outfit.id ? 'active' : ''}`}
-                    onClick={() =>
-                      onChangeAppearance({
-                        ...appearance,
-                        presetId: 'custom',
-                        outfitStyle: outfit.id,
-                      })
-                    }
-                  >
-                    {outfit.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-
-          <div className="panel-section">
-            <h3 className="panel-title">Accessories</h3>
-            <div className="preset-grid cols-3">
-              {ACCESSORIES.map((acc) => (
-                <button
-                  key={acc.id}
-                  type="button"
-                  className={`preset-chip ${appearance.accessory === acc.id ? 'active' : ''}`}
-                  onClick={() =>
-                    onChangeAppearance({
-                      ...appearance,
-                      presetId: 'custom',
-                      accessory: acc.id,
-                    })
-                  }
-                >
-                  {acc.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="panel-section">
-            <h3 className="panel-title">Custom Palette</h3>
-            <div className="palette-grid">
-              <label className="palette-cell">
-                <input
-                  type="color"
-                  className="color-input"
-                  value={appearance.hairColor}
-                  onChange={(e) => {
-                    const hex = e.target.value;
-                    onChangeAppearance({
-                      ...appearance,
-                      presetId: 'custom',
-                      hairColor: hex,
-                      hairDark: shadeHex(hex, -0.26),
-                      hairLight: shadeHex(hex, 0.34),
-                    });
-                  }}
-                />
-                <span>Hair</span>
-              </label>
-              <label className="palette-cell">
-                <input
-                  type="color"
-                  className="color-input"
-                  value={appearance.eyeColor}
-                  onChange={(e) => {
-                    const hex = e.target.value;
-                    onChangeAppearance({
-                      ...appearance,
-                      presetId: 'custom',
-                      eyeColor: hex,
-                      eyeDark: shadeHex(hex, -0.35),
-                    });
-                  }}
-                />
-                <span>Eyes</span>
-              </label>
-              <label className="palette-cell">
-                <input
-                  type="color"
-                  className="color-input"
-                  value={appearance.skinColor}
-                  onChange={(e) => {
-                    const hex = e.target.value;
-                    onChangeAppearance({
-                      ...appearance,
-                      presetId: 'custom',
-                      skinColor: hex,
-                      skinShade: shadeHex(hex, -0.1),
-                    });
-                  }}
-                />
-                <span>Skin</span>
-              </label>
-              <label className="palette-cell">
-                <input
-                  type="color"
-                  className="color-input"
-                  value={appearance.outfitColor}
-                  onChange={(e) => {
-                    const hex = e.target.value;
-                    onChangeAppearance({
-                      ...appearance,
-                      presetId: 'custom',
-                      outfitColor: hex,
-                    });
-                  }}
-                />
-                <span>Outfit</span>
-              </label>
-            </div>
-          </div>
-        </>
-      )}
-
-      {/* PNGTuber Reactive 2D Avatar */}
+      {/* Illustrated Anime 2.5D / PNGTuber */}
       {avatarMode === 'png' && (
         <>
-          {onLoadBuiltInPortrait && ILLUSTRATED_PORTRAITS.length > 0 && (
-            <div className="panel-section">
-              <h3 className="panel-title">Built-In Illustrated Portraits</h3>
-              <div className="portrait-strip">
+          {onLoadBuiltInPortrait && (
+            <div className="kv-section">
+              <span className="kv-label">Illustrated Portraits ({ILLUSTRATED_PORTRAITS.length})</span>
+              <div className="kv-portrait-mini-grid">
                 {ILLUSTRATED_PORTRAITS.map((persona) => (
                   <button
                     key={persona.id}
                     type="button"
-                    className={`portrait-chip ${pngConfig.name === persona.name ? 'active' : ''}`}
+                    className={`kv-portrait-mini ${pngConfig.name === persona.name ? 'active' : ''}`}
                     onClick={() => onLoadBuiltInPortrait(persona)}
-                    title={`Load ${persona.name} (768×768 transparent portrait)`}
+                    title={persona.name}
                   >
                     <img src={persona.portraitUrl} alt={persona.shortName} loading="lazy" />
-                    <span>{persona.shortName}</span>
                   </button>
                 ))}
               </div>
             </div>
           )}
 
-          <div className="panel-section">
-            <h3 className="panel-title">2D Sprites (Saved Locally)</h3>
-            <div className="vrm-drop-card">
-              <div className="vrm-card-meta">
-                <span className="vrm-card-title">
-                  {pngHasIdle ? pngConfig.name || 'Custom PNG Avatar' : 'No PNG Sprite Loaded'}
-                </span>
-                <span className="vrm-card-sub">
-                  Upload any transparent PNG/WebP — or drop it onto the stage. Talking &amp;
-                  Blinking sprites are optional.
-                </span>
-              </div>
-
-              <div className="sprite-slot-list">
-                <div className="sprite-slot">
-                  <div className="sprite-slot-info">
-                    <span className="sprite-slot-name">Idle (Base)</span>
-                    <span className={`sprite-badge ${pngHasIdle ? 'ready' : ''}`}>
-                      {pngHasIdle ? 'Loaded' : 'Required'}
-                    </span>
-                  </div>
-                  <div className="sprite-slot-btns">
-                    <button
-                      type="button"
-                      className="btn-secondary compact-btn"
-                      onClick={() => onBrowsePngSlot('idle')}
-                    >
-                      {pngHasIdle ? 'Swap' : 'Upload'}
-                    </button>
-                    {pngHasIdle && (
-                      <button
-                        type="button"
-                        className="btn-icon danger"
-                        aria-label="Clear PNG avatar"
-                        onClick={() => onClearPngSlot('idle')}
-                      >
-                        <TrashIcon size={13} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="sprite-slot">
-                  <div className="sprite-slot-info">
-                    <span className="sprite-slot-name">Talking Mouth</span>
-                    <span className={`sprite-badge ${pngHasTalking ? 'ready' : ''}`}>
-                      {pngHasTalking ? 'Loaded' : 'Optional'}
-                    </span>
-                  </div>
-                  <div className="sprite-slot-btns">
-                    <button
-                      type="button"
-                      className="btn-secondary compact-btn"
-                      disabled={!pngHasIdle}
-                      onClick={() => onBrowsePngSlot('talking')}
-                    >
-                      {pngHasTalking ? 'Swap' : 'Upload'}
-                    </button>
-                    {pngHasTalking && (
-                      <button
-                        type="button"
-                        className="btn-icon danger"
-                        aria-label="Clear talking sprite"
-                        onClick={() => onClearPngSlot('talking')}
-                      >
-                        <TrashIcon size={13} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-
-                <div className="sprite-slot">
-                  <div className="sprite-slot-info">
-                    <span className="sprite-slot-name">Eyes Closed (Blink)</span>
-                    <span className={`sprite-badge ${pngHasBlinking ? 'ready' : ''}`}>
-                      {pngHasBlinking ? 'Loaded' : 'Optional'}
-                    </span>
-                  </div>
-                  <div className="sprite-slot-btns">
-                    <button
-                      type="button"
-                      className="btn-secondary compact-btn"
-                      disabled={!pngHasIdle}
-                      onClick={() => onBrowsePngSlot('blinking')}
-                    >
-                      {pngHasBlinking ? 'Swap' : 'Upload'}
-                    </button>
-                    {pngHasBlinking && (
-                      <button
-                        type="button"
-                        className="btn-icon danger"
-                        aria-label="Clear blinking sprite"
-                        onClick={() => onClearPngSlot('blinking')}
-                      >
-                        <TrashIcon size={13} />
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-              {pngError && <p className="vrm-error-text">{pngError}</p>}
+          <div className="kv-card">
+            <div className="kv-section-head">
+              <span className="kv-label">Sprite Slots</span>
+              <span className="kv-tag">{pngHasIdle ? pngConfig.name || 'Custom' : 'Empty'}</span>
             </div>
-          </div>
-
-          <div className="panel-section">
-            <h3 className="panel-title">Reactive Motion</h3>
-            <div className="card-box">
-              <div className="overlay-controls-grid">
-                <label className="slider-field">
-                  <span className="slider-head">
-                    <span>Talk Bounce</span>
-                    <span>{Math.round(pngConfig.bounceStrength * 100)}%</span>
-                  </span>
-                  <input
-                    type="range"
-                    className="studio-range"
-                    min="0"
-                    max="1.5"
-                    step="0.05"
-                    value={pngConfig.bounceStrength}
-                    style={
-                      {
-                        '--range-pct': `${(pngConfig.bounceStrength / 1.5) * 100}%`,
-                      } as React.CSSProperties
-                    }
-                    onChange={(e) =>
-                      onChangePngConfig({ bounceStrength: parseFloat(e.target.value) })
-                    }
-                  />
-                </label>
-                <label className="slider-field">
-                  <span className="slider-head">
-                    <span>2.5D Parallax</span>
-                    <span>{Math.round(pngConfig.parallaxStrength * 100)}%</span>
-                  </span>
-                  <input
-                    type="range"
-                    className="studio-range"
-                    min="0"
-                    max="1.5"
-                    step="0.05"
-                    value={pngConfig.parallaxStrength}
-                    style={
-                      {
-                        '--range-pct': `${(pngConfig.parallaxStrength / 1.5) * 100}%`,
-                      } as React.CSSProperties
-                    }
-                    onChange={(e) =>
-                      onChangePngConfig({ parallaxStrength: parseFloat(e.target.value) })
-                    }
-                  />
-                </label>
-                <label className="slider-field span-2">
-                  <span className="slider-head">
-                    <span>Talk Trigger Threshold</span>
-                    <span>{Math.round(pngConfig.talkThreshold * 100)}%</span>
-                  </span>
-                  <input
-                    type="range"
-                    className="studio-range"
-                    min="0.04"
-                    max="0.6"
-                    step="0.02"
-                    value={pngConfig.talkThreshold}
-                    style={
-                      {
-                        '--range-pct': `${((pngConfig.talkThreshold - 0.04) / 0.56) * 100}%`,
-                      } as React.CSSProperties
-                    }
-                    onChange={(e) =>
-                      onChangePngConfig({ talkThreshold: parseFloat(e.target.value) })
-                    }
-                  />
-                </label>
+            {(
+              [
+                ['idle', 'Idle Base', pngHasIdle],
+                ['talking', 'Talking', pngHasTalking],
+                ['blinking', 'Blink', pngHasBlinking],
+              ] as const
+            ).map(([slot, label, has]) => (
+              <div key={slot} className="kv-slot-row">
+                <span className="kv-slot-name">
+                  {label} <small>{has ? '· Ready' : slot === 'idle' ? '· Base' : '· Optional'}</small>
+                </span>
+                <div className="kv-chip-row">
+                  <button
+                    type="button"
+                    className="kv-chip-btn"
+                    disabled={slot !== 'idle' && !pngHasIdle}
+                    onClick={() => onBrowsePngSlot(slot)}
+                  >
+                    {has ? 'Swap' : 'Upload'}
+                  </button>
+                  {has && (
+                    <button
+                      type="button"
+                      className="kv-chip-btn danger"
+                      aria-label={`Clear ${label}`}
+                      onClick={() => onClearPngSlot(slot)}
+                    >
+                      <TrashIcon size={11} />
+                    </button>
+                  )}
+                </div>
               </div>
+            ))}
+            {pngError && <p className="kv-error-text">{pngError}</p>}
+
+            <div className="kv-grid-2">
+              <label className="kv-slider">
+                <span className="kv-slider-top">
+                  <span>Bounce</span>
+                  <span className="mono">{Math.round(pngConfig.bounceStrength * 100)}%</span>
+                </span>
+                <input
+                  type="range"
+                  className="kv-range"
+                  min="0"
+                  max="1.5"
+                  step="0.05"
+                  value={pngConfig.bounceStrength}
+                  onChange={(e) => onChangePngConfig({ bounceStrength: parseFloat(e.target.value) })}
+                />
+              </label>
+              <label className="kv-slider">
+                <span className="kv-slider-top">
+                  <span>Parallax</span>
+                  <span className="mono">{Math.round(pngConfig.parallaxStrength * 100)}%</span>
+                </span>
+                <input
+                  type="range"
+                  className="kv-range"
+                  min="0"
+                  max="1.5"
+                  step="0.05"
+                  value={pngConfig.parallaxStrength}
+                  onChange={(e) =>
+                    onChangePngConfig({ parallaxStrength: parseFloat(e.target.value) })
+                  }
+                />
+              </label>
             </div>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Talk Threshold</span>
+                <span className="mono">{Math.round(pngConfig.talkThreshold * 100)}%</span>
+              </span>
+              <input
+                type="range"
+                className="kv-range"
+                min="0.04"
+                max="0.6"
+                step="0.02"
+                value={pngConfig.talkThreshold}
+                onChange={(e) => onChangePngConfig({ talkThreshold: parseFloat(e.target.value) })}
+              />
+            </label>
           </div>
         </>
       )}
 
       {/* VRM 3D Avatar */}
       {avatarMode === 'vrm' && (
-        <div className="panel-section">
-          <h3 className="panel-title">VRM 3D Model (0.x &amp; 1.0)</h3>
-          <div className="vrm-drop-card">
-            <div className="vrm-card-meta">
-              <span className="vrm-card-title">{vrmModelName ?? 'No .vrm Model Loaded'}</span>
-              <span className="vrm-card-sub">
-                {vrmModelName
-                  ? vrmPersisted
-                    ? 'Active & saved locally in browser — drop another .vrm to swap.'
-                    : 'Active in session — drop another .vrm to swap.'
-                  : 'Drop a .vrm file anywhere onto the stage, or browse below. Create free models in VRoid Studio.'}
-              </span>
-            </div>
-            <div className="vrm-card-actions">
-              <button type="button" className="btn-secondary icon-label-btn" onClick={onBrowseVrm}>
-                <UploadIcon size={14} />
-                <span>{vrmModelName ? 'Replace .vrm' : 'Load .vrm Model'}</span>
+        <div className="kv-card">
+          <div className="kv-section-head">
+            <span className="kv-label">VRM 3D Model (0.x &amp; 1.0)</span>
+            <span className={`kv-tag ${vrmModelName ? 'ok' : ''}`}>
+              {vrmModelName ? (vrmPersisted ? 'Saved' : 'Loaded') : 'None'}
+            </span>
+          </div>
+          <p className="kv-hint">
+            {vrmModelName ?? 'Drop any .vrm model onto the stage or upload below (VRoid Studio compatible).'}
+          </p>
+          <div className="kv-btn-row">
+            <button type="button" className="kv-btn primary flex-1" onClick={onBrowseVrm}>
+              <UploadIcon size={13} />
+              <span>{vrmModelName ? 'Replace .vrm' : 'Load .vrm Model'}</span>
+            </button>
+            {vrmModelName && (
+              <button type="button" className="kv-btn" onClick={onResetVrm}>
+                Clear
               </button>
-              {vrmModelName && (
-                <button type="button" className="btn-ghost" onClick={onResetVrm}>
-                  Clear
-                </button>
-              )}
-            </div>
-            {vrmError && <p className="vrm-error-text">{vrmError}</p>}
+            )}
+          </div>
+          {vrmError && <p className="kv-error-text">{vrmError}</p>}
+        </div>
+      )}
+
+      {/* Procedural Vector Rig Customizer */}
+      {avatarMode === 'studio' && (
+        <div className="kv-card">
+          <span className="kv-label">Procedural Rig Presets</span>
+          <div className="kv-chip-row">
+            {STUDIO_PRESETS.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                className={`kv-chip-btn ${appearance.presetId === p.id ? 'on' : ''}`}
+                onClick={() => onChangeAppearance(AVATAR_PRESETS[p.id])}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="kv-label">Style</span>
+          <div className="kv-chip-row">
+            {HAIR_STYLES.map((h) => (
+              <button
+                key={h.id}
+                type="button"
+                className={`kv-chip-btn ${appearance.hairStyle === h.id ? 'on' : ''}`}
+                onClick={() =>
+                  onChangeAppearance({ ...appearance, presetId: 'custom', hairStyle: h.id })
+                }
+              >
+                {h.label}
+              </button>
+            ))}
+          </div>
+          <div className="kv-chip-row">
+            {EYE_STYLES.map((eye) => (
+              <button
+                key={eye.id}
+                type="button"
+                className={`kv-chip-btn ${appearance.eyeStyle === eye.id ? 'on' : ''}`}
+                onClick={() =>
+                  onChangeAppearance({ ...appearance, presetId: 'custom', eyeStyle: eye.id })
+                }
+              >
+                {eye.label}
+              </button>
+            ))}
+            {OUTFIT_STYLES.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                className={`kv-chip-btn ${appearance.outfitStyle === o.id ? 'on' : ''}`}
+                onClick={() =>
+                  onChangeAppearance({ ...appearance, presetId: 'custom', outfitStyle: o.id })
+                }
+              >
+                {o.label}
+              </button>
+            ))}
+          </div>
+          <div className="kv-chip-row">
+            {ACCESSORIES.map((acc) => (
+              <button
+                key={acc.id}
+                type="button"
+                className={`kv-chip-btn ${appearance.accessory === acc.id ? 'on' : ''}`}
+                onClick={() =>
+                  onChangeAppearance({ ...appearance, presetId: 'custom', accessory: acc.id })
+                }
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="kv-color-grid">
+            <label className="kv-color-cell">
+              <input
+                type="color"
+                value={appearance.hairColor}
+                onChange={(e) => {
+                  const hex = e.target.value;
+                  onChangeAppearance({
+                    ...appearance,
+                    presetId: 'custom',
+                    hairColor: hex,
+                    hairDark: shadeHex(hex, -0.26),
+                    hairLight: shadeHex(hex, 0.34),
+                  });
+                }}
+              />
+              <span>Hair</span>
+            </label>
+            <label className="kv-color-cell">
+              <input
+                type="color"
+                value={appearance.eyeColor}
+                onChange={(e) => {
+                  const hex = e.target.value;
+                  onChangeAppearance({
+                    ...appearance,
+                    presetId: 'custom',
+                    eyeColor: hex,
+                    eyeDark: shadeHex(hex, -0.35),
+                  });
+                }}
+              />
+              <span>Eyes</span>
+            </label>
+            <label className="kv-color-cell">
+              <input
+                type="color"
+                value={appearance.skinColor}
+                onChange={(e) => {
+                  const hex = e.target.value;
+                  onChangeAppearance({
+                    ...appearance,
+                    presetId: 'custom',
+                    skinColor: hex,
+                    skinShade: shadeHex(hex, -0.1),
+                  });
+                }}
+              />
+              <span>Skin</span>
+            </label>
+            <label className="kv-color-cell">
+              <input
+                type="color"
+                value={appearance.outfitColor}
+                onChange={(e) =>
+                  onChangeAppearance({
+                    ...appearance,
+                    presetId: 'custom',
+                    outfitColor: e.target.value,
+                  })
+                }
+              />
+              <span>Outfit</span>
+            </label>
           </div>
         </div>
       )}

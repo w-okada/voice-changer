@@ -24,11 +24,12 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
- * Render a reactive 2D PNG / PNGTuber avatar onto a 512×512 logical canvas.
+ * Render a reactive 2.5D illustrated anime VTuber / PNGTuber onto a 512×512 logical canvas.
  *
- * Supports both single-image 2.5D motion (head tilt/turn/roll parallax, idle
- * breathing, elastic voice-reactive bounce) and multi-state PNGTuber sprites
- * (Idle / Talking / Blinking) just like Veadotube Mini & Fugitech Reactive.
+ * Anchors the bust cleanly to the lower broadcast edge so shoulders frame like a Live2D
+ * stream rig, applies smooth head yaw/pitch/roll parallax, organic idle breathing & sway,
+ * elastic voice-reactive bounce, subtle character-colored speech rim glow, and optional
+ * multi-state sprites (Idle / Talking / Blinking).
  */
 export function drawPngAvatar(
   ctx: CanvasRenderingContext2D,
@@ -39,6 +40,7 @@ export function drawPngAvatar(
   config: PngAvatarConfig,
   renderState: PngRenderState,
   nowMs: number,
+  accentHex?: string,
 ): boolean {
   const idle = sprites.idle;
   if (!idle || !idle.complete || idle.naturalWidth === 0) {
@@ -70,12 +72,12 @@ export function drawPngAvatar(
 
   // Elastic voice-reactive bounce envelope
   if (isTalking) {
-    renderState.talkPhase += 0.34;
+    renderState.talkPhase += 0.36;
     const pulse =
-      (0.5 + 0.5 * Math.sin(renderState.talkPhase)) * clamp(effectiveMouth * 1.4, 0.3, 1);
-    renderState.bounce = lerp(renderState.bounce, pulse, 0.42);
+      (0.45 + 0.55 * Math.sin(renderState.talkPhase)) * clamp(effectiveMouth * 1.45, 0.28, 1);
+    renderState.bounce = lerp(renderState.bounce, pulse, 0.44);
   } else {
-    renderState.bounce = lerp(renderState.bounce, 0, 0.22);
+    renderState.bounce = lerp(renderState.bounce, 0, 0.2);
   }
 
   const parallax = clamp(config.parallaxStrength, 0, 1.5);
@@ -85,19 +87,21 @@ export function drawPngAvatar(
   const pitch = clamp(pose?.xAngle ?? 0, -0.6, 0.6);
   const roll = clamp(pose?.zAngle ?? 0, -0.5, 0.5);
 
-  const offsetX = yaw * 26 * parallax;
-  const offsetY = pitch * 20 * parallax - renderState.bounce * 18 * bounceGain;
-  const rotation = roll * 0.28 * parallax;
+  // Subtle organic idle motion even when webcam tracking is standby
+  const idleSway = Math.sin(nowMs * 0.0011) * 0.014;
+  const breath = Math.sin(nowMs * 0.0022) * 0.011;
 
-  const breath = Math.sin(nowMs * 0.0021) * 0.012;
-  const squashX = 1 - renderState.bounce * 0.035 * bounceGain;
-  const stretchY = 1 + renderState.bounce * 0.045 * bounceGain + breath;
-  // Subtle horizontal perspective foreshortening when turning the head
-  const turnScaleX = 1 - Math.abs(yaw) * 0.08 * parallax;
+  const offsetX = yaw * 26 * parallax + Math.sin(nowMs * 0.0009) * 2.2;
+  const offsetY = pitch * 18 * parallax - renderState.bounce * 14 * bounceGain;
+  const rotation = roll * 0.24 * parallax + idleSway;
 
-  // Fit inside logical CANVAS_SIZE with comfortable breathing room at top/bottom
-  const maxW = CANVAS_SIZE * 0.88;
-  const maxH = CANVAS_SIZE * 0.9;
+  const squashX = 1 - renderState.bounce * 0.025 * bounceGain;
+  const stretchY = 1 + renderState.bounce * 0.038 * bounceGain + breath;
+  const turnScaleX = 1 - Math.abs(yaw) * 0.075 * parallax;
+
+  // Frame bust crisply edge-to-bottom like a real Live2D VTuber stream model
+  const maxW = CANVAS_SIZE * 0.96;
+  const maxH = CANVAS_SIZE * 0.97;
   const aspect = activeImg.naturalWidth / Math.max(activeImg.naturalHeight, 1);
   let drawW = maxW;
   let drawH = drawW / aspect;
@@ -106,9 +110,9 @@ export function drawPngAvatar(
     drawW = drawH * aspect;
   }
 
-  // Pivot around lower-center so head tilt/bounce feels anchored to shoulders
+  // Anchor bust base slightly past the bottom edge so breathing/bounce never exposes a floating gap
   const pivotX = CANVAS_SIZE / 2 + offsetX;
-  const pivotY = CANVAS_SIZE * 0.92 + offsetY;
+  const pivotY = CANVAS_SIZE + 14 + offsetY;
 
   ctx.save();
   ctx.translate(pivotX, pivotY);
@@ -116,7 +120,37 @@ export function drawPngAvatar(
   ctx.scale(squashX * turnScaleX, stretchY);
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
+
+  // Soft voice-reactive character rim aura when speaking
+  if (accentHex && renderState.bounce > 0.04) {
+    ctx.shadowColor = accentHex;
+    ctx.shadowBlur = 14 + renderState.bounce * 22;
+  }
+
   ctx.drawImage(activeImg, -drawW / 2, -drawH, drawW, drawH);
+
+  // Clear shadow before optional expressive overlays
+  ctx.shadowColor = 'transparent';
+  ctx.shadowBlur = 0;
+
+  // Subtle expressive cheek blush when Shy/Happy expression is dialed up
+  const blushAmt = clamp((expression.cheekPuff ?? 0) * 0.65 + (expression.eyeSmile ?? 0) * 0.25, 0, 0.7);
+  if (blushAmt > 0.12 && typeof ctx.createRadialGradient === 'function') {
+    const faceY = -drawH * 0.5;
+    const cheekDx = drawW * 0.115;
+    const r = drawW * 0.065;
+    for (const dir of [-1, 1]) {
+      const cx = dir * cheekDx;
+      const g = ctx.createRadialGradient(cx, faceY, 0, cx, faceY, r);
+      g.addColorStop(0, `rgba(255, 110, 145, ${(blushAmt * 0.42).toFixed(3)})`);
+      g.addColorStop(1, 'rgba(255, 110, 145, 0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(cx, faceY, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   ctx.restore();
   return true;
 }

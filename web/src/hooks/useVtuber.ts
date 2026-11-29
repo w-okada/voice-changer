@@ -69,9 +69,7 @@ const DEFAULT_EXPRESSION: ExpressionState = {
   relaxed: 0,
 };
 
-const DEFAULT_OVERLAYS: OverlayItem[] = [
-  { id: '1', type: 'emoji', content: '🌸', x: 0.85, y: 0.12, scale: 1, rotation: 0, opacity: 0.85 },
-];
+const DEFAULT_OVERLAYS: OverlayItem[] = [];
 
 const DEFAULT_HOTKEYS: HotkeyAction[] = [
   { key: '1', action: 'expression_mouth_open', label: 'Open Mouth' },
