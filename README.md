@@ -1,206 +1,164 @@
-## VC Client
+# KageVox — Unified AI VTuber & Neural Voice Changer Studio
 
-[Quickstart and developer guide](README_dev.md)
+> **Project Merge Notice:** **KageVox** merges [**EasyVtuber**](https://github.com/NimuthuGanegoda/EasyVtuber) (real-time 3D VRM, Studio 2D, PNGTuber, MediaPipe face tracking, OBS Pop-Out, and the THA4/ONNX desktop client) with [**VoiceChanger (VC Client)**](https://github.com/w-okada/voice-changer) (in-browser ONNX neural RVC, AudioWorklet live DSP, and the local PyTorch/ONNX RVC/SVC/MMVC server) into **one unified repository and studio**.
+
+**Live Web Studio (Zero Install):** [https://nimuthuganegoda.github.io/kagevox/](https://nimuthuganegoda.github.io/kagevox/)
+**Developer Guide:** [README_dev.md](README_dev.md) · **Desktop VTuber Guide:** [desktop/README.md](desktop/README.md)
+
+---
+
+## Why KageVox?
+
+Running a live VTuber avatar and an AI voice changer used to mean juggling two separate apps, duplicate microphone captures, mismatched character setups, and tangled OBS audio/video routing. **KageVox** fuses both projects into a single studio with deep integration:
+
+- **Paired Anime Personas (Avatar + Voice Sync):** Switching a persona updates your **VTuber Avatar** (Studio 2D rig or bundled 768×768 transparent illustrated PNGTuber portrait) **and** your **Voice Changer preset** (in-browser Neural ONNX model, recommended pitch tune, AudioWorklet DSP fallback, and RVC catalog match) in one click. Toggle **Link Avatar & Voice** off anytime to mix and match freely.
+- **Converted-Voice Lip-Sync & HD Recording:** Your converted voice output (Live AudioWorklet DSP, Local AI Server Bridge, or Browser Neural ONNX playback) automatically feeds the VTuber mouth lip-sync envelope across **all three avatar renderers** (`Studio 2D HD`, `PNGTuber HD`, and `VRM 3D HD`) and muxes directly into `1024×1024` `.webm` stage recordings—with zero double-microphone contention.
+- **Unified Web Studio (`web/` -> `docs/`):**
+  - **Studio View:** 3-column VTuber broadcast stage (`1024×1024` HD), 8-tab control dock (`Personas`, `Voice`, `Avatar`, `Face`, `Stage`, `Layers`, `Scenes`, `Setup`), and Live Inspector with a real-time Dry/Wet Voice Oscilloscope.
+  - **Voice Deck View:** Full-width Voice Changer rack (14 in-browser ONNX models, 8 DSP presets + 8 sliders, local AI Server Bridge, Soundboard, RVC `.zip` slot installer, and server-to-browser `.onnx` export) paired with a live floating **Mini Avatar PiP**.
+  - **OBS Ready:** Frameless **Pop-Out OBS Stage** (`KageVox — OBS Stage`), clean Browser Source URLs (`?clean=1&bg=green&avatar=yae-miko`), Chroma Key backdrops, drag-and-drop `.vrm`/`.png` loading, and unified Avatar+Voice Scene Profiles.
+- **Unified Desktop & Local GPU Suite (`server/` + `desktop/`):**
+  - **Local AI Voice Server (`server/`):** Full PyTorch/ONNX/DirectML/CUDA real-time voice conversion (RVC v1/v2, MMVC, so-vits-svc, DDSP-SVC, Beatrice, LLVC) on `http://127.0.0.1:18888`, now also serving the unified **KageVox Web Studio directly at `http://127.0.0.1:18888/studio/`** (zero CORS flags required!).
+  - **EasyVtuber Desktop Engine (`desktop/`):** Local Talking Head Anime 3/4 + `ezvtuber-rt` (TensorRT / ONNX DirectML / OpenVINO / CUDA) with wxPython Studio Launcher GUI, VMC/iFacialMocap/OpenSeeFace/Webcam tracking, OBS Virtual Camera, Spout2, and MJPEG Live Receiver (`http://127.0.0.1:8000/`).
+
+---
+
+## Curated Paired Anime Personas
+
+| Persona | Series | Avatar Rig | Illustrated PNG Portrait | In-Browser ONNX & Server RVC Voice | Rec. Pitch |
+| :--- | :--- | :--- | :---: | :--- | :---: |
+| **Yae Miko** | Genshin Impact | Studio 2D (`yae-miko`, Fox Ears) | — | `YaeMiko_RVC` (40 kHz) | `+10 st` |
+| **Makima** | Chainsaw Man | Studio 2D (`makima`, Braid + Ringed Eyes) | `makima.webp` | `Makima_RVC` (40 kHz) | `+8 st` |
+| **Power** | Chainsaw Man | Studio 2D (`power`, Horns + Cross Eyes) | `power.webp` | `Power_RVC` (40 kHz) | `+10 st` |
+| **Hinata Hyuga** | Naruto | Studio 2D (`hinata`, Hime + Pearl Eyes) | `hinata.webp` | `HinataHyuga_RVC` (48 kHz) | `+12 st` |
+| **Mikasa Ackerman** | Attack on Titan | Studio 2D (`mikasa`, Bob + Red Scarf) | `mikasa.webp` | `MikasaAckerman_RVC` (48 kHz) | `+8 st` |
+| **Misa Amane** | Death Note | Studio 2D (`misa`, Twintails + Choker) | `misa.webp` | `MisaAmane_RVC` (48 kHz) | `+12 st` |
+| **Raiden Shogun** | Genshin Impact | Studio 2D (`raiden`, Braid + Ringed Eyes) | — | `RaidenShogun_RVC` (40 kHz) | `+8 st` |
+| **Zenin Maki** | Jujutsu Kaisen | Studio 2D (`maki`, Glasses + Uniform) | — | `ZeninMaki_RVC` (48 kHz) | `+8 st` |
+| **Gojo Satoru** | Jujutsu Kaisen | Studio 2D (`gojo`, Six Eyes) | — | `GojoSatoru_RVC` (40 kHz) | `0 st` |
+
+Plus **5 KageVox Studio Originals** (`Sakura`, `Kitsune`, `Neko`, `Cyber`, `Midnight`) paired with official Hugging Face ONNX models (`Tsukuyomi-chan`, `Kikoto Mahiro`, `Amitaro`, `Kikoto Kurage`, `Tokina Shigure`), plus full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
+
+---
+
+## Repository Layout
+
+| Directory / File | Role |
+| :--- | :--- |
+| `web/` -> `docs/` | Unified **KageVox Web Studio** (React 19, Vite 8, TypeScript, Three.js/`three-vrm`, MediaPipe, `onnxruntime-web`, AudioWorklet DSP) built into `docs/` for GitHub Pages and `/studio/` |
+| `server/` | **VoiceChanger (VC Client)** Python FastAPI + Socket.IO AI voice server (`MMVCServerSIO.py`, RVC/SVC/MMVC/DDSP-SVC/Beatrice, Soundboard, Presets, ONNX exporter) |
+| `desktop/` | **EasyVtuber Desktop** Python backend, wxPython Studio Launcher (`desktop/gui/launcher2.py`), `ezvtuber-rt` TensorRT/ONNX runtime, anime portrait pack, and MJPEG receiver (`desktop/index.html`) |
+| `client/` | Classic VC Client React/Webpack frontend (still served at `/` on the local voice server) |
+| `extension/` | Chrome unpacked virtual microphone extension (`VCClient Virtual Mic`) |
+| `start_kagevox.sh` / `start_kagevox.bat` | **Unified KageVox Launchers** (`--both`, `--voice`, `--vtuber`, `--vtuber-web`) |
+| `start_local.sh` / `start_local.bat` / `install_windows.bat` | Voice server launchers & Windows zero-Python bootstrapper |
+| `setup_virtual_mic_linux.sh` / `setup_virtual_mic_windows.ps1` | One-command Linux PipeWire/PulseAudio & Windows VB-Cable virtual mic setup |
+| `VoiceChanger.spec` / `installer/VoiceChanger.nsi` | PyInstaller Windows EXE & NSIS installer specs |
+
+---
 
 ## Quickstart
 
+### Option 1 — Instant Browser Studio (Zero Install)
+Open **[https://nimuthuganegoda.github.io/kagevox/](https://nimuthuganegoda.github.io/kagevox/)**:
+- Face tracking (`MediaPipe`), 3D VRM / Studio 2D / PNGTuber rendering, live AudioWorklet DSP voice changing, and client-side Neural ONNX RVC all run **100% locally in your browser**.
+
+### Option 2 — Unified Local Desktop + GPU AI Suite
+
+#### Linux / macOS
 ```bash
-# Python 3.10; Node 22 is needed only when building the frontend from source.
-python3.10 -m venv venv
-source venv/bin/activate        # Windows: venv\Scripts\activate
+# 1. Voice Changer AI Server environment (Python 3.10+ recommended)
+python3 -m venv venv
+source venv/bin/activate
 pip install -r server/requirements.txt
-cd server
-python MMVCServerSIO.py -p 18888 --host 127.0.0.1
+
+# 2. (Optional) EasyVtuber Desktop THA4/ONNX backend
+(cd desktop && bash install_reqs.sh)
+
+# 3. Launch unified KageVox Studio (Voice Server :18888 + /studio/ + Desktop VTuber :8000)
+bash start_kagevox.sh
+```
+Open **`http://127.0.0.1:18888/studio/`** for the unified KageVox Web Studio (same-origin local AI server access!), or **`http://127.0.0.1:18888/`** for the classic VC Client UI.
+
+Launcher modes:
+- `bash start_kagevox.sh --both` — Start Voice Server + EasyVtuber Desktop Web Output (default)
+- `bash start_kagevox.sh --voice` — Start only the VoiceChanger AI Server
+- `bash start_kagevox.sh --vtuber` — Launch EasyVtuber Desktop wxPython GUI
+- `bash start_kagevox.sh --vtuber-web` — Start only EasyVtuber Desktop MJPEG feed (`:8000`)
+
+#### Windows
+- **Zero-Python Install:** Run `install_windows.bat` (auto-installs Python 3.10 + `venv`), optionally run `desktop\install_reqs.bat`, then run **`start_kagevox.bat`**.
+- **Prebuilt Releases:** Download `VoiceChangerSetup.exe` / `VoiceChanger.exe` (bundles Python + `/studio/` UI) and `KageVoxVtuberClient.exe` (EasyVtuber Desktop GUI/backend) from [GitHub Releases](https://github.com/NimuthuGanegoda/kagevox/releases).
+
+### Option 3 — Developing the Unified Web Studio
+```bash
+cd web
+npm install
+npm run dev          # Hot-reload dev server
+npm run typecheck    # Strict TypeScript checks
+npm run lint         # ESLint
+npm test             # Vitest (70+ unit tests across VTuber + Voice + Personas)
+npm run build        # Rebuilds production bundle into ../docs/
 ```
 
-Open http://127.0.0.1:18888. The first startup downloads model weights/catalogs;
-add `--no_download` for offline use with cached assets. See the [developer guide](README_dev.md)
-for source builds, Docker, CPU/GPU details, tests, and remote-access tokens.
+---
 
-Local conveniences:
-- The root URL serves the built frontend; `GET /api/health` is a public liveness/readiness probe.
-- The soundboard can play, stop, delete and upload clips, and local TTS can list/select OS voices.
-- Model slots can be deleted from the GUI (the loaded slot is protected).
-- Gain sliders accept `0` as mute; realtime audio has bounded queues and a five-minute recording cap.
+## Using KageVox with OBS Studio & Discord
 
-## What's New!
-- We have released a sister product, the Text To Speech client.
-  - You can enjoy voice generation with a simple interface.
-  - For more details, click [here](https://github.com/w-okada/ttsclient).
-- Beatrice V2 Training Code Released!!!
-  - [Training Code Repository](https://huggingface.co/fierce-cats/beatrice-trainer)
-  - [Colab Version](https://github.com/w-okada/beatrice-trainer-colab)
-- v.2.0.70-beta (only for m1 mac)
-  - [HERE](https://github.com/w-okada/voice-changer/tree/v.2)
-  - new feature:
-    - The M1 Mac version of VCClient now supports Beatrice v2 beta.1.
-- v.2.0.69-beta (only for win)
-  - [HERE](https://github.com/w-okada/voice-changer/tree/v.2)
-  - bugfix:
-    - Fixed a bug where the start button would not be displayed in case of some exceptions
-    - Adjusted the output buffer for server device mode
-    - Fixed a bug where the sampling rate would change when settings were modified while using server device mode
-    - Fixed a bug when using Japanese hubert
-  - misc:
-    - Added host API filter (highlighted) for server device mode
-- v.2.0.65-beta
-  - [HERE](https://github.com/w-okada/voice-changer/tree/v.2)
-  - new feature: We have supported Beatrice v2 beta.1, enabling even higher quality voice conversion.
+### Video (VTuber Avatar -> OBS / Discord)
+1. **OBS Pop-Out (Recommended):** Pick `Chroma Green` or `Chroma Blue` in the **Stage** tab, click **Pop-Out**, and add an OBS **Window Capture** targeting `KageVox — OBS Stage` with a Chroma Key filter.
+2. **OBS Browser Source:** Open **OBS Guide** in the header to copy a clean URL such as `?clean=1&bg=transparent&avatar=yae-miko`.
+3. **Discord / Zoom:** Click **Start Virtual Camera** in OBS Studio (or use EasyVtuber Desktop's `--output_virtual_cam` / Spout2 output).
 
-# What is VC Client
+### Audio (Converted Voice -> Discord / Games / OBS)
+- **Browser apps (Discord Web, Google Meet) — no driver needed:** Load `extension/` via `chrome://extensions` ("Load unpacked"), start the local server, enable the extension on the tab, and pick **VCClient Virtual Mic**.
+- **Windows desktop apps (Discord, OBS, games):** Run `setup_virtual_mic_windows.ps1` (Admin) to install [VB-Cable](https://vb-audio.com/Cable/), set VC output to **CABLE Input**, and pick **CABLE Output** as your microphone.
+- **Linux (PipeWire / PulseAudio):** Run `bash setup_virtual_mic_linux.sh` (add `--autostart` for systemd persistence) to create `VoiceChangerMic` (`VoiceChangerMic.monitor`).
 
-1. This is a client software for performing real-time voice conversion using various Voice Conversion (VC) AI. The supported AI for voice conversion are as follows.
+---
 
-- [MMVC](https://github.com/isletennos/MMVC_Trainer) (only v1)
-- [so-vits-svc](https://github.com/svc-develop-team/so-vits-svc) (only v1)
-- [RVC(Retrieval-based-Voice-Conversion)](https://github.com/liujing04/Retrieval-based-Voice-Conversion-WebUI)
-- [DDSP-SVC](https://github.com/yxlllc/DDSP-SVC) (only v1)
-- [Beatrice JVS Corpus Edition](https://prj-beatrice.com/) * experimental,  (***NOT MIT License*** see [readme](https://github.com/w-okada/voice-changer/blob/master/server/voice_changer/Beatrice/)) *  Only for Windows, CPU dependent (only v1)
-  - [Beatrice v2](https://prj-beatrice.com/) (only for v2)
-
-1. Distribute the load by running Voice Changer on a different PC
-   The real-time voice changer of this application works on a server-client configuration. By running the MMVC server on a separate PC, you can run it while minimizing the impact on other resource-intensive processes such as gaming commentary.
-
-![image](https://user-images.githubusercontent.com/48346627/206640768-53f6052d-0a96-403b-a06c-6714a0b7471d.png)
-
-3. Cross-platform compatibility
-   Supports Windows, Mac (including Apple Silicon M1), Linux, and Google Colaboratory.
-## Related Software
-- [Real-time Voice Changer VCClient](https://github.com/w-okada/voice-changer)
-- [Text-to-Speech Software TTSClient](https://github.com/w-okada/ttsclient)
-- [Real-Time Speech Recognition Software ASRClient](https://github.com/w-okada/asrclient)
-
-## Low-spec / older hardware preset
-
-This fork targets older machines. For lag-free conversion on weak hardware, use these settings in the GUI:
+## Low-Spec / Older Hardware Preset (Local AI Voice Server)
 
 | Setting | Value | Why |
-| --- | --- | --- |
-| CHUNK | 192–256 | Smaller blocks reduce latency; go up if you hear crackling |
-| EXTRA | 2048 | Halves per-chunk compute vs the 4096 default with minor quality cost |
-| F0 Det. | `rmvpe_onnx` (or `fcpe`) | Fastest accurate pitch extractors |
-| GPU | your GPU if listed, else `-1` (CPU) | DirectML covers AMD/Intel/NVIDIA on Windows; CUDA used automatically on NVIDIA |
-| SilenceFront | on | Skips computing on lookahead silence |
-| Model | ONNX (export via "Export ONNX" or upload .onnx) | ONNX runtime is much faster than PyTorch on CPU and DirectML |
+| :--- | :--- | :--- |
+| CHUNK | `192–256` | Lower latency; raise if crackling occurs |
+| EXTRA | `2048` | Halves per-chunk compute vs 4096 |
+| F0 Det. | `rmvpe_onnx` or `fcpe` | Fastest accurate pitch extractors |
+| GPU | Your GPU if listed, else `-1` (CPU) | DirectML covers AMD/Intel/NVIDIA on Windows; CUDA used automatically on NVIDIA |
+| SilenceFront | `on` | Skips compute on lookahead silence |
+| Model | ONNX (use `Export -> Browser .onnx` or upload `.onnx`) | Faster on CPU & DirectML and runnable directly in-browser |
 
-Notes:
-- On Windows the server ships with ONNX Runtime **DirectML**, which accelerates any DX12-capable GPU (old NVIDIA GTX cards, AMD, Intel iGPUs) with automatic CPU fallback.
-- On Linux with an NVIDIA GPU, `onnxruntime-gpu` (CUDA) is installed; CPU-only Linux machines fall back to the CPU provider automatically.
-- fp16 is automatically disabled on GPUs that run it slowly (GTX 10xx/16xx, P40) — this is intentional and faster.
+---
 
-## Using VCClient as a virtual microphone
+## Docker & Legacy Server Notes
 
-**Browser apps (Discord web, Google Meet, etc.) — no driver needed:**
-1. Load the `extension/` folder via `chrome://extensions` → "Load unpacked" (Developer mode on).
-2. Start the VCClient server and load a model.
-3. Click the extension icon on the tab → "Enable virtual mic on this tab".
-4. In the site's audio settings, re-select the microphone (pick **VCClient Virtual Mic**). The site now receives your converted voice.
+- To run the voice server in Docker, see [docker_vcclient/README_en.md](docker_vcclient/README_en.md) and [README_dev.md](README_dev.md).
+- Supported local AI Voice Conversion engines: [RVC](https://github.com/liujing04/Retrieval-based-Voice-Conversion-WebUI), [MMVC](https://github.com/isletennos/MMVC_Trainer), [so-vits-svc](https://github.com/svc-develop-team/so-vits-svc), [DDSP-SVC](https://github.com/yxlllc/DDSP-SVC), and [Beatrice](https://prj-beatrice.com/) (non-MIT; see `server/voice_changer/Beatrice/`).
+- Local server conveniences: `GET /api/health` public health probe, `/studio/` unified KageVox Web Studio mount, `/` classic VC Client UI, Soundboard upload/play/stop, local OS TTS, and saved server presets.
 
-**Desktop apps (Discord app, games) — one-time VB-Cable install:**
-1. Install the free [VB-Cable](https://vb-audio.com/Cable/) driver and reboot.
-2. VCClient auto-detects it (`GET /device_setup/status`). In server device mode, set the output device to **CABLE Input**.
-3. In your app, select **CABLE Output** as the microphone.
+---
 
-On Linux no driver is needed: `pactl load-module module-null-sink sink_name=vcclient sink_properties=device.description=VCClient` creates a virtual mic (`vcclient.monitor`), then point VCClient output at it.
+## Acknowledgments
 
-# usage
+KageVox stands on the shoulders of two remarkable open-source ecosystems:
 
-This is an app for performing voice changes with MMVC and so-vits-svc.
+- **Voice Changer Ecosystem:**
+  - [w-okada/voice-changer (VC Client)](https://github.com/w-okada/voice-changer) — Real-time AI Voice Conversion foundation
+  - [Tsukuyomi-chan Corpus (CV. Yumesaki Rei)](https://tyc.rei-yumesaki.net/material/corpus/) (`Copyright. Rei Yumesaki`)
+  - [Amitaro's Onsozai kobo](https://amitaro.net/)
+  - [Replica doll (Kikoto Mahiro / Kikoto Kurage)](https://kikyohiroto1227.wixsite.com/kikoto-utau)
+  - Community RVC v2 anime model creators (`Kuma6`, `Tsuinzues`, `Tre2003`, `gorogorogorochan`, `Kamsaka`, `liilliliiiliil`, `mikasa3939`)
+- **EasyVtuber Ecosystem:**
+  - [EasyVtuber](https://github.com/NimuthuGanegoda/EasyVtuber) — Unified Web + Desktop VTuber Studio
+  - [Pramook Khungurn — Talking Head Anime 3/4](https://github.com/pkhungurn/talking-head-anime-4-demo)
+  - [zpeng11/ezvtuber-rt](https://github.com/zpeng11/ezvtuber-rt) — TensorRT / ONNX VTuber inference runtime
+  - [GunwooHan](https://github.com/GunwooHan) — Desktop launcher architecture
+  - [Google MediaPipe FaceLandmarker](https://github.com/google-ai-edge/mediapipe), [Pixiv `@pixiv/three-vrm`](https://github.com/pixiv/three-vrm), and [Kalidokit](https://github.com/yeemachine/kalidokit)
 
-It can be used in two main ways, in order of difficulty:
+## Terms of Use
 
-- Using a pre-built binary
-- Setting up an environment with Docker or Anaconda and using it
+In accordance with the Tsukuyomi-chan Corpus Terms of Use, converted voices from Tsukuyomi-chan must not be used for criticizing/attacking individuals, advocating/opposing specific political positions/religions/ideologies, unzoned strongly stimulating expressions, or publicly redistributing secondary voice materials. See also the terms of use for [Amitaro's koe-sozai kobo](https://amitaro.net/voice/faq/#index_id6) and [Replica doll (Kikoto Mahiro)](https://kikyohiroto1227.wixsite.com/kikoto-utau/ter%EF%BD%8Ds-of-service).
 
-## (1) Usage with pre-built binaries
-
-- You can download and run executable binaries.
-
-- Please see [here](tutorials/tutorial_rvc_en_latest.md) for the tutorial. ([trouble shoot](https://github.com/w-okada/voice-changer/blob/master/tutorials/trouble_shoot_communication_ja.md))
-
-- It's now easy to try it out on [Google Colaboratory](https://github.com/w-okada/voice-changer/tree/v.2/w_okada's_Voice_Changer_version_2_x.ipynb) (requires a ngrok account). You can launch it from the 'Open in Colab' button in the top left corner.
-
-<img src="https://github.com/w-okada/voice-changer/assets/48346627/3f092e2d-6834-42f6-bbfd-7d389111604e" width="400" height="150">
-
-- We offer Windows and Mac versions on [hugging face](https://huggingface.co/wok000/vcclient000/tree/main)
-- v2 for Windows
-  - Please download and use `vcclient_win_std_xxx.zip`. You can perform voice conversion using a reasonably high-performance CPU without a GPU, or by utilizing DirectML to leverage GPUs (AMD, Nvidia). v2 supports both torch and onnx.
-  - If you have an Nvidia GPU, you can achieve faster voice conversion by using `vcclient_win_cuda_xxx.zip`.
-- v2 for Mac (Apple Silicon)
-  - Please download and use `vcclient_mac_xxx.zip`.
-- v1
-  - If you are using a Windows and Nvidia GPU, please download ONNX (cpu, cuda), PyTorch (cpu, cuda).
-  - If you are using a Windows and AMD/Intel GPU, please download ONNX (cpu, DirectML) and PyTorch (cpu, cuda). AMD/Intel GPUs are only enabled for ONNX models.
-  - In either case, for GPU support, PyTorch and Onnxruntime are only enabled if supported.
-  - If you are not using a GPU on Windows, please download ONNX (cpu, cuda) and PyTorch (cpu, cuda).
-
-- For Windows user, after unzipping the downloaded zip file, please run the `start_http.bat` file corresponding to your VC.
-
-- For Mac version, after unzipping the downloaded file, double-click the `startHttp.command` file corresponding to your VC. If a message indicating that the developer cannot be verified is displayed, please press the control key and click to run it again (or right-click to run it).
-
-- If you are connecting remotely, please use the `.command` file (Mac) or `.bat` file (Windows) with https instead of http.
-
-- The encoder of DDPS-SVC only supports hubert-soft.
-
-- [Download from hugging face](https://huggingface.co/wok000/vcclient000/tree/main)
-
-## (2) Usage after setting up the environment such as Docker or Anaconda
-
-Clone this repository and use it. Setting up WSL2 is essential for Windows. Additionally, setting up virtual environments such as Docker or Anaconda on WSL2 is also required. On Mac, setting up Python virtual environments such as Anaconda is necessary. Although preparation is required, this method works the fastest in many environments. **<font color="red"> Even without a GPU, it may work well enough with a reasonably new CPU </font>(refer to the section on real-time performance below)**.
-
-[Explanation video on installing WSL2 and Docker](https://youtu.be/POo_Cg0eFMU)
-
-[Explanation video on installing WSL2 and Anaconda](https://youtu.be/fba9Zhsukqw)
-
-To run docker, see [start docker](docker_vcclient/README_en.md).
-
-To run on Anaconda venv, see [developer guide](README_dev.md)
-
-To run on Linux using an AMD GPU, see [setup guide linux](tutorials/tutorial_anaconda_amd_rocm.md)
-
-
-# Software Signing
-
-This software is not signed by the developer. A warning message will appear, but you can run the software by clicking the icon while holding down the control key. This is due to Apple's security policy. Running the software is at your own risk.
-
-![image](https://user-images.githubusercontent.com/48346627/212567711-c4a8d599-e24c-4fa3-8145-a5df7211f023.png)
-
-https://user-images.githubusercontent.com/48346627/212569645-e30b7f4e-079d-4504-8cf8-7816c5f40b00.mp4
-
-# Acknowledgments
-
-- [Tachizunda-mon materials](https://seiga.nicovideo.jp/seiga/im10792934)
-- [Irasutoya](https://www.irasutoya.com/)
-- [Tsukuyomi-chan](https://tyc.rei-yumesaki.net)
-
-> This software uses the voice data of the free material character "Tsukuyomi-chan," which is provided for free by CV. Yumesaki Rei.
->
-> - Tsukuyomi-chan Corpus (CV. Yumesaki Rei)
->
-> https://tyc.rei-yumesaki.net/material/corpus/
->
-> Copyright. Rei Yumesaki
-
-- [Amitaro's Onsozai kobo](https://amitaro.net/)
-- [Replica doll](https://kikyohiroto1227.wixsite.com/kikoto-utau)
-
-# Terms of Use
-
-In accordance with the Tsukuyomi-chan Corpus Terms of Use for the Tsukuyomi-chan Real-time Voice Changer, the use of the converted voice for the following purposes is prohibited.
-
-- Criticizing or attacking individuals (the definition of "criticizing or attacking" is based on the Tsukuyomi-chan character license).
-
-- Advocating for or opposing specific political positions, religions, or ideologies.
-
-- Publicly displaying strongly stimulating expressions without proper zoning.
-
-- Publicly disclosing secondary use (use as materials) for others.
-  (Distributing or selling as a work for viewing is not a problem.)
-
-Regarding the Real-time Voice Changer Amitaro, we prohibit the following uses in accordance with the terms of use of the Amitaro's koe-sozai kobo.[detail](https://amitaro.net/voice/faq/#index_id6)
-
-Regarding the Real-time Voice Changer Kikoto Mahiro, we prohibit the following uses in accordance with the terms of use of Replica doll.[detail](https://kikyohiroto1227.wixsite.com/kikoto-utau/ter%EF%BD%8Ds-of-service)
-
-# Disclaimer
+## Disclaimer
 
 We are not liable for any direct, indirect, consequential, incidental, or special damages arising out of or in any way connected with the use or inability to use this software.

@@ -36,7 +36,22 @@ jobs:
       - run: python -m pip install -r server/requirements-dev.txt
       - run: python -m pytest server/tests -q
       - name: Shell syntax
-        run: bash -n start_local.sh start_docker.sh server/initialize.sh docker_vcclient/setup.sh docker_vcclient/exec.sh
+        run: bash -n start_kagevox.sh start_local.sh start_docker.sh server/initialize.sh docker_vcclient/setup.sh docker_vcclient/exec.sh desktop/install_reqs.sh desktop/run_web_output.sh desktop/start_launcher.sh
+
+  vtuber-desktop:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+          cache: pip
+          cache-dependency-path: desktop/requirements/requirements-dev.txt
+      - run: python -m pip install -r desktop/requirements/requirements-dev.txt
+      - name: Lint desktop Python (fatal syntax checks)
+        run: flake8 desktop --count --select=E9,F63,F7,F82 --show-source --statistics --exclude=desktop/backend/core/tha4/src
+      - name: Run EasyVtuber desktop tests
+        run: python -m pytest desktop/tests -q
 
   runtime-import:
     runs-on: ubuntu-latest

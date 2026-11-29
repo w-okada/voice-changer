@@ -1,0 +1,1006 @@
+import { ChangeEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  CURATED_AI_MODELS,
+  SampleModelEntry,
+  ServerHealth,
+  ServerInfo,
+  SoundboardStatus,
+  VCServerClient,
+  VoicePresetMap,
+  normalizeServerUrl,
+} from '../api/vcServerClient';
+import { DEFAULT_DSP_PARAMS, DSPParams, VOICE_PRESETS, linearToDb } from '../audio/dspCore';
+import {
+  BROWSER_ONNX_MODELS,
+  BrowserOnnxRvcEngine,
+  CONTENTVEC_ONNX_URL,
+  CREPE_TINY_ONNX_URL,
+  OnnxVoiceModel,
+  PitchMethod,
+} from '../audio/onnxRvcEngine';
+import {
+  AudioSourceKind,
+  BrowserVoiceEngine,
+  EngineMode,
+  TelemetrySnapshot,
+  convertBufferViaServer,
+  extractMonoFloat32,
+} from '../audio/voiceEngine';
+import { encodeWav, renderOfflineDsp } from '../audio/wavEncoder';
+import type { CharacterPersona } from '../studio/characterPersonas';
+
+export const formatDb = (peak: number): string => {
+  if (peak < 0.0005) return '-inf dB';
+  return `${Math.round(linearToDb(peak))} dB`;
+};
+
+export const meterPercent = (peak: number): number => {
+  if (peak <= 0.0001) return 0;
+  const db = linearToDb(peak);
+  return Math.max(0, Math.min(100, ((db + 60) / 60) * 100));
+};
+
+export interface UseVoiceStudioOptions {
+  /** Called right before VoiceChanger opens the microphone so standalone mic lip-sync can yield cleanly. */
+  onBeforeMicStart?: () => void;
+  /** Called when the user explicitly chooses an ONNX voice model (so linked Avatar can follow). */
+  onOnnxModelSelected?: (modelId: string) => void;
+}
+
+export function useVoiceStudio(options?: UseVoiceStudioOptions) {
+  const onBeforeMicStartRef = useRef(options?.onBeforeMicStart);
+  const onOnnxModelSelectedRef = useRef(options?.onOnnxModelSelected);
+  useEffect(() => {
+    onBeforeMicStartRef.current = options?.onBeforeMicStart;
+    onOnnxModelSelectedRef.current = options?.onOnnxModelSelected;
+  }, [options?.onBeforeMicStart, options?.onOnnxModelSelected]);
+
+  const [mode, setModeState] = useState<EngineMode>('browser');
+  const [source, setSource] = useState<AudioSourceKind>('mic');
+  const [params, setParams] = useState<DSPParams>(VOICE_PRESETS[0]?.params ?? DEFAULT_DSP_PARAMS);
+  const [activePresetId, setActivePresetId] = useState<string>(VOICE_PRESETS[0]?.id ?? 'natural-fem');
+  const [presetQuery, setPresetQuery] = useState<string>('');
+
+  const [monitorEnabled, setMonitorEnabled] = useState<boolean>(false);
+  const [monitorVolume, setMonitorVolume] = useState<number>(1.0);
+  const [echoCancellation, setEchoCancellation] = useState<boolean>(true);
+  const [noiseSuppression, setNoiseSuppression] = useState<boolean>(false);
+
+  const [mics, setMics] = useState<MediaDeviceInfo[]>([]);
+  const [selectedMicId, setSelectedMicId] = useState<string>('');
+  const [uploadedName, setUploadedName] = useState<string>('');
+  const [uploadedDuration, setUploadedDuration] = useState<number>(0);
+
+  const [telemetry, setTelemetry] = useState<TelemetrySnapshot>({
+    running: false,
+    inPeak: 0,
+    outPeak: 0,
+    sampleRate: 48000,
+    latencyMs: 0,
+    serverRttMs: null,
+    engineKind: 'Idle',
+  });
+
+  const [recording, setRecording] = useState<boolean>(false);
+  const [clipPlaying, setClipPlaying] = useState<boolean>(false);
+  const [analysers, setAnalysers] = useState<{
+    input: AnalyserNode | null;
+    output: AnalyserNode | null;
+  }>({
+    input: null,
+    output: null,
+  });
+  const [outputStream, setOutputStream] = useState<MediaStream | null>(null);
+  const [recordedUrl, setRecordedUrl] = useState<string | null>(null);
+  const [recordedSeconds, setRecordedSeconds] = useState<number>(0);
+  const [exportedFileUrl, setExportedFileUrl] = useState<string | null>(null);
+  const [exportBusy, setExportBusy] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Server Bridge State
+  const [serverUrl, setServerUrl] = useState<string>('http://127.0.0.1:18888');
+  const [accessToken, setAccessToken] = useState<string>('');
+  const [serverConnecting, setServerConnecting] = useState<boolean>(false);
+  const [serverHealth, setServerHealth] = useState<ServerHealth | null>(null);
+  const [serverInfo, setServerInfo] = useState<ServerInfo | null>(null);
+  const [serverPresets, setServerPresets] = useState<VoicePresetMap>({});
+  const [soundboardFiles, setSoundboardFiles] = useState<string[]>([]);
+  const [soundboardStatus, setSoundboardStatus] = useState<SoundboardStatus | null>(null);
+  const [copiedCmd, setCopiedCmd] = useState<boolean>(false);
+  const [targetSlot, setTargetSlot] = useState<number>(0);
+  const [busySampleId, setBusySampleId] = useState<string | null>(null);
+  const [catalogQuery, setCatalogQuery] = useState<string>('');
+  const [useIndexOnInstall, setUseIndexOnInstall] = useState<boolean>(true);
+  const [uploadProgress, setUploadProgress] = useState<string>('');
+  const [serverNote, setServerNote] = useState<string | null>(null);
+  const [serverConvertBusy, setServerConvertBusy] = useState<boolean>(false);
+  const [exportingOnnx, setExportingOnnx] = useState<boolean>(false);
+
+  // Browser Neural ONNX RVC State
+  const [selectedOnnxId, setSelectedOnnxId] = useState<string>('YaeMiko_RVC');
+  const [onnxCustomName, setOnnxCustomName] = useState<string>('');
+  const [contentVecReady, setContentVecReady] = useState<boolean>(false);
+  const [onnxVoiceReady, setOnnxVoiceReady] = useState<boolean>(false);
+  const [crepeReady, setCrepeReady] = useState<boolean>(false);
+  const [onnxPitchMethod, setOnnxPitchMethod] = useState<PitchMethod>('yin');
+  const [onnxTune, setOnnxTune] = useState<number>(10);
+  const [onnxStatus, setOnnxStatus] = useState<string>(
+    'Pick a Persona or anime model and click Convert Voice — ContentVec & ONNX weights cache locally in your browser.',
+  );
+  const [onnxBusy, setOnnxBusy] = useState<boolean>(false);
+  const [onnxResultUrl, setOnnxResultUrl] = useState<string | null>(null);
+  const [onnxMicRecording, setOnnxMicRecording] = useState<boolean>(false);
+  const [hasOnnxClip, setHasOnnxClip] = useState<boolean>(false);
+
+  const engineRef = useRef<BrowserVoiceEngine | null>(null);
+  const onnxEngineRef = useRef<BrowserOnnxRvcEngine | null>(null);
+  const onnxLastAudioRef = useRef<{ samples: Float32Array; sampleRate: number } | null>(null);
+  const onnxResultUrlRef = useRef<string | null>(null);
+  const mediaRecRef = useRef<MediaRecorder | null>(null);
+  const mediaChunksRef = useRef<BlobPart[]>([]);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const serverClientRef = useRef<VCServerClient | null>(null);
+  const recordedUrlRef = useRef<string | null>(null);
+  const exportedUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    const engine = new BrowserVoiceEngine(VOICE_PRESETS[0]?.params ?? DEFAULT_DSP_PARAMS, {
+      onTelemetry: (snap) => setTelemetry(snap),
+      onClipStateChange: (playing) => {
+        setClipPlaying(playing);
+        if (playing && engineRef.current) {
+          setAnalysers({
+            input: engineRef.current.inputAnalyser,
+            output: engineRef.current.outputAnalyser,
+          });
+          setOutputStream(engineRef.current.getOutputStream());
+        }
+      },
+    });
+    engineRef.current = engine;
+    onnxEngineRef.current = new BrowserOnnxRvcEngine();
+    return () => {
+      if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+      if (exportedUrlRef.current) URL.revokeObjectURL(exportedUrlRef.current);
+      if (onnxResultUrlRef.current) URL.revokeObjectURL(onnxResultUrlRef.current);
+      if (mediaStreamRef.current) {
+        for (const t of mediaStreamRef.current.getTracks()) t.stop();
+      }
+      void engine.dispose();
+    };
+  }, []);
+
+  const refreshMics = useCallback(async () => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    try {
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const audioIns = devices.filter((d) => d.kind === 'audioinput');
+      setMics(audioIns);
+      if (!selectedMicId && audioIns[0]?.deviceId) {
+        setSelectedMicId(audioIns[0].deviceId);
+      }
+    } catch {
+      // Permission not yet granted
+    }
+  }, [selectedMicId]);
+
+  useEffect(() => {
+    if (!navigator.mediaDevices?.enumerateDevices) return;
+    let cancelled = false;
+    navigator.mediaDevices
+      .enumerateDevices()
+      .then((devices) => {
+        if (cancelled) return;
+        const audioIns = devices.filter((d) => d.kind === 'audioinput');
+        setMics(audioIns);
+        if (audioIns[0]?.deviceId) {
+          setSelectedMicId((prev) => prev || audioIns[0]!.deviceId);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const setMode = useCallback(
+    (nextMode: EngineMode) => {
+      if (telemetry.running) {
+        void engineRef.current?.stop();
+        setAnalysers({ input: null, output: null });
+        setOutputStream(null);
+      }
+      setModeState(nextMode);
+    },
+    [telemetry.running],
+  );
+
+  const updateParams = useCallback((patch: Partial<DSPParams>, clearPreset = true) => {
+    setParams((prev) => {
+      const next = { ...prev, ...patch };
+      engineRef.current?.updateParams(next);
+      return next;
+    });
+    if (clearPreset) setActivePresetId('');
+  }, []);
+
+  const applyPreset = useCallback((id: string) => {
+    const preset = VOICE_PRESETS.find((p) => p.id === id);
+    if (!preset) return;
+    setActivePresetId(preset.id);
+    const next = { ...preset.params };
+    setParams(next);
+    engineRef.current?.updateParams(next);
+  }, []);
+
+  const selectOnnxModel = useCallback((modelId: string, notify = true) => {
+    const found = BROWSER_ONNX_MODELS.find((m) => m.id === modelId);
+    if (!found) return;
+    setOnnxCustomName('');
+    setSelectedOnnxId(found.id);
+    setOnnxTune(found.recommendedTune);
+    setOnnxVoiceReady(false);
+    if (notify) {
+      onOnnxModelSelectedRef.current?.(found.id);
+    }
+  }, []);
+
+  const applyPersonaVoice = useCallback(
+    (persona: CharacterPersona) => {
+      applyPreset(persona.dspPresetId);
+      setOnnxCustomName('');
+      setSelectedOnnxId(persona.onnxModelId);
+      setOnnxTune(persona.recommendedPitch);
+      setOnnxVoiceReady(false);
+    },
+    [applyPreset],
+  );
+
+  const handleSourceSwitch = useCallback(
+    (nextSource: AudioSourceKind) => {
+      setSource(nextSource);
+      const autoMonitor = nextSource !== 'mic' ? true : monitorEnabled;
+      setMonitorEnabled(autoMonitor);
+      engineRef.current?.setMonitor(autoMonitor, monitorVolume);
+    },
+    [monitorEnabled, monitorVolume],
+  );
+
+  const setMonitor = useCallback(
+    (enabled: boolean, volume = monitorVolume) => {
+      setMonitorEnabled(enabled);
+      setMonitorVolume(volume);
+      engineRef.current?.setMonitor(enabled, volume);
+    },
+    [monitorVolume],
+  );
+
+  const handleConnectServer = useCallback(async () => {
+    setServerConnecting(true);
+    setErrorMsg(null);
+    try {
+      const client = new VCServerClient(serverUrl, accessToken);
+      serverClientRef.current = client;
+      const health = await client.getHealth();
+      setServerHealth(health);
+      const info = await client.getInfo();
+      setServerInfo(info);
+      const firstEmpty = (info.modelSlots ?? []).find((s) => !s.modelFile);
+      if (firstEmpty !== undefined && typeof firstEmpty.slotIndex === 'number') {
+        setTargetSlot(firstEmpty.slotIndex);
+      } else if (typeof info.modelSlotIndex === 'number') {
+        setTargetSlot(info.modelSlotIndex);
+      }
+      try {
+        const presets = await client.getPresets();
+        setServerPresets(presets.presets ?? {});
+      } catch {
+        setServerPresets({});
+      }
+      try {
+        const [sbList, sbStatus] = await Promise.all([
+          client.getSoundboardList(),
+          client.getSoundboardStatus(),
+        ]);
+        setSoundboardFiles(sbList.files ?? []);
+        setSoundboardStatus(sbStatus);
+      } catch {
+        setSoundboardFiles([]);
+      }
+    } catch (err) {
+      setServerHealth(null);
+      setServerInfo(null);
+      const originHint =
+        typeof window !== 'undefined' ? window.location.origin : 'https://nimuthuganegoda.github.io';
+      const detail = err instanceof Error ? err.message : String(err);
+      setErrorMsg(
+        `Could not connect to KageVox AI Server (${detail}). Run with --allowed-origins ${originHint} and valid bearer token if enabled.`,
+      );
+    } finally {
+      setServerConnecting(false);
+    }
+  }, [serverUrl, accessToken]);
+
+  const handleOnnxMicToggle = useCallback(async () => {
+    if (onnxMicRecording) {
+      mediaRecRef.current?.stop();
+      setOnnxMicRecording(false);
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setErrorMsg(
+        'Browser microphone recording is unavailable here; upload a WAV/MP3 speech file instead.',
+      );
+      return;
+    }
+    setErrorMsg(null);
+    onBeforeMicStartRef.current?.();
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      mediaStreamRef.current = stream;
+      mediaChunksRef.current = [];
+      const rec = new MediaRecorder(stream);
+      mediaRecRef.current = rec;
+      rec.ondataavailable = (ev) => {
+        if (ev.data.size > 0) mediaChunksRef.current.push(ev.data);
+      };
+      rec.onstop = () => {
+        for (const t of stream.getTracks()) t.stop();
+        mediaStreamRef.current = null;
+        const blob = new Blob(mediaChunksRef.current, { type: rec.mimeType || 'audio/webm' });
+        const file = new File([blob], 'mic-phrase.webm', { type: blob.type });
+        void engineRef.current?.decodeUploadedFile(file).then(({ duration }) => {
+          setUploadedName('Recorded Mic Speech');
+          setUploadedDuration(duration);
+          setOnnxStatus(
+            `Captured ${duration.toFixed(1)}s mic speech — click Convert Voice with Neural ONNX.`,
+          );
+        });
+      };
+      rec.start();
+      setOnnxMicRecording(true);
+      setOnnxStatus('Recording microphone... click Stop Recording when done.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  }, [onnxMicRecording]);
+
+  const playOnnxOutput = useCallback(async () => {
+    const engine = engineRef.current;
+    const clip = onnxLastAudioRef.current;
+    if (!engine || !clip) return;
+    if (engine.isPlayingClip()) {
+      engine.stopConvertedClip();
+      return;
+    }
+    setMonitorEnabled(true);
+    engine.setMonitor(true, monitorVolume);
+    await engine.playConvertedClip(clip.samples, clip.sampleRate);
+  }, [monitorVolume]);
+
+  const stopOnnxOutput = useCallback(() => {
+    engineRef.current?.stopConvertedClip();
+  }, []);
+
+  const handleRunOnnxConvert = useCallback(
+    async (overrideBuffer?: AudioBuffer, autoPlayOnAvatar = true) => {
+      const onnxEngine = onnxEngineRef.current;
+      const buf =
+        overrideBuffer ??
+        (source === 'sample'
+          ? engineRef.current?.getOrCreateSampleBuffer(48000)
+          : (engineRef.current?.getUploadedBuffer() ??
+            engineRef.current?.getOrCreateSampleBuffer(48000)));
+      if (!onnxEngine) return;
+      if (!buf) {
+        setErrorMsg('Record your mic or upload a voice audio file (.wav/.mp3/.m4a) first.');
+        return;
+      }
+      setOnnxBusy(true);
+      setErrorMsg(null);
+      try {
+        if (!onnxEngine.hasContentVec()) {
+          setOnnxStatus('Downloading & caching ContentVec ONNX (~378 MB, one-time)...');
+          await onnxEngine.ensureContentVec(CONTENTVEC_ONNX_URL, (loaded, total) => {
+            const mb = (loaded / (1024 * 1024)).toFixed(1);
+            const tot = total ? `${(total / (1024 * 1024)).toFixed(0)} MB` : '? MB';
+            setOnnxStatus(`Downloading ContentVec ONNX: ${mb} / ${tot} (cached once)...`);
+          });
+          setContentVecReady(true);
+        }
+
+        if (onnxPitchMethod === 'crepe' && !crepeReady) {
+          setOnnxStatus('Downloading CREPE-tiny pitch model (~2 MB)...');
+          await onnxEngine.ensureCrepe(CREPE_TINY_ONNX_URL);
+          setCrepeReady(true);
+        }
+
+        if (!onnxCustomName) {
+          const chosen: OnnxVoiceModel =
+            BROWSER_ONNX_MODELS.find((m) => m.id === selectedOnnxId) ?? BROWSER_ONNX_MODELS[0]!;
+          setOnnxStatus(`Loading neural RVC voice ${chosen.name}...`);
+          await onnxEngine.ensureRvcModel(
+            chosen.id,
+            chosen.modelUrls ?? chosen.modelUrl,
+            chosen.sampleRate,
+            (loaded, total) => {
+              const mb = (loaded / (1024 * 1024)).toFixed(1);
+              const tot = total ? `${(total / (1024 * 1024)).toFixed(0)} MB` : '~55 MB';
+              setOnnxStatus(`Loading ${chosen.name}: ${mb} / ${tot}...`);
+            },
+          );
+          setOnnxVoiceReady(true);
+        }
+
+        const mono = extractMonoFloat32(buf);
+        const { audio, sampleRate } = await onnxEngine.convertMonoAudio(mono, buf.sampleRate, {
+          transposeSemitones: onnxTune,
+          pitchMethod: onnxPitchMethod,
+          onStage: (msg) => setOnnxStatus(msg),
+        });
+        onnxLastAudioRef.current = { samples: audio, sampleRate };
+        setHasOnnxClip(true);
+        const wavBlob = encodeWav(audio, sampleRate);
+        if (onnxResultUrlRef.current) URL.revokeObjectURL(onnxResultUrlRef.current);
+        const url = URL.createObjectURL(wavBlob);
+        onnxResultUrlRef.current = url;
+        setOnnxResultUrl(url);
+        setOnnxStatus(`Conversion complete (${sampleRate} Hz neural ONNX · ready for avatar lip-sync).`);
+        if (autoPlayOnAvatar && engineRef.current) {
+          setMonitorEnabled(true);
+          engineRef.current.setMonitor(true, monitorVolume);
+          await engineRef.current.playConvertedClip(audio, sampleRate);
+        }
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      } finally {
+        setOnnxBusy(false);
+      }
+    },
+    [crepeReady, monitorVolume, onnxCustomName, onnxPitchMethod, onnxTune, selectedOnnxId, source],
+  );
+
+  const handleToggleStart = useCallback(async () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    setErrorMsg(null);
+
+    if (telemetry.running) {
+      if (recording) {
+        const res = engine.stopRecording();
+        setRecording(false);
+        if (res) {
+          if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+          const url = URL.createObjectURL(res.blob);
+          recordedUrlRef.current = url;
+          setRecordedUrl(url);
+          setRecordedSeconds(res.durationSec);
+        }
+      }
+      await engine.stop();
+      setAnalysers({ input: null, output: null });
+      setOutputStream(null);
+      return;
+    }
+
+    if (mode === 'onnx') {
+      if (source === 'mic') {
+        await handleOnnxMicToggle();
+      } else {
+        await handleRunOnnxConvert();
+      }
+      return;
+    }
+
+    try {
+      if (source === 'mic') {
+        onBeforeMicStartRef.current?.();
+      }
+      let serverConvert;
+      if (mode === 'server') {
+        const client = serverClientRef.current ?? new VCServerClient(serverUrl, accessToken);
+        serverClientRef.current = client;
+        if (!serverInfo) {
+          await handleConnectServer();
+        }
+        serverConvert = (pcm: ArrayBuffer) => client.convertVoicePcm16(pcm);
+      }
+
+      await engine.start({
+        mode,
+        source,
+        deviceId: selectedMicId || undefined,
+        echoCancellation,
+        noiseSuppression,
+        serverConvert,
+        monitorEnabled,
+        monitorVolume,
+      });
+      setAnalysers({ input: engine.inputAnalyser, output: engine.outputAnalyser });
+      setOutputStream(engine.getOutputStream());
+      await refreshMics();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  }, [
+    accessToken,
+    echoCancellation,
+    handleConnectServer,
+    handleOnnxMicToggle,
+    handleRunOnnxConvert,
+    mode,
+    monitorEnabled,
+    monitorVolume,
+    noiseSuppression,
+    recording,
+    refreshMics,
+    selectedMicId,
+    serverInfo,
+    serverUrl,
+    source,
+    telemetry.running,
+  ]);
+
+  const handleFileUpload = useCallback(
+    async (ev: ChangeEvent<HTMLInputElement>) => {
+      const file = ev.target.files?.[0];
+      if (!file || !engineRef.current) return;
+      setErrorMsg(null);
+      try {
+        const { duration } = await engineRef.current.decodeUploadedFile(file);
+        setUploadedName(file.name);
+        setUploadedDuration(duration);
+        handleSourceSwitch('file');
+        if (exportedUrlRef.current) {
+          URL.revokeObjectURL(exportedUrlRef.current);
+          exportedUrlRef.current = null;
+        }
+        setExportedFileUrl(null);
+      } catch (err) {
+        setErrorMsg(
+          `Failed to decode audio file: ${err instanceof Error ? err.message : String(err)}`,
+        );
+      }
+    },
+    [handleSourceSwitch],
+  );
+
+  const handleOfflineExport = useCallback(async () => {
+    const buf = engineRef.current?.getUploadedBuffer();
+    if (!buf) return;
+    setExportBusy(true);
+    setErrorMsg(null);
+    try {
+      const wav = await renderOfflineDsp(buf, params);
+      if (exportedUrlRef.current) URL.revokeObjectURL(exportedUrlRef.current);
+      const url = URL.createObjectURL(wav);
+      exportedUrlRef.current = url;
+      setExportedFileUrl(url);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExportBusy(false);
+    }
+  }, [params]);
+
+  const handleLoadLocalOnnxEncoder = useCallback(async (ev: ChangeEvent<HTMLInputElement>) => {
+    const file = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!file || !onnxEngineRef.current) return;
+    setOnnxBusy(true);
+    setErrorMsg(null);
+    setOnnxStatus(`Loading ContentVec encoder from ${file.name}...`);
+    try {
+      const bytes = await file.arrayBuffer();
+      await onnxEngineRef.current.ensureContentVec(bytes);
+      setContentVecReady(true);
+      setOnnxStatus(`ContentVec encoder loaded from ${file.name}.`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setOnnxBusy(false);
+    }
+  }, []);
+
+  const handleLoadLocalOnnxVoice = useCallback(async (ev: ChangeEvent<HTMLInputElement>) => {
+    const file = ev.target.files?.[0];
+    ev.target.value = '';
+    if (!file || !onnxEngineRef.current) return;
+    setOnnxBusy(true);
+    setErrorMsg(null);
+    setOnnxStatus(`Loading custom ONNX voice ${file.name}...`);
+    try {
+      const bytes = await file.arrayBuffer();
+      const meta = await onnxEngineRef.current.ensureRvcModel(`local:${file.name}`, bytes);
+      setOnnxVoiceReady(true);
+      setOnnxCustomName(file.name);
+      setOnnxStatus(
+        `Loaded "${file.name}" (${meta.sampleRate} Hz, ${meta.embChannels} ch) — ready for in-browser inference.`,
+      );
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setOnnxBusy(false);
+    }
+  }, []);
+
+  const handleServerConvertFile = useCallback(async () => {
+    const client = serverClientRef.current;
+    const buf = engineRef.current?.getUploadedBuffer();
+    if (!client || !serverInfo) {
+      setErrorMsg('Connect to your KageVox AI server first.');
+      return;
+    }
+    if (!buf) {
+      setErrorMsg('Upload or record an audio file first.');
+      return;
+    }
+    setServerConvertBusy(true);
+    setErrorMsg(null);
+    setServerNote('Converting full file cleanly via local AI server (no live frame drops)...');
+    try {
+      const mono = extractMonoFloat32(buf);
+      const wav = await convertBufferViaServer(
+        mono,
+        buf.sampleRate,
+        (pcm) => client.convertVoicePcm16(pcm),
+        (done, total) => {
+          setServerNote(`Server neural RVC progress: block ${done}/${total}...`);
+        },
+      );
+      if (exportedUrlRef.current) URL.revokeObjectURL(exportedUrlRef.current);
+      const url = URL.createObjectURL(wav);
+      exportedUrlRef.current = url;
+      setExportedFileUrl(url);
+      setServerNote('Server neural conversion complete — play or download below.');
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setServerConvertBusy(false);
+    }
+  }, [serverInfo]);
+
+  const handleExportSlotToBrowserOnnx = useCallback(async () => {
+    const client = serverClientRef.current;
+    if (!client || !serverInfo) return;
+    setExportingOnnx(true);
+    setErrorMsg(null);
+    setServerNote('Exporting active PyTorch RVC slot -> simplified ONNX (can take 15-45s)...');
+    try {
+      const res = await client.exportSlotOnnx();
+      if (res.status !== 'ok' || !res.path) {
+        throw new Error(
+          res.msg ||
+            'Slot could not be exported to ONNX (slot must be a PyTorch RVC v1/v2 checkpoint).',
+        );
+      }
+      setServerNote(
+        `Fetching exported ${res.filename || 'model.onnx'} into Browser Neural Engine...`,
+      );
+      const bytes = await client.fetchServerBinary(res.path);
+      const name = res.filename || 'exported-rvc.onnx';
+      if (onnxEngineRef.current) {
+        await onnxEngineRef.current.ensureRvcModel(`server:${name}`, bytes);
+        setOnnxVoiceReady(true);
+        setOnnxCustomName(name);
+      }
+      setModeState('onnx');
+      setOnnxStatus(`Imported "${name}" directly from your server into Browser Neural (ONNX)!`);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExportingOnnx(false);
+    }
+  }, [serverInfo]);
+
+  const handleToggleRecord = useCallback(() => {
+    const engine = engineRef.current;
+    if (!engine || !telemetry.running) return;
+    if (!recording) {
+      engine.startRecording();
+      setRecording(true);
+    } else {
+      const res = engine.stopRecording();
+      setRecording(false);
+      if (res) {
+        if (recordedUrlRef.current) URL.revokeObjectURL(recordedUrlRef.current);
+        const url = URL.createObjectURL(res.blob);
+        recordedUrlRef.current = url;
+        setRecordedUrl(url);
+        setRecordedSeconds(res.durationSec);
+      }
+    }
+  }, [recording, telemetry.running]);
+
+  const handleServerSetting = useCallback(async (key: string, val: string | number | boolean) => {
+    if (!serverClientRef.current) return;
+    setErrorMsg(null);
+    setServerNote(null);
+    try {
+      const updated = await serverClientRef.current.updateSetting(key, val);
+      setServerInfo(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const handleApplyServerPreset = useCallback(async (presetName: string) => {
+    if (!serverClientRef.current) return;
+    try {
+      const updated = await serverClientRef.current.applyPreset(presetName);
+      setServerInfo(updated);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const handlePlaySound = useCallback(async (file: string) => {
+    if (!serverClientRef.current) return;
+    try {
+      await serverClientRef.current.playSound(file);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const handleStopSounds = useCallback(async () => {
+    if (!serverClientRef.current) return;
+    try {
+      await serverClientRef.current.stopSounds();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  }, []);
+
+  const handleInstallSample = useCallback(
+    async (sample: SampleModelEntry) => {
+      const client = serverClientRef.current;
+      if (!client || !serverInfo) {
+        setErrorMsg('Connect to your local KageVox server first to install neural RVC weights.');
+        return;
+      }
+      setBusySampleId(sample.id);
+      setErrorMsg(null);
+      setServerNote(`Downloading & extracting ${sample.name} into Slot #${targetSlot}...`);
+      try {
+        await client.installSampleModel({
+          slot: targetSlot,
+          sampleId: sample.id,
+          voiceChangerType: sample.voiceChangerType || 'RVC',
+          useIndex: useIndexOnInstall,
+        });
+        await client.updateSetting('modelSlotIndex', targetSlot);
+        const refreshed = await client.getInfo();
+        setServerInfo(refreshed);
+        setServerNote(`Installed and activated "${sample.name}" on Slot #${targetSlot}.`);
+      } catch (err) {
+        setServerNote(null);
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusySampleId(null);
+      }
+    },
+    [serverInfo, targetSlot, useIndexOnInstall],
+  );
+
+  const handleUploadLocalModel = useCallback(
+    async (ev: ChangeEvent<HTMLInputElement>) => {
+      const files = ev.target.files ? Array.from(ev.target.files) : [];
+      ev.target.value = '';
+      if (files.length === 0) return;
+      const client = serverClientRef.current;
+      if (!client || !serverInfo) {
+        setErrorMsg('Connect to your local KageVox server first to upload RVC .zip / .pth files.');
+        return;
+      }
+      setErrorMsg(null);
+      setServerNote(null);
+      setUploadProgress(`Preparing ${files.map((f) => f.name).join(' + ')}...`);
+      try {
+        await client.installLocalRvcFiles({
+          slot: targetSlot,
+          files,
+          useIndex: useIndexOnInstall,
+          onProgress: setUploadProgress,
+        });
+        await client.updateSetting('modelSlotIndex', targetSlot);
+        const refreshed = await client.getInfo();
+        setServerInfo(refreshed);
+        setServerNote(`Uploaded & loaded onto Slot #${targetSlot}.`);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      } finally {
+        setUploadProgress('');
+      }
+    },
+    [serverInfo, targetSlot, useIndexOnInstall],
+  );
+
+  const corsOriginCommand = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : 'https://nimuthuganegoda.github.io';
+    return `start_local.bat --allowed-origins ${origin}`;
+  }, []);
+
+  const linuxCorsOriginCommand = useMemo(() => {
+    const origin =
+      typeof window !== 'undefined' && window.location.origin.startsWith('http')
+        ? window.location.origin
+        : 'https://nimuthuganegoda.github.io';
+    return `bash start_local.sh --allowed-origins ${origin}`;
+  }, []);
+
+  const validServerHref = useMemo(() => {
+    try {
+      return normalizeServerUrl(serverUrl);
+    } catch {
+      return null;
+    }
+  }, [serverUrl]);
+
+  const activeSlots = useMemo(() => {
+    return (serverInfo?.modelSlots ?? []).filter((slot) => Boolean(slot.modelFile));
+  }, [serverInfo]);
+
+  const filteredPresets = useMemo(() => {
+    const q = presetQuery.trim().toLowerCase();
+    if (!q) return VOICE_PRESETS;
+    return VOICE_PRESETS.filter(
+      (preset) =>
+        preset.name.toLowerCase().includes(q) || preset.description.toLowerCase().includes(q),
+    );
+  }, [presetQuery]);
+
+  const aiCatalog = useMemo(() => {
+    const byId = new Map<string, SampleModelEntry>();
+    for (const item of CURATED_AI_MODELS) {
+      byId.set(item.id, item);
+    }
+    for (const item of serverInfo?.sampleModels ?? []) {
+      if (item?.id) {
+        byId.set(item.id, item);
+      }
+    }
+    const q = catalogQuery.trim().toLowerCase();
+    const list = Array.from(byId.values());
+    if (!q) return list;
+    return list.filter(
+      (item) =>
+        item.name.toLowerCase().includes(q) ||
+        item.id.toLowerCase().includes(q) ||
+        (item.credit ?? '').toLowerCase().includes(q) ||
+        (item.tag ?? []).some((t) => t.toLowerCase().includes(q)),
+    );
+  }, [catalogQuery, serverInfo?.sampleModels]);
+
+  const lipSyncActive = telemetry.running || clipPlaying;
+  const lipSyncLabel = clipPlaying
+    ? 'Converted Voice (Neural ONNX)'
+    : telemetry.running
+      ? mode === 'server'
+        ? 'Converted Voice (AI Server)'
+        : 'Converted Voice (DSP)'
+      : 'Voice Idle';
+
+  const activeVoiceLabel = useMemo(() => {
+    if (mode === 'onnx') {
+      if (onnxCustomName) return onnxCustomName;
+      return BROWSER_ONNX_MODELS.find((m) => m.id === selectedOnnxId)?.name ?? selectedOnnxId;
+    }
+    if (mode === 'server') {
+      const slot = activeSlots.find((s) => s.slotIndex === serverInfo?.modelSlotIndex);
+      return slot?.name || (serverInfo ? `Server Slot #${serverInfo.modelSlotIndex ?? 0}` : 'Server Disconnected');
+    }
+    return VOICE_PRESETS.find((p) => p.id === activePresetId)?.name ?? 'Custom DSP';
+  }, [activePresetId, activeSlots, mode, onnxCustomName, selectedOnnxId, serverInfo]);
+
+  return {
+    mode,
+    setMode,
+    source,
+    handleSourceSwitch,
+    params,
+    updateParams,
+    activePresetId,
+    applyPreset,
+    presetQuery,
+    setPresetQuery,
+    filteredPresets,
+    monitorEnabled,
+    monitorVolume,
+    setMonitor,
+    echoCancellation,
+    setEchoCancellation,
+    noiseSuppression,
+    setNoiseSuppression,
+    mics,
+    selectedMicId,
+    setSelectedMicId,
+    uploadedName,
+    uploadedDuration,
+    telemetry,
+    recording,
+    clipPlaying,
+    analysers,
+    outputStream,
+    lipSyncActive,
+    lipSyncLabel,
+    activeVoiceLabel,
+    recordedUrl,
+    recordedSeconds,
+    exportedFileUrl,
+    exportBusy,
+    errorMsg,
+    setErrorMsg,
+    // Server Bridge
+    serverUrl,
+    setServerUrl,
+    accessToken,
+    setAccessToken,
+    serverConnecting,
+    serverHealth,
+    serverInfo,
+    serverPresets,
+    soundboardFiles,
+    soundboardStatus,
+    copiedCmd,
+    setCopiedCmd,
+    targetSlot,
+    setTargetSlot,
+    busySampleId,
+    catalogQuery,
+    setCatalogQuery,
+    useIndexOnInstall,
+    setUseIndexOnInstall,
+    uploadProgress,
+    serverNote,
+    serverConvertBusy,
+    exportingOnnx,
+    corsOriginCommand,
+    linuxCorsOriginCommand,
+    validServerHref,
+    activeSlots,
+    aiCatalog,
+    // Browser ONNX
+    selectedOnnxId,
+    selectOnnxModel,
+    onnxCustomName,
+    contentVecReady,
+    onnxVoiceReady,
+    crepeReady,
+    onnxPitchMethod,
+    setOnnxPitchMethod,
+    onnxTune,
+    setOnnxTune,
+    onnxStatus,
+    onnxBusy,
+    onnxResultUrl,
+    onnxMicRecording,
+    hasOnnxClip,
+    // Actions
+    applyPersonaVoice,
+    handleToggleStart,
+    handleToggleRecord,
+    handleFileUpload,
+    handleOfflineExport,
+    handleLoadLocalOnnxEncoder,
+    handleLoadLocalOnnxVoice,
+    handleOnnxMicToggle,
+    handleRunOnnxConvert,
+    playOnnxOutput,
+    stopOnnxOutput,
+    handleServerConvertFile,
+    handleExportSlotToBrowserOnnx,
+    handleConnectServer,
+    handleServerSetting,
+    handleApplyServerPreset,
+    handlePlaySound,
+    handleStopSounds,
+    handleInstallSample,
+    handleUploadLocalModel,
+  };
+}
+
+export type VoiceStudioApi = ReturnType<typeof useVoiceStudio>;
