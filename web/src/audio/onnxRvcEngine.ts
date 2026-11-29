@@ -26,7 +26,7 @@ export const CONTENTVEC_ONNX_URL =
 export const CREPE_TINY_ONNX_URL = "https://huggingface.co/wok000/weights/resolve/main/crepe/onnx/tiny.onnx";
 const MODEL_CACHE_NAME = "vc-onnx-models-v1";
 const ONNX_MODELS_CDN_BASE =
-  "https://raw.githubusercontent.com/NimuthuGanegoda/voice-changer/onnx-models";
+  "https://raw.githubusercontent.com/NimuthuGanegoda/kagevox/onnx-models";
 
 const partedOnnxUrls = (id: string, partCount = 2): { modelUrl: string; modelUrls: string[] } => {
   const urls = Array.from({ length: partCount }, (_, idx) => `${ONNX_MODELS_CDN_BASE}/${id}.onnx.part${idx}`);

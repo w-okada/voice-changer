@@ -102,3 +102,39 @@ def test_upload_dir_is_not_exposed_over_http(client, tmp_path):
     response = client.get("/upload_dir/xss.html")
     assert response.status_code == 404
     assert response.headers.get("x-content-type-options") == "nosniff"
+
+
+def test_kagevox_studio_mounts_when_present(tmp_path, monkeypatch):
+    import restapi.MMVC_Rest as module
+
+    monkeypatch.chdir(tmp_path)
+    frontend = tmp_path / "frontend"
+    frontend.mkdir()
+    (frontend / "index.html").write_text("<html>classic vc</html>")
+    studio = tmp_path / "docs"
+    studio.mkdir()
+    (studio / "index.html").write_text("<html>KageVox Studio</html>")
+    for name in ("UPLOAD_DIR", "TMP_DIR", "MODEL_DIR_STATIC"):
+        path = tmp_path / name.lower()
+        path.mkdir()
+        monkeypatch.setattr(module, name, str(path))
+    monkeypatch.setattr(module, "getFrontendPath", lambda: str(frontend))
+    monkeypatch.setattr(module, "getStudioPath", lambda: str(studio))
+
+    manager = SimpleNamespace(
+        voiceChanger=None,
+        serverDevice=SimpleNamespace(settings=SimpleNamespace(serverAudioStated=0)),
+        startedAt=time.monotonic() - 1,
+        delete_model=lambda slot: {"status": "OK", "deleted": slot},
+        get_info=lambda: {"status": "OK", "voiceChangerType": "RVC"},
+    )
+    params = SimpleNamespace(model_dir="model_dir")
+    module.MMVC_Rest._instance = None
+    try:
+        app = module.MMVC_Rest.get_instance(manager, params)
+        tc = TestClient(app)
+        res = tc.get("/studio/")
+        assert res.status_code == 200
+        assert "KageVox Studio" in res.text
+    finally:
+        module.MMVC_Rest._instance = None

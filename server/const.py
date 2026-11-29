@@ -67,6 +67,13 @@ def getFrontendPath():
     return frontend_path
 
 
+def getStudioPath() -> str:
+    """Return the built KageVox Unified Web Studio directory (docs/ or frozen studio/)."""
+    if hasattr(sys, "_MEIPASS"):
+        return os.path.join(sys._MEIPASS, "studio")  # type: ignore[attr-defined]
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "docs"))
+
+
 EmbedderType: TypeAlias = Literal[
     "hubert_base",
     "contentvec",

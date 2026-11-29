@@ -87,3 +87,13 @@ htmlcov/
 docker_folder/
 server/logs/
 server/data/soundboard/
+
+# EasyVtuber desktop build & local state
+desktop/.venv/
+desktop/venv/
+desktop/build/
+desktop/dist/
+desktop/*.spec
+desktop/app_icon.ico
+desktop/launcher.json
+desktop/profiles.json

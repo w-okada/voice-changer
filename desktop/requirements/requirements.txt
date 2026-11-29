@@ -1,0 +1,3 @@
+# Backward-compatible entrypoint for existing install commands.
+# Core runtime dependencies are pinned in requirements-core.txt.
+-r requirements-core.txt

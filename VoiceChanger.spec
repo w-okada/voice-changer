@@ -22,6 +22,8 @@ added_files = [
     ('extension', 'extension'),
     ('setup_virtual_mic_windows.ps1', '.'),
 ]
+if os.path.isdir('docs'):
+    added_files.append(('docs', 'studio'))
 
 added_files += collect_data_files('torch')
 added_files += collect_data_files('librosa')

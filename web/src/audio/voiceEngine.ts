@@ -114,6 +114,9 @@ export class BrowserVoiceEngine {
   private presenceNode: BiquadFilterNode | null = null;
   private compNode: DynamicsCompressorNode | null = null;
   private monitorGainNode: GainNode | null = null;
+  private streamDestNode: MediaStreamAudioDestinationNode | null = null;
+  private clipSourceNode: AudioBufferSourceNode | null = null;
+  private clipPlaying = false;
 
   public inputAnalyser: AnalyserNode | null = null;
   public outputAnalyser: AnalyserNode | null = null;
@@ -146,14 +149,110 @@ export class BrowserVoiceEngine {
   };
   private onTelemetry?: (snap: TelemetrySnapshot) => void;
   private onFileEnded?: () => void;
+  private onClipStateChange?: (playing: boolean) => void;
 
   constructor(
     initialParams: DSPParams,
-    callbacks?: { onTelemetry?: (snap: TelemetrySnapshot) => void; onFileEnded?: () => void },
+    callbacks?: {
+      onTelemetry?: (snap: TelemetrySnapshot) => void;
+      onFileEnded?: () => void;
+      onClipStateChange?: (playing: boolean) => void;
+    },
   ) {
     this.params = { ...initialParams };
     this.onTelemetry = callbacks?.onTelemetry;
     this.onFileEnded = callbacks?.onFileEnded;
+    this.onClipStateChange = callbacks?.onClipStateChange;
+  }
+
+  getOutputStream(): MediaStream | null {
+    return this.streamDestNode?.stream ?? null;
+  }
+
+  getOutputAnalyser(): AnalyserNode | null {
+    return this.outputAnalyser;
+  }
+
+  isPlayingClip(): boolean {
+    return this.clipPlaying;
+  }
+
+  /**
+   * Play a converted Float32 PCM buffer (e.g. from Browser Neural ONNX) through the shared
+   * outputAnalyser + monitorGainNode + MediaStreamDestinationNode so the VTuber avatar
+   * lip-syncs live and stage recording captures the converted anime voice.
+   */
+  async playConvertedClip(samples: Float32Array, sampleRate: number): Promise<void> {
+    this.stopConvertedClip();
+    if (samples.length === 0) return;
+
+    if (!this.ctx || this.ctx.state === "closed") {
+      this.ctx = new AudioContext({ latencyHint: "interactive" });
+    }
+    if (this.ctx.state === "suspended") {
+      await this.ctx.resume();
+    }
+    const ctx = this.ctx;
+
+    if (!this.outputAnalyser) {
+      this.outputAnalyser = ctx.createAnalyser();
+      this.outputAnalyser.fftSize = 1024;
+    }
+    if (!this.monitorGainNode) {
+      this.monitorGainNode = ctx.createGain();
+      this.monitorGainNode.gain.value = this.monitorEnabled ? this.monitorVolume : 0;
+      this.outputAnalyser.connect(this.monitorGainNode);
+      this.monitorGainNode.connect(ctx.destination);
+    }
+    if (!this.streamDestNode && typeof ctx.createMediaStreamDestination === "function") {
+      this.streamDestNode = ctx.createMediaStreamDestination();
+      this.outputAnalyser.connect(this.streamDestNode);
+    }
+
+    const buf = ctx.createBuffer(1, samples.length, clamp(Math.round(sampleRate), 8000, 96000));
+    buf.getChannelData(0).set(samples);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(this.outputAnalyser);
+    this.clipSourceNode = src;
+    this.clipPlaying = true;
+    this.onClipStateChange?.(true);
+
+    src.onended = () => {
+      if (this.clipSourceNode === src) {
+        try {
+          src.disconnect();
+        } catch {
+          // ignore disconnect on already-detached node
+        }
+        this.clipSourceNode = null;
+        this.clipPlaying = false;
+        this.onClipStateChange?.(false);
+      }
+    };
+    src.start();
+  }
+
+  stopConvertedClip(): void {
+    if (this.clipSourceNode) {
+      const src = this.clipSourceNode;
+      this.clipSourceNode = null;
+      src.onended = null;
+      try {
+        src.stop();
+      } catch {
+        // ignore if already stopped
+      }
+      try {
+        src.disconnect();
+      } catch {
+        // ignore
+      }
+    }
+    if (this.clipPlaying) {
+      this.clipPlaying = false;
+      this.onClipStateChange?.(false);
+    }
   }
 
   getUploadedBuffer(): AudioBuffer | null {
@@ -274,6 +373,8 @@ export class BrowserVoiceEngine {
 
     this.monitorGainNode = ctx.createGain();
     this.monitorGainNode.gain.value = this.monitorEnabled ? this.monitorVolume : 0;
+    this.streamDestNode =
+      typeof ctx.createMediaStreamDestination === "function" ? ctx.createMediaStreamDestination() : null;
 
     if (this.currentSource === "mic") {
       const audioConstraints: MediaTrackConstraints = {
@@ -415,6 +516,9 @@ export class BrowserVoiceEngine {
     comp.connect(this.outputAnalyser);
     this.outputAnalyser.connect(this.monitorGainNode);
     this.monitorGainNode.connect(ctx.destination);
+    if (this.streamDestNode) {
+      this.outputAnalyser.connect(this.streamDestNode);
+    }
   }
 
   private async setupServerBridgeGraph(ctx: AudioContext): Promise<void> {
@@ -497,9 +601,13 @@ export class BrowserVoiceEngine {
     proc.connect(this.outputAnalyser);
     this.outputAnalyser.connect(this.monitorGainNode);
     this.monitorGainNode.connect(ctx.destination);
+    if (this.streamDestNode) {
+      this.outputAnalyser.connect(this.streamDestNode);
+    }
   }
 
   async stop(): Promise<void> {
+    this.stopConvertedClip();
     this.fileSourceNode?.stop();
     this.fileSourceNode?.disconnect();
     this.fileSourceNode = null;
@@ -537,6 +645,8 @@ export class BrowserVoiceEngine {
     this.outputAnalyser = null;
     this.monitorGainNode?.disconnect();
     this.monitorGainNode = null;
+    this.streamDestNode?.disconnect();
+    this.streamDestNode = null;
 
     this.telemetry = {
       ...this.telemetry,

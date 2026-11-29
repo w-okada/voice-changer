@@ -1,8 +1,8 @@
 {
-  "name": "voice-changer-web",
-  "version": "1.0.0",
+  "name": "kagevox-web",
+  "version": "2.0.0",
   "private": true,
-  "description": "VC Client Web Studio — Standalone browser DSP voice changer and AI server bridge",
+  "description": "KageVox Studio — Unified AI VTuber & Neural Voice Changer Web Studio (EasyVtuber + VC Client)",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -10,18 +10,24 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.node.json",
     "lint": "eslint src",
+    "lint:fix": "eslint src --fix",
     "test": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3",
+    "@pixiv/three-vrm": "^3.5.5",
+    "kalidokit": "^1.1.5",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.187.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.0",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
