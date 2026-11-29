@@ -1,13 +1,17 @@
-import { BROWSER_ONNX_MODELS } from '../audio/onnxRvcEngine';
+import { VOICE_PRESETS } from '../audio/dspCore';
 import { CHARACTER_PERSONAS, type CharacterPersona } from '../studio/characterPersonas';
 import type { AvatarMode, PngAvatarConfig } from '../types';
-import { CubeIcon, LinkIcon, UnlinkIcon, UploadIcon } from './Icons';
+import { CubeIcon, LinkIcon, SparklesIcon, UnlinkIcon, UploadIcon, UserIcon } from './Icons';
 
 interface PersonasPanelProps {
   activePersonaId: string | null;
   avatarMode: AvatarMode;
+  vrmStyleEnabled: boolean;
+  vrmLoadingLabel: string | null;
   linkAvatarAndVoice: boolean;
   pngConfig: PngAvatarConfig;
+  onSelectAvatarMode: (mode: AvatarMode) => void;
+  onToggleVrmStyle: (enabled: boolean) => void;
   onToggleLink: (linked: boolean) => void;
   onSelectPersona: (persona: CharacterPersona) => void;
   onChangePngConfig: (patch: Partial<PngAvatarConfig>) => void;
@@ -18,8 +22,12 @@ interface PersonasPanelProps {
 export function PersonasPanel({
   activePersonaId,
   avatarMode,
+  vrmStyleEnabled,
+  vrmLoadingLabel,
   linkAvatarAndVoice,
   pngConfig,
+  onSelectAvatarMode,
+  onToggleVrmStyle,
   onToggleLink,
   onSelectPersona,
   onChangePngConfig,
@@ -28,10 +36,46 @@ export function PersonasPanel({
 }: PersonasPanelProps) {
   const animePersonas = CHARACTER_PERSONAS.filter((p) => p.group === 'anime');
   const activePersona = CHARACTER_PERSONAS.find((p) => p.id === activePersonaId) ?? animePersonas[0]!;
-  const activeOnnx = BROWSER_ONNX_MODELS.find((m) => m.id === activePersona.onnxModelId);
+  const activeDsp = VOICE_PRESETS.find((p) => p.id === activePersona.dspPresetId);
 
   return (
     <div className="kv-panel">
+      {/* Quick 3D VRM vs 2.5D Engine Switch */}
+      <div className="kv-section">
+        <div className="kv-section-head">
+          <span className="kv-label">Avatar Rig</span>
+          {avatarMode === 'vrm' && (
+            <button
+              type="button"
+              className={`kv-pill-toggle ${vrmStyleEnabled ? 'on' : ''}`}
+              onClick={() => onToggleVrmStyle(!vrmStyleEnabled)}
+              title="Toggle character hair/eye/outfit cosplay styling on 3D VRM"
+            >
+              <SparklesIcon size={11} />
+              <span>{vrmStyleEnabled ? 'Cosplay Tint' : 'Raw VRM'}</span>
+            </button>
+          )}
+        </div>
+        <div className="kv-seg subtle" role="group" aria-label="Stage render mode">
+          <button
+            type="button"
+            className={`kv-seg-btn ${avatarMode === 'vrm' ? 'active' : ''}`}
+            onClick={() => onSelectAvatarMode('vrm')}
+          >
+            <CubeIcon size={12} />
+            <span>3D VRM</span>
+          </button>
+          <button
+            type="button"
+            className={`kv-seg-btn ${avatarMode === 'png' ? 'active' : ''}`}
+            onClick={() => onSelectAvatarMode('png')}
+          >
+            <UserIcon size={12} />
+            <span>2.5D Art</span>
+          </button>
+        </div>
+      </div>
+
       <div className="kv-section">
         <div className="kv-section-head">
           <span className="kv-label">Anime Cast ({animePersonas.length})</span>
@@ -58,16 +102,14 @@ export function PersonasPanel({
                 className={`kv-cast-tile ${isActive ? 'active' : ''}`}
                 style={{ '--char-accent': persona.accentHex } as React.CSSProperties}
                 onClick={() => onSelectPersona(persona)}
-                title={`${persona.name} (${persona.series}) — ${persona.recommendedPitch >= 0 ? `+${persona.recommendedPitch}` : persona.recommendedPitch} st`}
+                title={`${persona.name} (${persona.series}) — 3D VRM Rig + paired voice`}
               >
                 <div className="kv-cast-portrait">
                   {persona.portraitUrl && (
                     <img src={persona.portraitUrl} alt={persona.name} loading="lazy" />
                   )}
                   <span className="kv-cast-pitch mono">
-                    {persona.recommendedPitch >= 0
-                      ? `+${persona.recommendedPitch}`
-                      : persona.recommendedPitch}
+                    {avatarMode === 'vrm' ? '3D' : '2D'}
                   </span>
                 </div>
                 <div className="kv-cast-caption">
@@ -81,25 +123,25 @@ export function PersonasPanel({
       </div>
 
       {/* Selected Character Summary */}
-      <div className="kv-active-card" style={{ '--char-accent': activePersona.accentHex } as React.CSSProperties}>
+      <div
+        className="kv-active-card"
+        style={{ '--char-accent': activePersona.accentHex } as React.CSSProperties}
+      >
         <div className="kv-active-row">
           <div className="kv-active-info">
             <span className="kv-active-name">{activePersona.name}</span>
             <span className="kv-active-sub">
-              {activePersona.series} · {activeOnnx ? `${Math.round(activeOnnx.sampleRate / 1000)}k ONNX` : 'Neural Voice'}
+              {activePersona.series} · {avatarMode === 'vrm' ? '3D VRM Rig' : '2.5D Rig'}
             </span>
           </div>
-          <span className="kv-tag mono">
-            {activePersona.recommendedPitch >= 0
-              ? `+${activePersona.recommendedPitch}`
-              : activePersona.recommendedPitch}{' '}
-            st
-          </span>
+          <span className="kv-tag mono">{activeDsp?.badge ?? `${activePersona.recommendedPitch} st`}</span>
         </div>
-        <p className="kv-active-tagline">{activePersona.tagline}</p>
+        <p className="kv-active-tagline">
+          {vrmLoadingLabel ?? activePersona.tagline}
+        </p>
       </div>
 
-      {/* 2.5D Live Motion Tuning (when viewing illustrated portrait) */}
+      {/* 2.5D Live Motion Tuning (only when user switches to 2.5D Art mode) */}
       {avatarMode === 'png' && (
         <div className="kv-section">
           <span className="kv-label">2.5D Motion</span>
@@ -142,15 +184,15 @@ export function PersonasPanel({
 
       {/* Quick Bring-Your-Own Model Actions */}
       <div className="kv-section">
-        <span className="kv-label">Custom Model</span>
+        <span className="kv-label">Bring Your Own Model</span>
         <div className="kv-btn-row">
-          <button type="button" className="kv-btn" onClick={onBrowseVrm}>
+          <button type="button" className="kv-btn flex-1" onClick={onBrowseVrm}>
             <CubeIcon size={13} />
             <span>Load .VRM 3D</span>
           </button>
           <button type="button" className="kv-btn" onClick={onBrowsePng}>
             <UploadIcon size={13} />
-            <span>Upload PNG</span>
+            <span>PNG</span>
           </button>
         </div>
       </div>
