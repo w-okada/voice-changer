@@ -16,9 +16,13 @@
  */
 import type { VCServerClient } from '../api/vcServerClient';
 import type { FetchJob } from '../studio/modelCatalog';
+import {
+  VRM_CACHE_NAME,
+  buildGithubApiRawFallback,
+  fetchHeadersForUrl,
+  isValidGlbBytes,
+} from '../studio/vrmCatalog';
 
-/** Shared cache name used by the VRM stage fetcher (keep in sync with vrmCatalog.ts). */
-const VRM_CACHE_NAME = 'kagevox-vrm-models-v1';
 /** Shared cache name used by the in-browser ONNX engine (keep in sync with onnxRvcEngine.ts). */
 const ONNX_CACHE_NAME = 'vc-onnx-models-v2';
 
@@ -48,17 +52,33 @@ const cacheForJob = (job: FetchJob): string | null => {
   return null;
 };
 
+const candidatesForJob = (job: FetchJob): string[] => {
+  const apiMirror = buildGithubApiRawFallback(job.url);
+  return Array.from(
+    new Set([job.url, job.fallbackUrl, apiMirror].filter((u): u is string => Boolean(u))),
+  );
+};
+
 export async function isJobCached(job: FetchJob): Promise<boolean> {
   const cacheName = cacheForJob(job);
   if (!cacheName) return false;
   try {
     const cache = await caches.open(cacheName);
-    const hit =
-      (await cache.match(job.url)) ??
-      (job.fallbackUrl ? await cache.match(job.fallbackUrl) : undefined);
-    if (!hit) return false;
-    const blob = await hit.blob();
-    return blob.size > 0;
+    for (const candidate of candidatesForJob(job)) {
+      const hit = await cache.match(candidate);
+      if (!hit) continue;
+      const blob = await hit.blob();
+      if (blob.size <= 0) continue;
+      if (job.format === 'vrm') {
+        const head = await blob.slice(0, 4).arrayBuffer();
+        if (!isValidGlbBytes(head)) {
+          await cache.delete(candidate);
+          continue;
+        }
+      }
+      return true;
+    }
+    return false;
   } catch {
     return false;
   }
@@ -74,18 +94,25 @@ export async function prefetchModel(
   signal?: AbortSignal,
 ): Promise<string> {
   const cacheName = cacheForJob(job);
+  const candidates = candidatesForJob(job);
+
   if (cacheName) {
     try {
       const cache = await caches.open(cacheName);
-      const hit =
-        (await cache.match(job.url)) ??
-        (job.fallbackUrl ? await cache.match(job.fallbackUrl) : undefined);
-      if (hit) {
+      for (const candidate of candidates) {
+        const hit = await cache.match(candidate);
+        if (!hit) continue;
         const blob = await hit.blob();
-        if (blob.size > 0) {
-          onProgress?.({ loadedBytes: blob.size, totalBytes: blob.size, percent: 100 });
-          return URL.createObjectURL(blob);
+        if (blob.size <= 0) continue;
+        if (job.format === 'vrm') {
+          const head = await blob.slice(0, 4).arrayBuffer();
+          if (!isValidGlbBytes(head)) {
+            await cache.delete(candidate);
+            continue;
+          }
         }
+        onProgress?.({ loadedBytes: blob.size, totalBytes: blob.size, percent: 100 });
+        return URL.createObjectURL(blob);
       }
     } catch {
       // Cache API unavailable in this context — fall through to network fetch.
@@ -93,26 +120,25 @@ export async function prefetchModel(
   }
 
   let res: Response | null = null;
-  let primaryErr: unknown = null;
-  try {
-    res = await fetch(job.url, { signal });
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    primaryErr = err;
-  }
-  if ((!res || !res.ok) && job.fallbackUrl) {
+  let lastErr: unknown = null;
+  for (const candidate of candidates) {
     try {
-      res = await fetch(job.fallbackUrl, { signal });
-    } catch (fallbackErr) {
-      if (signal?.aborted) throw fallbackErr;
-      if (!res) throw primaryErr ?? fallbackErr;
+      const attempt = await fetch(candidate, {
+        signal,
+        headers: fetchHeadersForUrl(candidate),
+      });
+      if (attempt.ok) {
+        res = attempt;
+        break;
+      }
+      lastErr = new Error(`HTTP ${attempt.status} while fetching ${job.name}`);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastErr = err;
     }
   }
   if (!res) {
-    throw primaryErr instanceof Error ? primaryErr : new Error(`Download failed for ${job.name}`);
-  }
-  if (!res.ok) {
-    throw new Error(`HTTP ${res.status} while fetching ${job.name}`);
+    throw lastErr instanceof Error ? lastErr : new Error(`Download failed for ${job.name}`);
   }
 
   const lenHeader = res.headers.get('Content-Length');
@@ -145,16 +171,25 @@ export async function prefetchModel(
     buffer = merged.buffer;
   } else {
     buffer = await res.arrayBuffer();
-    onProgress?.({ loadedBytes: buffer.byteLength, totalBytes: totalBytes ?? buffer.byteLength, percent: 100 });
+    onProgress?.({
+      loadedBytes: buffer.byteLength,
+      totalBytes: totalBytes ?? buffer.byteLength,
+      percent: 100,
+    });
   }
 
+  if (job.format === 'vrm' && !isValidGlbBytes(buffer)) {
+    throw new Error(`Downloaded ${job.name} payload is not a valid VRM/GLB binary`);
+  }
+
+  const mime = job.format === 'vrm' ? 'model/gltf-binary' : 'application/octet-stream';
   if (cacheName) {
     try {
       const cache = await caches.open(cacheName);
       await cache.put(
         job.url,
         new Response(buffer.slice(0), {
-          headers: { 'Content-Type': 'application/octet-stream' },
+          headers: { 'Content-Type': mime },
         }),
       );
     } catch {
@@ -162,7 +197,7 @@ export async function prefetchModel(
     }
   }
 
-  return URL.createObjectURL(new Blob([buffer], { type: 'application/octet-stream' }));
+  return URL.createObjectURL(new Blob([buffer], { type: mime }));
 }
 
 /** Remove a previously prefetched file from the browser cache. */
@@ -171,7 +206,9 @@ export async function evictModel(job: FetchJob): Promise<void> {
   if (!cacheName) return;
   try {
     const cache = await caches.open(cacheName);
-    await cache.delete(job.url);
+    for (const candidate of candidatesForJob(job)) {
+      await cache.delete(candidate);
+    }
   } catch {
     // Ignore — cache may be unavailable or already empty.
   }
@@ -181,24 +218,35 @@ export async function evictModel(job: FetchJob): Promise<void> {
  * Probe a model URL without downloading it. Uses HEAD, falling back to a 1-byte
  * ranged GET for hosts (like raw GitHub) that reject HEAD requests.
  */
-export async function inspectModelUrl(job: FetchJob, signal?: AbortSignal): Promise<ModelProbeResult> {
+export async function inspectModelUrl(
+  job: FetchJob,
+  signal?: AbortSignal,
+): Promise<ModelProbeResult> {
   const attempt = async (url: string, method: 'HEAD' | 'GET'): Promise<ModelProbeResult> => {
     try {
+      const baseHeaders = fetchHeadersForUrl(url) ?? {};
+      const headers =
+        method === 'GET' && !url.startsWith('https://api.github.com/')
+          ? { ...baseHeaders, Range: 'bytes=0-0' }
+          : baseHeaders;
       const res = await fetch(url, {
         method,
         signal,
-        headers: method === 'GET' ? { Range: 'bytes=0-0' } : undefined,
+        headers: Object.keys(headers).length > 0 ? headers : undefined,
         cache: 'no-store',
       });
       const lenHeader = res.headers.get('Content-Length') ?? res.headers.get('Content-Range');
       const sizeMatch = lenHeader?.match(/\/(\d+)$/) ?? lenHeader?.match(/^(\d+)$/);
+      const ok = res.ok || res.status === 206;
+      // Cancel body stream immediately on GET probes so we never pull 15 MB just to check status
+      void res.body?.cancel().catch(() => {});
       return {
         jobId: job.id,
         url,
-        ok: res.ok || res.status === 206,
+        ok,
         status: res.status,
         sizeBytes: sizeMatch ? Number(sizeMatch[1]) : null,
-        error: res.ok || res.status === 206 ? undefined : `HTTP ${res.status}`,
+        error: ok ? undefined : `HTTP ${res.status}`,
       };
     } catch (err) {
       return {
@@ -212,15 +260,20 @@ export async function inspectModelUrl(job: FetchJob, signal?: AbortSignal): Prom
     }
   };
 
-  let result = await attempt(job.url, 'HEAD');
-  if (!result.ok) {
-    result = await attempt(job.url, 'GET');
+  let lastResult: ModelProbeResult = {
+    jobId: job.id,
+    url: job.url,
+    ok: false,
+    status: 0,
+    sizeBytes: null,
+  };
+  for (const candidate of candidatesForJob(job)) {
+    lastResult = await attempt(candidate, 'HEAD');
+    if (lastResult.ok) return { ...lastResult, jobId: job.id };
+    lastResult = await attempt(candidate, 'GET');
+    if (lastResult.ok) return { ...lastResult, jobId: job.id };
   }
-  if (!result.ok && job.fallbackUrl) {
-    result = await attempt(job.fallbackUrl, 'HEAD');
-    if (!result.ok) result = await attempt(job.fallbackUrl, 'GET');
-  }
-  return { ...result, jobId: job.id };
+  return { ...lastResult, jobId: job.id };
 }
 
 export interface ServerInstallHooks {
@@ -234,11 +287,14 @@ export interface ServerInstallHooks {
  * Download a server-target RVC model (+ its FAISS .index companion) straight from
  * the browser and upload it into a local KageVox AI server slot.
  */
-export async function installServerVoiceModel(job: FetchJob, hooks: ServerInstallHooks): Promise<void> {
+export async function installServerVoiceModel(
+  job: FetchJob,
+  hooks: ServerInstallHooks,
+): Promise<void> {
   const files: File[] = [];
   const download = async (url: string, filename: string) => {
     hooks.onProgress?.(`Downloading ${filename}…`);
-    const res = await fetch(url);
+    const res = await fetch(url, { headers: fetchHeadersForUrl(url) });
     if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${filename}`);
     const blob = await res.blob();
     files.push(new File([blob], filename, { type: 'application/octet-stream' }));

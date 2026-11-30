@@ -6,6 +6,11 @@
  * independent hair/side-lock/braid/fox-ear spring physics, gusting breeze, organic
  * shoulder/chest breathing, blink/smile articulation, and voice-reactive jaw motion
  * from the very first frame — with zero extra asset downloads.
+ *
+ * Strictly adheres to GLSL ES 1.00 portability invariants across ANGLE (D3D11/Metal),
+ * Desktop GL, and Mobile GPUs:
+ *  - Never calls `pow(x, y)` on signed bases (`sq(v) = v * v` instead).
+ *  - Every `smoothstep(edge0, edge1, x)` strictly obeys `edge0 < edge1`.
  */
 
 export interface Live2DMeshUniforms {
@@ -34,6 +39,8 @@ const GRID_N = 36;
 const MESH_CANVAS_SIZE = 1024;
 
 const VERTEX_SHADER = `
+precision highp float;
+
 attribute vec2 a_uv;
 varying vec2 v_uv;
 
@@ -57,6 +64,10 @@ uniform float u_waveAmt;
 uniform float u_waveSwing;
 uniform float u_time;
 
+float sq(float v) {
+  return v * v;
+}
+
 void main() {
   vec2 uv = a_uv;
   v_uv = uv;
@@ -66,7 +77,7 @@ void main() {
   float y = uv.y;
 
   // Bottom anchor weight: keeps bottom edge of bust grounded cleanly on stage
-  float bottomFree = smoothstep(0.995, 0.78, y);
+  float bottomFree = 1.0 - smoothstep(0.78, 0.995, y);
 
   // 1. Face & Crown 2.5D Depth Masks (head centered around (0.5, 0.43))
   vec2 faceDelta = vec2(x * 1.35, (y - 0.43) * 1.45);
@@ -81,11 +92,11 @@ void main() {
   float depthShiftY = (faceMask * 0.034 + headMask * 0.016 - backDepthMask * 0.012) * u_pitch;
 
   // Subtle 3D foreshortening on the receding side of the face when turning
-  float sideSign = sign(x);
+  float sideSign = x >= 0.0 ? 1.0 : -1.0;
   float foreshorten = -abs(x) * x * u_yaw * 0.085 * headMask;
 
   // 3. Head Roll around neck pivot (0.5, 0.58)
-  float neckWeight = smoothstep(0.76, 0.48, y);
+  float neckWeight = 1.0 - smoothstep(0.48, 0.76, y);
   float rollAngle = (u_roll * 0.24 - u_waveAmt * 0.06 + u_waveSwing * 0.018) * neckWeight;
   vec2 pivot = vec2(0.0, 0.58);
   vec2 relHead = vec2(x, y) - pivot;
@@ -100,7 +111,7 @@ void main() {
   float lateralMask = smoothstep(0.13, 0.30, abs(x)) * (1.0 - faceMask * 0.92);
 
   // Ear / upper horn / twin-tail root zone (y in 0.18 .. 0.54, wide lateral)
-  float earBand = exp(-pow((y - 0.38) / 0.14, 2.0)) * smoothstep(0.18, 0.34, abs(x));
+  float earBand = exp(-sq((y - 0.38) / 0.14)) * smoothstep(0.18, 0.34, abs(x));
   float sideEarFlick = x < 0.0 ? u_earL : u_earR;
   float earDx = earBand * (u_hairRoot * 0.014 + sideEarFlick * sideSign * 0.012);
   float earDy = earBand * (-abs(sideEarFlick) * 0.018 - u_bounce * 0.014);
@@ -122,18 +133,18 @@ void main() {
   float shoulderLift = -u_breath * 0.014 * smoothstep(0.52, 0.72, y) * bottomFree;
   float chestExpandX = x * u_breath * 0.022 * torsoMask;
   float bodySwayDx = (u_bodySwayX * 0.022 - u_waveAmt * 0.014 + u_waveSwing * 0.008) * bottomFree;
-  float bounceDy = -u_bounce * 0.022 * smoothstep(0.98, 0.35, y);
+  float bounceDy = -u_bounce * 0.022 * (1.0 - smoothstep(0.35, 0.98, y));
 
   // 6. Subtle Live2D Eyelid Blink / Smile Squint & Voice Jaw Articulation
   // Eye band sits near y ≈ 0.43; upper lid gently descends toward 0.445 during blink
   float eyeHoriz = smoothstep(0.03, 0.08, abs(x)) * (1.0 - smoothstep(0.20, 0.27, abs(x)));
-  float upperLidBand = exp(-pow((y - 0.405) / 0.032, 2.0)) * eyeHoriz;
-  float lowerLidBand = exp(-pow((y - 0.455) / 0.028, 2.0)) * eyeHoriz;
+  float upperLidBand = exp(-sq((y - 0.405) / 0.032)) * eyeHoriz;
+  float lowerLidBand = exp(-sq((y - 0.455) / 0.028)) * eyeHoriz;
   float lidClose = clamp(max(u_blink, u_smile * 0.55), 0.0, 1.0);
   float blinkDy = upperLidBand * lidClose * 0.016 - lowerLidBand * u_smile * 0.008;
 
   // Lower jaw & chin subtly drop when speaking / testing Voice Changer
-  float jawMask = exp(-pow(x / 0.14, 2.0)) * smoothstep(0.49, 0.55, y) * (1.0 - smoothstep(0.62, 0.72, y));
+  float jawMask = exp(-sq(x / 0.14)) * smoothstep(0.49, 0.55, y) * (1.0 - smoothstep(0.62, 0.72, y));
   float jawDy = jawMask * u_mouth * 0.016;
 
   float finalX =
@@ -173,24 +184,26 @@ uniform sampler2D u_tex;
 uniform float u_blush;
 uniform float u_mouth;
 
+float sq(float v) {
+  return v * v;
+}
+
 void main() {
   if (v_uv.x < 0.001 || v_uv.x > 0.999 || v_uv.y < 0.001 || v_uv.y > 0.999) {
-    gl_FragColor = vec4(0.0);
-    return;
+    discard;
   }
   vec4 tex = texture2D(u_tex, v_uv);
   if (tex.a < 0.004) {
-    gl_FragColor = vec4(0.0);
-    return;
+    discard;
   }
 
   // Soft anime cheek warmth on left & right cheeks when blushing / smiling
-  float cheekL = exp(-(pow((v_uv.x - 0.39) / 0.055, 2.0) + pow((v_uv.y - 0.485) / 0.038, 2.0)));
-  float cheekR = exp(-(pow((v_uv.x - 0.61) / 0.055, 2.0) + pow((v_uv.y - 0.485) / 0.038, 2.0)));
+  float cheekL = exp(-(sq((v_uv.x - 0.39) / 0.055) + sq((v_uv.y - 0.485) / 0.038)));
+  float cheekR = exp(-(sq((v_uv.x - 0.61) / 0.055) + sq((v_uv.y - 0.485) / 0.038)));
   float blushMask = (cheekL + cheekR) * u_blush * 0.24;
 
   // Subtle warm inner-lip highlight/shadow modulation when speaking
-  float lipSpot = exp(-(pow((v_uv.x - 0.5) / 0.032, 2.0) + pow((v_uv.y - 0.535) / 0.016, 2.0)));
+  float lipSpot = exp(-(sq((v_uv.x - 0.5) / 0.032) + sq((v_uv.y - 0.535) / 0.016)));
   float lipShade = lipSpot * u_mouth * 0.16;
 
   // Texture is premultiplied-alpha; scale tint by tex.a to preserve crisp edges
@@ -213,6 +226,9 @@ function compileShader(gl: WebGLRenderingContext, type: number, source: string):
   return shader;
 }
 
+export const LIVE2D_VERTEX_SHADER_SOURCE = VERTEX_SHADER;
+export const LIVE2D_FRAGMENT_SHADER_SOURCE = FRAGMENT_SHADER;
+
 class Live2DMeshRenderer {
   private canvas: HTMLCanvasElement | null = null;
   private gl: WebGLRenderingContext | null = null;
@@ -222,6 +238,7 @@ class Live2DMeshRenderer {
   private indexCount = 0;
   private texture: WebGLTexture | null = null;
   private currentImage: HTMLImageElement | null = null;
+  private currentImageSrc = '';
   private failed = false;
 
   private uniforms: Record<string, WebGLUniformLocation | null> = {};
@@ -244,7 +261,7 @@ class Live2DMeshRenderer {
           alpha: true,
           premultipliedAlpha: true,
           antialias: true,
-          preserveDrawingBuffer: false,
+          preserveDrawingBuffer: true,
         }) as WebGLRenderingContext | null) ?? null;
 
       if (!gl) {
@@ -316,6 +333,11 @@ class Live2DMeshRenderer {
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
 
+      gl.disable(gl.DEPTH_TEST);
+      gl.disable(gl.CULL_FACE);
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+
       const names = [
         'u_tex',
         'u_aspect',
@@ -367,6 +389,7 @@ class Live2DMeshRenderer {
       this.gl = null;
       this.program = null;
       this.currentImage = null;
+      this.currentImageSrc = '';
       return null;
     }
 
@@ -378,12 +401,13 @@ class Live2DMeshRenderer {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.texture);
 
-    if (this.currentImage !== image) {
+    if (this.currentImage !== image || this.currentImageSrc !== image.src) {
       try {
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
         this.currentImage = image;
+        this.currentImageSrc = image.src;
       } catch {
         return null;
       }

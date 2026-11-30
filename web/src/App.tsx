@@ -764,24 +764,23 @@ function App() {
 
   // Initialize VRM 3D renderer + auto-load real 3D VRM VTuber (or user's saved custom VRM) on mount
   useEffect(() => {
-    const vrmCanvas = vrmCanvasRef.current;
-    if (!vrmCanvas) return;
-    vrmCanvas.width = STAGE_RENDER_SIZE;
-    vrmCanvas.height = STAGE_RENDER_SIZE;
     const pngUrlBucket = pngUrlsRef.current;
     let cancelled = false;
 
-    const renderer = new VRMCharacterRenderer(vrmCanvas);
+    // Dedicated offscreen WebGL canvas per renderer instance so React StrictMode
+    // mount/cleanup/remount never shares or invalidates a live WebGL2 context.
+    const renderer = new VRMCharacterRenderer(undefined, STAGE_RENDER_SIZE);
     vrmRendererRef.current = renderer;
     renderer.setLighting(LIGHTING_PRESETS.studio);
 
     void (async () => {
-      // Preload character preview portrait silently so stage is never blank while VRM downloads
+      // Preload 2.5D portrait in parallel (no await) so stage animates at t=0ms while 3D VRM streams
       if (initialPersona.portraitUrl) {
-        await activatePersonaPortrait(initialPersona, false);
-        if (!cancelled) {
-          physicsControllerRef.current.triggerMotion('wave');
-        }
+        void activatePersonaPortrait(initialPersona, false).then(() => {
+          if (!cancelled) {
+            physicsControllerRef.current.triggerMotion('wave');
+          }
+        });
       }
 
       // Restore user's explicitly saved custom .vrm model if present
@@ -802,6 +801,7 @@ function App() {
             setVrmPersisted(true);
             setVrmStyleEnabled(false);
             setAvatarMode('vrm');
+            physicsControllerRef.current.triggerMotion('wave');
             return;
           }
           URL.revokeObjectURL(blobUrl);
@@ -843,8 +843,10 @@ function App() {
       if (pngUrlBucket.idle) URL.revokeObjectURL(pngUrlBucket.idle);
       if (pngUrlBucket.talking) URL.revokeObjectURL(pngUrlBucket.talking);
       if (pngUrlBucket.blinking) URL.revokeObjectURL(pngUrlBucket.blinking);
-      vrmRendererRef.current?.destroy();
-      vrmRendererRef.current = null;
+      if (vrmRendererRef.current === renderer) {
+        vrmRendererRef.current = null;
+      }
+      renderer.destroy();
     };
   }, [activateBuiltInVrm, activatePersonaPortrait, initialPersona, loadPngSpriteBlob, urlConfig.avatarPreset]);
 
@@ -1307,8 +1309,8 @@ function App() {
             )
           : false;
 
-      if (vrmDrawn && vrmCanvasRef.current) {
-        ctx.drawImage(vrmCanvasRef.current, 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      if (vrmDrawn && vrmRenderer) {
+        ctx.drawImage(vrmRenderer.getCanvas(), 0, 0, CANVAS_SIZE, CANVAS_SIZE);
       } else {
         ctx.save();
         ctx.translate(
