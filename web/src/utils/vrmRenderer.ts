@@ -42,7 +42,7 @@ export interface VrmCharacterStyle {
 
 interface MaterialSnapshot {
   material: THREE.Material;
-  role: 'hair' | 'eye' | 'cloth' | 'other';
+  role: 'hair' | 'brow' | 'eye' | 'cloth' | 'other';
   origMap: THREE.Texture | null;
   origShadeMap: THREE.Texture | null;
   origColor: THREE.Color | null;
@@ -103,9 +103,15 @@ function hexToRgb(hex: string): [number, number, number] {
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }
 
-function classifyMaterial(name: string): 'hair' | 'eye' | 'cloth' | 'other' {
+export function classifyVrmMaterialRole(
+  name: string,
+  isOutline = false,
+): 'hair' | 'brow' | 'eye' | 'cloth' | 'other' {
+  if (isOutline) return 'other';
   const lower = name.toLowerCase();
-  if (lower.includes('hair')) return 'hair';
+  if (lower.includes('outline')) return 'other';
+  if (lower.includes('facebrow')) return 'brow';
+  if (lower.includes('hair') && !lower.includes('hair_00_hair_02')) return 'hair';
   if (
     (lower.includes('eyeiris') || lower === 'eye') &&
     !lower.includes('white') &&
@@ -488,8 +494,16 @@ export class VRMCharacterRenderer {
     pupilY: 0,
   };
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
+  constructor(canvas?: HTMLCanvasElement, size = 1024) {
+    const targetCanvas =
+      canvas ??
+      (() => {
+        const offscreen = document.createElement('canvas');
+        offscreen.width = size;
+        offscreen.height = size;
+        return offscreen;
+      })();
+    this.canvas = targetCanvas;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(22, 1, 0.05, 50);
     this.camera.position.set(0, 1.42, 1.1);
@@ -502,17 +516,17 @@ export class VRMCharacterRenderer {
     this.onContextRestoredHandler = () => {
       this.contextLost = false;
     };
-    canvas.addEventListener('webglcontextlost', this.onContextLostHandler);
-    canvas.addEventListener('webglcontextrestored', this.onContextRestoredHandler);
+    targetCanvas.addEventListener('webglcontextlost', this.onContextLostHandler);
+    targetCanvas.addEventListener('webglcontextrestored', this.onContextRestoredHandler);
 
     try {
       this.renderer = new THREE.WebGLRenderer({
-        canvas,
+        canvas: targetCanvas,
         alpha: true,
         antialias: true,
         preserveDrawingBuffer: true,
       });
-      this.renderer.setSize(canvas.width, canvas.height, false);
+      this.renderer.setSize(targetCanvas.width, targetCanvas.height, false);
       this.renderer.setPixelRatio(1);
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     } catch (e) {
@@ -535,6 +549,10 @@ export class VRMCharacterRenderer {
 
     this.lookAtTarget.position.set(0, 1.4, 2);
     this.scene.add(this.lookAtTarget);
+  }
+
+  getCanvas(): HTMLCanvasElement {
+    return this.canvas;
   }
 
   hasWebGL(): boolean {
@@ -624,9 +642,11 @@ export class VRMCharacterRenderer {
       for (const mat of mats) {
         if (seen.has(mat)) continue;
         seen.add(mat);
-        const role = classifyMaterial(mat.name || mesh.name || '');
         const isMToon = mat instanceof MToonMaterial || 'shadeMultiplyTexture' in mat;
-        const mtoon = mat as unknown as MToonMaterial;
+        const mtoon = mat as unknown as MToonMaterial & { isOutline?: boolean };
+        // Never touch VRoid inverted-hull outline materials so dark cel-outlines stay crisp
+        if (Boolean(mtoon.isOutline) || /\boutline\b/i.test(mat.name)) continue;
+        const role = classifyVrmMaterialRole(mat.name || mesh.name || '', Boolean(mtoon.isOutline));
         const std = mat as THREE.MeshStandardMaterial;
         this.materialSnapshots.push({
           material: mat,
@@ -685,6 +705,17 @@ export class VRMCharacterRenderer {
       const mtoon = mat as unknown as MToonMaterial;
       const std = mat as THREE.MeshStandardMaterial;
 
+      if (snap.role === 'brow') {
+        if (isMToon) {
+          mtoon.color.set(style.hairShade);
+          mtoon.shadeColorFactor.set(style.hairShade);
+        } else if (std.color) {
+          std.color.set(style.hairShade);
+        }
+        mat.needsUpdate = true;
+        continue;
+      }
+
       if (
         snap.role === 'hair' ||
         snap.role === 'eye' ||
@@ -729,7 +760,7 @@ export class VRMCharacterRenderer {
           if (newMap) {
             mtoon.map = newMap;
             mtoon.color.set('#ffffff');
-          } else {
+          } else if (!snap.origMap) {
             mtoon.color.set(primary);
           }
           if (snap.origShadeMap) {
@@ -748,7 +779,7 @@ export class VRMCharacterRenderer {
           if (newMap) {
             std.map = newMap;
             if (std.color) std.color.set('#ffffff');
-          } else if (std.color) {
+          } else if (!snap.origMap && std.color) {
             std.color.set(primary);
           }
         }

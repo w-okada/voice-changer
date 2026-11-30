@@ -1,7 +1,8 @@
 /**
  * Curated catalog of verified HTTP-200 CORS-enabled open-source 3D VRM anime models
- * served via fast global edge CDN (jsDelivr) with GitHub Raw fallback and permanent
- * browser Cache API persistence so each model downloads once and switches instantly.
+ * served via GitHub Raw CDN with automatic GitHub Contents Raw API (`Accept: application/vnd.github.raw`)
+ * mirror fallback and permanent browser Cache API persistence so each model downloads once
+ * and switches instantaneously.
  */
 
 export interface BuiltInVrmModel {
@@ -16,17 +17,46 @@ export interface BuiltInVrmModel {
   fallbackUrl?: string;
 }
 
-const JSDELIVR_BASE = 'https://cdn.jsdelivr.net/gh/madjin/vrm-samples@master';
 const RAW_GITHUB_BASE = 'https://raw.githubusercontent.com/madjin/vrm-samples/master';
-const VRM_CACHE_NAME = 'kagevox-vrm-models-v1';
+const API_GITHUB_BASE = 'https://api.github.com/repos/madjin/vrm-samples/contents';
+export const VRM_CACHE_NAME = 'kagevox-vrm-models-v1';
 
-const cdnPair = (relPath: string, over20Mb = false) =>
-  over20Mb
-    ? { url: `${RAW_GITHUB_BASE}/${relPath}` }
-    : {
-        url: `${RAW_GITHUB_BASE}/${relPath}`,
-        fallbackUrl: `${JSDELIVR_BASE}/${relPath}`,
-      };
+const vrmMirrors = (relPath: string) => ({
+  url: `${RAW_GITHUB_BASE}/${relPath}`,
+  fallbackUrl: `${API_GITHUB_BASE}/${relPath}?ref=master`,
+});
+
+const GITHUB_RAW_OR_JSDELIVR_RE =
+  /^https:\/\/(?:cdn\.jsdelivr\.net\/gh|raw\.githubusercontent\.com)\/([^/@]+)\/([^/@]+)(?:@([^/]+)|\/([^/]+))\/(.+)$/;
+
+/**
+ * Derive an `api.github.com` raw-media fallback URL for any `raw.githubusercontent.com`
+ * or `cdn.jsdelivr.net/gh` asset so corporate proxies or ISPs blocking `raw.githubusercontent.com`
+ * still resolve the exact binary cleanly over CORS (`Access-Control-Allow-Origin: *`).
+ */
+export function buildGithubApiRawFallback(url: string): string | null {
+  const match = GITHUB_RAW_OR_JSDELIVR_RE.exec(url);
+  if (!match) return null;
+  const [, owner, repo, jsdelivrRef, rawRef, path] = match;
+  if (!owner || !repo || !path) return null;
+  const ref = jsdelivrRef || rawRef || 'master';
+  return `https://api.github.com/repos/${owner}/${repo}/contents/${encodeURI(path)}?ref=${encodeURIComponent(ref)}`;
+}
+
+/** Attach CORS-safelisted raw media Accept header when fetching via `api.github.com`. */
+export function fetchHeadersForUrl(url: string): Record<string, string> | undefined {
+  if (url.startsWith('https://api.github.com/')) {
+    return { Accept: 'application/vnd.github.raw' };
+  }
+  return undefined;
+}
+
+/** Verify binary GLB/VRM magic header (`"glTF"` = 0x67 0x6C 0x54 0x46) so HTML/JSON error bodies are never cached. */
+export function isValidGlbBytes(buffer: ArrayBuffer): boolean {
+  if (buffer.byteLength < 4) return false;
+  const bytes = new Uint8Array(buffer, 0, 4);
+  return bytes[0] === 0x67 && bytes[1] === 0x6c && bytes[2] === 0x54 && bytes[3] === 0x46;
+}
 
 export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
   {
@@ -37,7 +67,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Long hime-cut hair',
-    ...cdnPair('vroid/beta/Sendagaya_Shino.vrm'),
+    ...vrmMirrors('vroid/beta/Sendagaya_Shino.vrm'),
   },
   {
     id: 'sendagaya-shibu',
@@ -47,7 +77,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Sleek chin-length bob',
-    ...cdnPair('vroid/beta/Sendagaya_Shibu.vrm'),
+    ...vrmMirrors('vroid/beta/Sendagaya_Shibu.vrm'),
   },
   {
     id: 'victoria-rubin',
@@ -57,7 +87,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Side ponytail idol',
-    ...cdnPair('vroid/beta/Victoria_Rubin.vrm'),
+    ...vrmMirrors('vroid/beta/Victoria_Rubin.vrm'),
   },
   {
     id: 'vivi',
@@ -67,7 +97,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Twin-bun playful anime',
-    ...cdnPair('vroid/beta/Vivi.vrm'),
+    ...vrmMirrors('vroid/beta/Vivi.vrm'),
   },
   {
     id: 'vita',
@@ -77,7 +107,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Silver cyber heterochromia',
-    ...cdnPair('vroid/beta/Vita.vrm'),
+    ...vrmMirrors('vroid/beta/Vita.vrm'),
   },
   {
     id: 'darkness-shibu',
@@ -87,7 +117,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Crimson gothic anime',
-    ...cdnPair('vroid/beta/Darkness_Shibu.vrm', true),
+    ...vrmMirrors('vroid/beta/Darkness_Shibu.vrm'),
   },
   {
     id: 'sakurada-fumiriya',
@@ -97,7 +127,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'masculine',
     hairSilhouette: 'Spiky anime male',
-    ...cdnPair('vroid/beta/Sakurada_Fumiriya.vrm'),
+    ...vrmMirrors('vroid/beta/Sakurada_Fumiriya.vrm'),
   },
   {
     id: 'avatar-sample-a',
@@ -107,7 +137,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Classic brunette anime',
-    ...cdnPair('vroid/stable/AvatarSample_A.vrm'),
+    ...vrmMirrors('vroid/stable/AvatarSample_A.vrm'),
   },
   {
     id: 'avatar-sample-b',
@@ -117,7 +147,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Twintail cyber idol',
-    ...cdnPair('vroid/stable/AvatarSample_B.vrm'),
+    ...vrmMirrors('vroid/stable/AvatarSample_B.vrm'),
   },
   {
     id: 'avatar-sample-c',
@@ -127,7 +157,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'masculine',
     hairSilhouette: 'Dark high-collar male',
-    ...cdnPair('vroid/stable/AvatarSample_C.vrm'),
+    ...vrmMirrors('vroid/stable/AvatarSample_C.vrm'),
   },
   {
     id: 'seed-san',
@@ -137,7 +167,7 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '1.0',
     gender: 'feminine',
     hairSilhouette: 'Official VRM 1.0 mascot',
-    ...cdnPair('Seed-san/vrm/Seed-san.vrm'),
+    ...vrmMirrors('Seed-san/vrm/Seed-san.vrm'),
   },
 ];
 
@@ -146,8 +176,10 @@ export function getBuiltInVrmById(id: string): BuiltInVrmModel | undefined {
 }
 
 /**
- * Fetch a remote HTTPS `.vrm` binary with Cache API persistence, automatic CDN fallback,
- * and streaming progress. Caller owns URL.revokeObjectURL() on the returned blob URL.
+ * Fetch a remote HTTPS `.vrm` binary with Cache API persistence, automatic multi-mirror
+ * fallback (`raw.githubusercontent.com` → `api.github.com` raw media → `fallbackUrl`),
+ * GLB magic-byte validation, and streaming progress.
+ * Caller owns `URL.revokeObjectURL()` on the returned blob URL.
  */
 export async function fetchCachedVrmBlobUrl(
   url: string,
@@ -155,16 +187,26 @@ export async function fetchCachedVrmBlobUrl(
   signal?: AbortSignal,
   fallbackUrl?: string,
 ): Promise<string> {
+  const derivedApiFallback = buildGithubApiRawFallback(url);
+  const candidates = Array.from(
+    new Set([url, fallbackUrl, derivedApiFallback].filter((u): u is string => Boolean(u))),
+  );
+
   if (typeof caches !== 'undefined') {
     try {
       const cache = await caches.open(VRM_CACHE_NAME);
-      const cached = (await cache.match(url)) ?? (fallbackUrl ? await cache.match(fallbackUrl) : undefined);
-      if (cached) {
+      for (const candidate of candidates) {
+        const cached = await cache.match(candidate);
+        if (!cached) continue;
         const blob = await cached.blob();
-        if (blob.size > 0) {
-          onProgress?.(blob.size, blob.size);
-          return URL.createObjectURL(blob);
+        if (blob.size >= 4) {
+          const head = await blob.slice(0, 4).arrayBuffer();
+          if (isValidGlbBytes(head)) {
+            onProgress?.(blob.size, blob.size);
+            return URL.createObjectURL(blob);
+          }
         }
+        await cache.delete(candidate);
       }
     } catch {
       // Cache API unavailable (e.g. private browsing) — continue with network fetch
@@ -172,28 +214,26 @@ export async function fetchCachedVrmBlobUrl(
   }
 
   let res: Response | null = null;
-  let primaryErr: unknown = null;
-  try {
-    res = await fetch(url, { signal });
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    primaryErr = err;
-  }
-
-  if ((!res || !res.ok) && fallbackUrl) {
+  let lastErr: unknown = null;
+  for (const candidate of candidates) {
     try {
-      res = await fetch(fallbackUrl, { signal });
-    } catch (fallbackErr) {
-      if (signal?.aborted) throw fallbackErr;
-      if (!res) throw primaryErr ?? fallbackErr;
+      const attempt = await fetch(candidate, {
+        signal,
+        headers: fetchHeadersForUrl(candidate),
+      });
+      if (attempt.ok) {
+        res = attempt;
+        break;
+      }
+      lastErr = new Error(`Could not download 3D VRM model (HTTP ${attempt.status})`);
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      lastErr = err;
     }
   }
 
   if (!res) {
-    throw primaryErr instanceof Error ? primaryErr : new Error('Could not download 3D VRM model');
-  }
-  if (!res.ok) {
-    throw new Error(`Could not download 3D VRM model (HTTP ${res.status})`);
+    throw lastErr instanceof Error ? lastErr : new Error('Could not download 3D VRM model');
   }
 
   const lenHdr = res.headers.get('Content-Length');
@@ -225,19 +265,23 @@ export async function fetchCachedVrmBlobUrl(
     onProgress?.(buffer.byteLength, totalBytes ?? buffer.byteLength);
   }
 
+  if (!isValidGlbBytes(buffer)) {
+    throw new Error('Downloaded VRM payload is not a valid glTF/VRM binary');
+  }
+
   if (typeof caches !== 'undefined') {
     try {
       const cache = await caches.open(VRM_CACHE_NAME);
       await cache.put(
         url,
         new Response(buffer.slice(0), {
-          headers: { 'Content-Type': 'application/octet-stream' },
+          headers: { 'Content-Type': 'model/gltf-binary' },
         }),
       );
     } catch {
-      // Cache write quota exceeded — proceed with in-memory blob
+      // Quota exceeded — in-memory blob below still succeeds for this session
     }
   }
 
-  return URL.createObjectURL(new Blob([buffer], { type: 'application/octet-stream' }));
+  return URL.createObjectURL(new Blob([buffer], { type: 'model/gltf-binary' }));
 }

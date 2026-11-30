@@ -10,6 +10,8 @@ export interface CharacterPersona {
   avatarPresetId: Exclude<AvatarPresetId, 'custom'>;
   /** Default verified open-source 3D VRM base model ID in BUILTIN_VRM_MODELS. */
   vrmModelId: string;
+  /** Default verified Live2D Cubism (VTube Studio) model ID in BUILTIN_LIVE2D_MODELS. */
+  live2dModelId: string;
   /** Real-time 3D VRM hair/eye/outfit/accessory cosplay styling. */
   vrmStyle: VrmCharacterStyle;
   /** Optional bundled 768x768 RGBA illustrated portrait for Cast preview & 2.5D mode. */
@@ -41,6 +43,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'yae-miko',
     vrmModelId: 'sendagaya-shino',
+    live2dModelId: 'l2d-rice',
     vrmStyle: {
       hairColor: '#f598b6',
       hairShade: '#a44a72',
@@ -66,6 +69,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'makima',
     vrmModelId: 'sendagaya-shino',
+    live2dModelId: 'l2d-haru',
     vrmStyle: {
       hairColor: '#d9655b',
       hairShade: '#7c2420',
@@ -91,6 +95,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'power',
     vrmModelId: 'sendagaya-shino',
+    live2dModelId: 'l2d-mao',
     vrmStyle: {
       hairColor: '#f6c9bc',
       hairShade: '#b86c60',
@@ -116,6 +121,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'hinata',
     vrmModelId: 'sendagaya-shino',
+    live2dModelId: 'l2d-hiyori',
     vrmStyle: {
       hairColor: '#363f6b',
       hairShade: '#151933',
@@ -141,6 +147,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'mikasa',
     vrmModelId: 'sendagaya-shibu',
+    live2dModelId: 'l2d-hiyori',
     vrmStyle: {
       hairColor: '#252936',
       hairShade: '#0d0f17',
@@ -166,6 +173,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'misa',
     vrmModelId: 'victoria-rubin',
+    live2dModelId: 'l2d-mao',
     vrmStyle: {
       hairColor: '#f5d77a',
       hairShade: '#b5842a',
@@ -191,6 +199,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'raiden',
     vrmModelId: 'sendagaya-shino',
+    live2dModelId: 'l2d-rice',
     vrmStyle: {
       hairColor: '#5c3c99',
       hairShade: '#26144d',
@@ -216,6 +225,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'maki',
     vrmModelId: 'victoria-rubin',
+    live2dModelId: 'l2d-haru',
     vrmStyle: {
       hairColor: '#2c5e4b',
       hairShade: '#112a22',
@@ -241,6 +251,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'gojo',
     vrmModelId: 'avatar-sample-c',
+    live2dModelId: 'l2d-natori',
     vrmStyle: {
       hairColor: '#eef4ff',
       hairShade: '#9fb4d4',
@@ -266,6 +277,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'studio',
     avatarPresetId: 'sakura',
     vrmModelId: 'avatar-sample-a',
+    live2dModelId: 'l2d-hiyori',
     vrmStyle: {
       hairColor: '#ff7eb3',
       hairShade: '#b83b72',
@@ -288,6 +300,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'studio',
     avatarPresetId: 'kitsune',
     vrmModelId: 'sendagaya-shino',
+    live2dModelId: 'l2d-mao',
     vrmStyle: {
       hairColor: '#f48fb1',
       hairShade: '#9f3b62',
@@ -310,6 +323,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'studio',
     avatarPresetId: 'neko',
     vrmModelId: 'vivi',
+    live2dModelId: 'l2d-wanko',
     vrmStyle: {
       hairColor: '#5b8def',
       hairShade: '#264994',
@@ -332,6 +346,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'studio',
     avatarPresetId: 'cyber',
     vrmModelId: 'vita',
+    live2dModelId: 'l2d-ren',
     vrmStyle: {
       hairColor: '#e2f4ff',
       hairShade: '#5ea5c7',
@@ -354,6 +369,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'studio',
     avatarPresetId: 'midnight',
     vrmModelId: 'darkness-shibu',
+    live2dModelId: 'l2d-mark',
     vrmStyle: {
       hairColor: '#991b1b',
       hairShade: '#380912',

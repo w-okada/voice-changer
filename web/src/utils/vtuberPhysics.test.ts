@@ -1,6 +1,18 @@
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
-import { fetchCachedVrmBlobUrl } from '../studio/vrmCatalog';
+import {
+  LIVE2D_FRAGMENT_SHADER_SOURCE,
+  LIVE2D_VERTEX_SHADER_SOURCE,
+} from '../character/live2dMeshRenderer';
+import {
+  buildGithubApiRawFallback,
+  fetchCachedVrmBlobUrl,
+  fetchHeadersForUrl,
+  isValidGlbBytes,
+} from '../studio/vrmCatalog';
 import { DEFAULT_TRACKING_TUNING } from './trackingFilters';
+import { classifyVrmMaterialRole } from './vrmRenderer';
 import {
   VtuberPhysicsController,
   sampleMotionOffsets,
@@ -201,5 +213,55 @@ describe('vtuberPhysics', () => {
       globalThis.fetch = origFetch;
       URL.createObjectURL = origCreateObjUrl;
     }
+  });
+
+  it('derives GitHub Contents Raw API fallback with CORS-safe Accept header and validates GLB magic bytes', async () => {
+    const mirror = buildGithubApiRawFallback(
+      'https://raw.githubusercontent.com/madjin/vrm-samples/master/vroid/beta/Sendagaya_Shino.vrm',
+    );
+    expect(mirror).toBe(
+      'https://api.github.com/repos/madjin/vrm-samples/contents/vroid/beta/Sendagaya_Shino.vrm?ref=master',
+    );
+    expect(fetchHeadersForUrl(mirror!)).toEqual({ Accept: 'application/vnd.github.raw' });
+
+    expect(isValidGlbBytes(new Uint8Array([0x67, 0x6c, 0x54, 0x46]).buffer)).toBe(true);
+    expect(isValidGlbBytes(new TextEncoder().encode('<!DOCTYPE html>').buffer)).toBe(false);
+
+    const origFetch = globalThis.fetch;
+    globalThis.fetch = vi.fn(async () => new Response('<!DOCTYPE html>Error', { status: 200 })) as unknown as typeof fetch;
+    try {
+      await expect(fetchCachedVrmBlobUrl('https://bad.example/not-a-vrm.vrm')).rejects.toThrow(
+        /not a valid glTF\/VRM binary/i,
+      );
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('keeps Live2D GLSL ES 1.00 shaders free of undefined negative pow() and inverted smoothstep() edges', () => {
+    for (const shader of [LIVE2D_VERTEX_SHADER_SOURCE, LIVE2D_FRAGMENT_SHADER_SOURCE]) {
+      expect(shader).not.toMatch(/\bpow\s*\(/);
+      const smoothsteps = shader.matchAll(/smoothstep\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,/g);
+      for (const m of smoothsteps) {
+        const edge0 = Number(m[1]);
+        const edge1 = Number(m[2]);
+        expect(edge0).toBeLessThan(edge1);
+      }
+    }
+  });
+
+  it('protects VRoid MToon (Outline) materials from cosplay recoloring while classifying hair/brow/eye/cloth', () => {
+    expect(classifyVrmMaterialRole('F00_001_01_Tops_01_CLOTH (Outline)', true)).toBe('other');
+    expect(classifyVrmMaterialRole('F00_000_00_Face_00_SKIN (Outline)', false)).toBe('other');
+    expect(classifyVrmMaterialRole('F00_000_Hair_00_HAIR_01', false)).toBe('hair');
+    expect(classifyVrmMaterialRole('F00_000_Hair_00_HAIR_02', false)).toBe('other');
+    expect(classifyVrmMaterialRole('F00_000_00_FaceBrow_00_FACE', false)).toBe('brow');
+    expect(classifyVrmMaterialRole('F00_000_00_EyeIris_00_EYE', false)).toBe('eye');
+    expect(classifyVrmMaterialRole('F00_001_01_Tops_01_CLOTH', false)).toBe('cloth');
+  });
+
+  it('keeps web/index.html free of static CSP that blocks Vite @react-refresh preamble in dev mode', async () => {
+    const devHtml = await readFile(join(__dirname, '..', '..', 'index.html'), 'utf8');
+    expect(devHtml).not.toMatch(/http-equiv=["']Content-Security-Policy["']/i);
   });
 });

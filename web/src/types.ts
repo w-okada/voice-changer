@@ -76,7 +76,7 @@ export interface TrackingTuning {
   grooveMode?: boolean;
 }
 
-export type AvatarMode = 'studio' | 'png' | 'vrm';
+export type AvatarMode = 'live2d' | 'vrm' | 'png' | 'studio';
 
 export type AvatarAccessory = 'none' | 'fox-ears' | 'cat-ears' | 'halo' | 'glasses' | 'horns';
 

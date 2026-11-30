@@ -10,13 +10,21 @@ const DB_NAME = 'easyvtuber_assets_v1';
 const STORE_NAME = 'avatars';
 const VRM_KEY = 'active_vrm';
 const PNG_KEY = 'active_png';
+const LIVE2D_KEY = 'active_live2d';
 
 export const MAX_VRM_BYTES = 150 * 1024 * 1024;
+export const MAX_LIVE2D_BYTES = 150 * 1024 * 1024;
 export const MAX_PNG_BYTES = 15 * 1024 * 1024;
 
 export interface StoredVrmAsset {
   name: string;
   blob: Blob;
+  updatedAt: number;
+}
+
+export interface StoredLive2dAsset {
+  name: string;
+  zipBlob: Blob;
   updatedAt: number;
 }
 
@@ -142,4 +150,19 @@ export async function loadPngAsset(): Promise<StoredPngAsset | null> {
 
 export async function clearPngAsset(): Promise<void> {
   await idbDelete(PNG_KEY);
+}
+
+export async function saveLive2dAsset(name: string, zipBlob: Blob): Promise<boolean> {
+  if (zipBlob.size <= 0 || zipBlob.size > MAX_LIVE2D_BYTES) return false;
+  return idbPut(LIVE2D_KEY, { name, zipBlob, updatedAt: Date.now() } satisfies StoredLive2dAsset);
+}
+
+export async function loadLive2dAsset(): Promise<StoredLive2dAsset | null> {
+  const item = await idbGet<StoredLive2dAsset>(LIVE2D_KEY);
+  if (!item || !(item.zipBlob instanceof Blob) || typeof item.name !== 'string') return null;
+  return item;
+}
+
+export async function clearLive2dAsset(): Promise<void> {
+  await idbDelete(LIVE2D_KEY);
 }
