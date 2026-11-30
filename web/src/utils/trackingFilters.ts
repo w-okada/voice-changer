@@ -24,6 +24,11 @@ export const DEFAULT_TRACKING_TUNING: TrackingTuning = {
   smoothing: 0.55,
   autoBlink: true,
   idleBreathing: true,
+  physicsStrength: 1.25,
+  windStrength: 0.35,
+  cursorFollow: true,
+  idleMotion: 1.0,
+  grooveMode: false,
 };
 
 /** Capture the user's current neutral resting pose as the zero reference. */

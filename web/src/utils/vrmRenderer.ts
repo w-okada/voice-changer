@@ -1,12 +1,19 @@
 // Real 3D character rendering via a VRM (rigged anime avatar) model, driven by
-// Kalidokit's face solver + natural neck/spine/arm posture, 3-point studio lighting,
-// interactive stage camera controls, eye gaze lookAt, microphone lip-sync,
-// auto-blink, idle breathing, full VRM emotion expressions, and real-time
-// luminance-preserving anime character hair/eye/outfit styling + 3D accessories.
+// Kalidokit's face solver + natural hip/spine/chest/neck/arm spring kinematics,
+// VRMSpringBoneManager hair & cloth physics with dynamic 3D wind turbulence,
+// 3D kitsune/horn accessory physics, interactive cursor gaze & head follow,
+// 3-point studio lighting, microphone multi-viseme lip-sync, auto-blink,
+// full VRM emotion expressions, and luminance-preserving cosplay styling.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { MToonMaterial, VRM, VRMLoaderPlugin, VRMUtils } from '@pixiv/three-vrm';
+import {
+  MToonMaterial,
+  VRM,
+  VRMLoaderPlugin,
+  VRMSpringBoneJoint,
+  VRMUtils,
+} from '@pixiv/three-vrm';
 import { Face } from 'kalidokit';
 import type {
   ExpressionState,
@@ -14,8 +21,9 @@ import type {
   StageLightingConfig,
   TrackingTuning,
 } from '../types';
-import type { Landmark } from './poseExtractor';
+import type { Landmark, PoseData } from './poseExtractor';
 import { DEFAULT_TRACKING_TUNING, sampleAutoBlink, type AutoBlinkState } from './trackingFilters';
+import type { VtuberPhysicsFrame } from './vtuberPhysics';
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -42,6 +50,22 @@ interface MaterialSnapshot {
   origRimColor: THREE.Color | null;
 }
 
+interface SpringBoneSnapshot {
+  joint: VRMSpringBoneJoint;
+  stiffness: number;
+  dragForce: number;
+  gravityPower: number;
+  gravityDir: THREE.Vector3;
+}
+
+interface DynamicAccessoryEar {
+  node: THREE.Object3D;
+  side: -1 | 1;
+  restRotX: number;
+  restRotY: number;
+  restRotZ: number;
+}
+
 interface SmoothedFace {
   blinkL: number;
   blinkR: number;
@@ -50,9 +74,12 @@ interface SmoothedFace {
   ou: number;
   ee: number;
   oh: number;
+  brow: number;
   headX: number;
   headY: number;
   headZ: number;
+  posX: number;
+  posY: number;
   pupilX: number;
   pupilY: number;
 }
@@ -90,7 +117,10 @@ function classifyMaterial(name: string): 'hair' | 'eye' | 'cloth' | 'other' {
     return 'eye';
   }
   if (
-    (lower.includes('tops') || lower.includes('coat') || lower.includes('jacket') || lower.includes('huku')) &&
+    (lower.includes('tops') ||
+      lower.includes('coat') ||
+      lower.includes('jacket') ||
+      lower.includes('huku')) &&
     !lower.includes('skin') &&
     !lower.includes('body') &&
     !lower.includes('face')
@@ -102,7 +132,14 @@ function classifyMaterial(name: string): 'hair' | 'eye' | 'cloth' | 'other' {
 
 function getTextureDrawable(
   tex: THREE.Texture | null,
-): (CanvasImageSource & { width?: number; height?: number; naturalWidth?: number; naturalHeight?: number }) | null {
+):
+  | (CanvasImageSource & {
+      width?: number;
+      height?: number;
+      naturalWidth?: number;
+      naturalHeight?: number;
+    })
+  | null {
   if (!tex || !tex.image) return null;
   const img = tex.image as {
     width?: number;
@@ -161,7 +198,6 @@ function buildRecoloredTexture(
   const [pr, pg, pb] = hexToRgb(primaryHex);
   const [sr, sg, sb] = hexToRgb(shadeHex);
 
-  // Measure luminance histogram of opaque pixels so dark & light base VRMs normalize cleanly
   const hist = new Uint32Array(256);
   let opaqueCount = 0;
   for (let i = 0; i < data.length; i += 4) {
@@ -218,7 +254,6 @@ function buildRecoloredTexture(
       data[i + 1] = clamp(Math.round(ng), 0, 255);
       data[i + 2] = clamp(Math.round(nb), 0, 255);
     } else if (role === 'eye') {
-      // Preserve dark pupil and crisp white catchlights while vividly tinting iris rings
       if (lum > 228) continue;
       if (lum < 34) {
         data[i] = clamp(Math.round(sr * 0.28), 0, 255);
@@ -226,15 +261,17 @@ function buildRecoloredTexture(
         data[i + 2] = clamp(Math.round(sb * 0.28), 0, 255);
       } else {
         const k = clamp01((lum - 34) / 185);
-        const nr = k < 0.72 ? lerp(sr * 0.6, pr, k / 0.72) : lerp(pr, 255, ((k - 0.72) / 0.28) * 0.65);
-        const ng = k < 0.72 ? lerp(sg * 0.6, pg, k / 0.72) : lerp(pg, 255, ((k - 0.72) / 0.28) * 0.65);
-        const nb = k < 0.72 ? lerp(sb * 0.6, pb, k / 0.72) : lerp(pb, 255, ((k - 0.72) / 0.28) * 0.65);
+        const nr =
+          k < 0.72 ? lerp(sr * 0.6, pr, k / 0.72) : lerp(pr, 255, ((k - 0.72) / 0.28) * 0.65);
+        const ng =
+          k < 0.72 ? lerp(sg * 0.6, pg, k / 0.72) : lerp(pg, 255, ((k - 0.72) / 0.28) * 0.65);
+        const nb =
+          k < 0.72 ? lerp(sb * 0.6, pb, k / 0.72) : lerp(pb, 255, ((k - 0.72) / 0.28) * 0.65);
         data[i] = clamp(Math.round(nr), 0, 255);
         data[i + 1] = clamp(Math.round(ng), 0, 255);
         data[i + 2] = clamp(Math.round(nb), 0, 255);
       }
     } else if (role === 'cloth') {
-      // Keep crisp white shirt collars/accents clean while dyeing fabric regions smoothly
       const maxC = Math.max(r, g, b);
       const minC = Math.min(r, g, b);
       const sat = maxC > 0 ? (maxC - minC) / maxC : 0;
@@ -262,10 +299,11 @@ function buildAccessoryGroup(
   kind: VrmAccessoryKind,
   style: VrmCharacterStyle,
   forwardSign: 1 | -1,
-): THREE.Group | null {
+): { group: THREE.Group; dynamicEars: DynamicAccessoryEar[] } | null {
   if (kind === 'none') return null;
   const group = new THREE.Group();
   group.name = `kagevox-accessory-${kind}`;
+  const dynamicEars: DynamicAccessoryEar[] = [];
 
   if (kind === 'fox-ears') {
     const outerMat = new THREE.MeshStandardMaterial({
@@ -284,7 +322,7 @@ function buildAccessoryGroup(
       metalness: 0.7,
     });
 
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
       const ear = new THREE.Group();
       const outer = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.145, 5), outerMat);
       outer.scale.set(0.85, 1, 0.55);
@@ -300,12 +338,15 @@ function buildAccessoryGroup(
       ring.rotation.y = side * 0.4;
       ear.add(ring);
 
-      // Drooped elegant kitsune ears tucked at head crown sides
+      const restRotX = 0.14 * forwardSign;
+      const restRotY = side * -0.18;
+      const restRotZ = side * -0.62;
       ear.position.set(side * 0.095, 0.145, -0.005 * forwardSign);
-      ear.rotation.set(0.14 * forwardSign, side * -0.18, side * -0.62);
+      ear.rotation.set(restRotX, restRotY, restRotZ);
       group.add(ear);
+      dynamicEars.push({ node: ear, side, restRotX, restRotY, restRotZ });
     }
-    return group;
+    return { group, dynamicEars };
   }
 
   if (kind === 'horns') {
@@ -316,13 +357,13 @@ function buildAccessoryGroup(
       roughness: 0.35,
       metalness: 0.15,
     });
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
       const horn = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.135, 10), hornMat);
       horn.position.set(side * 0.068, 0.19, 0.028 * forwardSign);
       horn.rotation.set(0.26 * forwardSign, 0, side * -0.26);
       group.add(horn);
     }
-    return group;
+    return { group, dynamicEars };
   }
 
   if (kind === 'glasses') {
@@ -343,7 +384,7 @@ function buildAccessoryGroup(
     const sideGeo = new THREE.BoxGeometry(0.0035, 0.022, 0.005);
     const zPos = 0.092 * forwardSign;
 
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
       const eye = new THREE.Group();
       const lens = new THREE.Mesh(rimGeo, lensMat);
       eye.add(lens);
@@ -367,7 +408,7 @@ function buildAccessoryGroup(
     const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.0035, 0.005), frameMat);
     bridge.position.set(0, 0.069, zPos);
     group.add(bridge);
-    return group;
+    return { group, dynamicEars };
   }
 
   return null;
@@ -383,6 +424,9 @@ function disposeObjectTree(root: THREE.Object3D): void {
     }
   });
 }
+
+const _windVec = new THREE.Vector3();
+const _gravVec = new THREE.Vector3();
 
 export class VRMCharacterRenderer {
   private canvas: HTMLCanvasElement;
@@ -407,9 +451,14 @@ export class VRMCharacterRenderer {
   private lookAtTarget = new THREE.Object3D();
 
   private materialSnapshots: MaterialSnapshot[] = [];
+  private springBoneSnapshots: SpringBoneSnapshot[] = [];
   private generatedTextures: THREE.Texture[] = [];
   private accessoryGroup: THREE.Group | null = null;
   private accessoryParent: THREE.Object3D | null = null;
+  private accessoryEars: DynamicAccessoryEar[] = [];
+
+  private restHipsPos = new THREE.Vector3(0, 1, 0);
+  private landmarkScratch: Landmark[] = [];
 
   // Baseline framed camera parameters computed from model bounding box
   private baseCenter = new THREE.Vector3(0, 1.38, 0);
@@ -429,9 +478,12 @@ export class VRMCharacterRenderer {
     ou: 0,
     ee: 0,
     oh: 0,
+    brow: 0,
     headX: 0,
     headY: 0,
     headZ: 0,
+    posX: 0,
+    posY: 0,
     pupilX: 0,
     pupilY: 0,
   };
@@ -501,6 +553,10 @@ export class VRMCharacterRenderer {
     return this.loadedModelKey;
   }
 
+  getSpringBoneCount(): number {
+    return this.springBoneSnapshots.length;
+  }
+
   getLastError(): string | null {
     return this.lastError;
   }
@@ -533,6 +589,7 @@ export class VRMCharacterRenderer {
     }
     this.accessoryGroup = null;
     this.accessoryParent = null;
+    this.accessoryEars = [];
   }
 
   private clearGeneratedTextures(): void {
@@ -540,6 +597,21 @@ export class VRMCharacterRenderer {
       tex.dispose();
     }
     this.generatedTextures = [];
+  }
+
+  private captureSpringBoneSnapshots(vrm: VRM): void {
+    this.springBoneSnapshots = [];
+    const joints = vrm.springBoneManager?.joints;
+    if (!joints) return;
+    for (const joint of joints) {
+      this.springBoneSnapshots.push({
+        joint,
+        stiffness: joint.settings.stiffness,
+        dragForce: joint.settings.dragForce,
+        gravityPower: joint.settings.gravityPower,
+        gravityDir: joint.settings.gravityDir.clone(),
+      });
+    }
   }
 
   private captureMaterialSnapshots(vrm: VRM): void {
@@ -561,10 +633,14 @@ export class VRMCharacterRenderer {
           role,
           origMap: isMToon ? (mtoon.map ?? null) : (std.map ?? null),
           origShadeMap: isMToon ? (mtoon.shadeMultiplyTexture ?? null) : null,
-          origColor: isMToon && mtoon.color ? mtoon.color.clone() : std.color ? std.color.clone() : null,
-          origShadeColor: isMToon && mtoon.shadeColorFactor ? mtoon.shadeColorFactor.clone() : null,
+          origColor:
+            isMToon && mtoon.color ? mtoon.color.clone() : std.color ? std.color.clone() : null,
+          origShadeColor:
+            isMToon && mtoon.shadeColorFactor ? mtoon.shadeColorFactor.clone() : null,
           origRimColor:
-            isMToon && mtoon.parametricRimColorFactor ? mtoon.parametricRimColorFactor.clone() : null,
+            isMToon && mtoon.parametricRimColorFactor
+              ? mtoon.parametricRimColorFactor.clone()
+              : null,
         });
       }
     });
@@ -577,7 +653,6 @@ export class VRMCharacterRenderer {
   applyCharacterStyle(style: VrmCharacterStyle | null): void {
     if (!this.vrm) return;
 
-    // First restore every material back to its original snapshot cleanly
     for (const snap of this.materialSnapshots) {
       const mat = snap.material;
       const isMToon = mat instanceof MToonMaterial || 'shadeMultiplyTexture' in mat;
@@ -610,7 +685,11 @@ export class VRMCharacterRenderer {
       const mtoon = mat as unknown as MToonMaterial;
       const std = mat as THREE.MeshStandardMaterial;
 
-      if (snap.role === 'hair' || snap.role === 'eye' || (snap.role === 'cloth' && style.outfitColor)) {
+      if (
+        snap.role === 'hair' ||
+        snap.role === 'eye' ||
+        (snap.role === 'cloth' && style.outfitColor)
+      ) {
         const primary =
           snap.role === 'hair'
             ? style.hairColor
@@ -624,12 +703,20 @@ export class VRMCharacterRenderer {
               ? style.eyeColor
               : style.outfitColor!;
 
-        const recolorOrGet = (origTex: THREE.Texture | null, tag: string): THREE.CanvasTexture | null => {
+        const recolorOrGet = (
+          origTex: THREE.Texture | null,
+          tag: string,
+        ): THREE.CanvasTexture | null => {
           if (!origTex) return null;
           const key = `${origTex.uuid}:${tag}:${primary}:${shade}`;
           const existing = texCache.get(key);
           if (existing) return existing;
-          const built = buildRecoloredTexture(origTex, primary, shade, snap.role as 'hair' | 'eye' | 'cloth');
+          const built = buildRecoloredTexture(
+            origTex,
+            primary,
+            shade,
+            snap.role as 'hair' | 'eye' | 'cloth',
+          );
           if (built) {
             texCache.set(key, built);
             this.generatedTextures.push(built);
@@ -673,11 +760,12 @@ export class VRMCharacterRenderer {
       const headNode = this.vrm.humanoid?.getRawBoneNode('head');
       if (headNode) {
         const forwardSign: 1 | -1 = this.isVrm0 ? -1 : 1;
-        const acc = buildAccessoryGroup(style.accessory, style, forwardSign);
-        if (acc) {
-          headNode.add(acc);
-          this.accessoryGroup = acc;
+        const built = buildAccessoryGroup(style.accessory, style, forwardSign);
+        if (built) {
+          headNode.add(built.group);
+          this.accessoryGroup = built.group;
           this.accessoryParent = headNode;
+          this.accessoryEars = built.dynamicEars;
         }
       }
     }
@@ -687,6 +775,7 @@ export class VRMCharacterRenderer {
     this.clearAccessory();
     this.clearGeneratedTextures();
     this.materialSnapshots = [];
+    this.springBoneSnapshots = [];
     if (this.vrm) {
       this.scene.remove(this.vrm.scene);
       VRMUtils.deepDispose(this.vrm.scene);
@@ -703,9 +792,12 @@ export class VRMCharacterRenderer {
       ou: 0,
       ee: 0,
       oh: 0,
+      brow: 0,
       headX: 0,
       headY: 0,
       headZ: 0,
+      posX: 0,
+      posY: 0,
       pupilX: 0,
       pupilY: 0,
     };
@@ -727,7 +819,11 @@ export class VRMCharacterRenderer {
 
       this.unloadModel();
       VRMUtils.removeUnnecessaryVertices(gltf.scene);
-      VRMUtils.removeUnnecessaryJoints(gltf.scene);
+      if (typeof VRMUtils.combineSkeletons === 'function') {
+        VRMUtils.combineSkeletons(gltf.scene);
+      } else {
+        VRMUtils.removeUnnecessaryJoints(gltf.scene);
+      }
       const isVrm0 = Boolean(vrm.meta && 'metaVersion' in vrm.meta && vrm.meta.metaVersion === '0');
       if (isVrm0) {
         VRMUtils.rotateVRM0(vrm);
@@ -741,8 +837,19 @@ export class VRMCharacterRenderer {
       this.vrm = vrm;
       this.isVrm0 = isVrm0;
       this.loadedModelKey = modelKey ?? url;
+
+      const hipsNode = vrm.humanoid?.getNormalizedBoneNode('hips');
+      if (hipsNode) {
+        this.restHipsPos.copy(hipsNode.position);
+      } else {
+        this.restHipsPos.set(0, 1, 0);
+      }
+
       this.captureMaterialSnapshots(vrm);
-      this.applyNaturalPosture(0);
+      this.captureSpringBoneSnapshots(vrm);
+      this.applyNaturalPosture(0, undefined);
+      vrm.scene.updateMatrixWorld(true);
+      vrm.springBoneManager?.reset();
       this.vrm.update(0.016);
       this.frameCamera();
       this.ready = true;
@@ -803,13 +910,97 @@ export class VRMCharacterRenderer {
     this.camera.updateProjectionMatrix();
   }
 
-  /** Relax arms out of stiff T-pose into a natural VTuber broadcast posture (verified for VRM 0.x & 1.0). */
-  private applyNaturalPosture(breathWave: number): void {
+  /**
+   * Tune VRMSpringBone joints dynamically and apply 3D breeze force so even
+   * zero-gravity VRoid hair/ribbon/cloth spring bones flutter & bounce naturally.
+   */
+  private updateSpringBonePhysics(
+    tuning: TrackingTuning,
+    physicsFrame?: VtuberPhysicsFrame,
+  ): void {
+    if (this.springBoneSnapshots.length === 0) return;
+    const physStrength = clamp(tuning.physicsStrength ?? 1.25, 0, 2.5);
+
+    if (physStrength <= 0.02) {
+      for (const snap of this.springBoneSnapshots) {
+        snap.joint.settings.dragForce = 0.92;
+        snap.joint.settings.stiffness = Math.max(0.8, snap.stiffness * 2.2);
+        snap.joint.settings.gravityPower = snap.gravityPower;
+        snap.joint.settings.gravityDir.copy(snap.gravityDir);
+      }
+      return;
+    }
+
+    const wind = physicsFrame?.wind;
+    // Scale wind in world space + per-strand traveling wave so hair & ribbons visibly billow
+    const strengthClamp = Math.min(physStrength, 1.8);
+    const wx = (wind?.x ?? 0) * 0.72 * strengthClamp;
+    const wy = (wind?.y ?? 0) * 0.16 * strengthClamp;
+    const wz = (wind?.z ?? 0) * 0.36 * strengthClamp;
+    const gust = (wind?.gust ?? 0) * 0.16 * strengthClamp;
+
+    const dragScale = 1 / (0.52 + physStrength * 0.62);
+    const stiffScale = clamp(1.08 - (physStrength - 1) * 0.28, 0.38, 1.45);
+
+    for (let idx = 0; idx < this.springBoneSnapshots.length; idx++) {
+      const snap = this.springBoneSnapshots[idx]!;
+      const settings = snap.joint.settings;
+      settings.dragForce = clamp(snap.dragForce * dragScale, 0.03, 0.85);
+      settings.stiffness = Math.max(0.07, snap.stiffness * stiffScale);
+
+      _gravVec.copy(snap.gravityDir).multiplyScalar(snap.gravityPower);
+      // Add subtle downward drape when original VRoid bone had 0 gravity so hair settles softly
+      if (snap.gravityPower < 0.02) {
+        _gravVec.y -= 0.045 * Math.min(physStrength, 1.5);
+      }
+      const strandWave = Math.sin(this.elapsedSec * 2.85 + idx * 0.43) * gust;
+      const depthWave = Math.cos(this.elapsedSec * 2.15 + idx * 0.31) * gust * 0.55;
+      _windVec.set(wx + strandWave, wy, wz + depthWave);
+      _gravVec.add(_windVec);
+
+      const power = _gravVec.length();
+      if (power > 0.0001) {
+        settings.gravityPower = clamp(power, 0, 2.8);
+        settings.gravityDir.copy(_gravVec).divideScalar(power);
+      } else {
+        settings.gravityPower = 0;
+        settings.gravityDir.set(0, -1, 0);
+      }
+    }
+  }
+
+  /**
+   * Animate 3D head accessories (kitsune ears) with spring inertia & organic ear flicks.
+   */
+  private updateAccessoryPhysics(physicsFrame?: VtuberPhysicsFrame): void {
+    if (this.accessoryEars.length === 0) return;
+    const forwardSign: 1 | -1 = this.isVrm0 ? -1 : 1;
+    const sway = physicsFrame?.hairMid ?? 0;
+    const bounce = physicsFrame?.verticalBounce ?? 0;
+
+    for (const ear of this.accessoryEars) {
+      const flick = ear.side === -1 ? (physicsFrame?.earLeft ?? 0) : (physicsFrame?.earRight ?? 0);
+      ear.node.rotation.x = ear.restRotX + (-bounce * 0.14 + flick * 0.08) * forwardSign;
+      ear.node.rotation.y = ear.restRotY + sway * 0.12;
+      ear.node.rotation.z =
+        ear.restRotZ + ear.side * (flick * 0.22 + bounce * 0.1) + sway * 0.14;
+    }
+  }
+
+  /**
+   * Relax arms out of stiff T-pose into an organic breathing posture with
+   * shoulder/elbow secondary lag and live 3D greeting wave support.
+   */
+  private applyNaturalPosture(breathWave: number, physicsFrame?: VtuberPhysicsFrame): void {
     const humanoid = this.vrm?.humanoid;
     if (!humanoid) return;
 
     // VRM 0.x normalized rig lowers left arm with +Z / right arm with -Z; VRM 1.0 uses -Z / +Z
     const armSign = this.isVrm0 ? 1 : -1;
+    const swayX = physicsFrame?.bodySwayX ?? 0;
+    const bounce = physicsFrame?.verticalBounce ?? 0;
+    const waveAmt = physicsFrame?.motion.waveAmount ?? 0;
+    const waveSwing = physicsFrame?.motion.waveSwing ?? 0;
 
     const leftShoulder = humanoid.getNormalizedBoneNode('leftShoulder');
     const rightShoulder = humanoid.getNormalizedBoneNode('rightShoulder');
@@ -817,25 +1008,159 @@ export class VRMCharacterRenderer {
     const rightUpperArm = humanoid.getNormalizedBoneNode('rightUpperArm');
     const leftLowerArm = humanoid.getNormalizedBoneNode('leftLowerArm');
     const rightLowerArm = humanoid.getNormalizedBoneNode('rightLowerArm');
+    const leftHand = humanoid.getNormalizedBoneNode('leftHand');
+    const rightHand = humanoid.getNormalizedBoneNode('rightHand');
 
-    if (leftShoulder) leftShoulder.rotation.z = armSign * (0.05 + breathWave * 0.35);
-    if (rightShoulder) rightShoulder.rotation.z = -armSign * (0.05 + breathWave * 0.35);
-    if (leftUpperArm) {
-      leftUpperArm.rotation.z = armSign * (1.16 + breathWave * 0.55);
-      leftUpperArm.rotation.x = 0.06;
+    const idleArmBreath = breathWave * 1.35 - bounce * 0.08;
+
+    if (leftShoulder) {
+      leftShoulder.rotation.z = armSign * (0.05 + idleArmBreath * 0.45 - swayX * 0.04);
     }
-    if (rightUpperArm) {
-      rightUpperArm.rotation.z = -armSign * (1.16 + breathWave * 0.55);
-      rightUpperArm.rotation.x = 0.06;
+    if (leftUpperArm) {
+      leftUpperArm.rotation.z = armSign * (1.16 + idleArmBreath * 0.75 - swayX * 0.06);
+      leftUpperArm.rotation.x = 0.07 + breathWave * 0.4;
     }
     if (leftLowerArm) {
-      leftLowerArm.rotation.y = -armSign * 0.16;
-      leftLowerArm.rotation.z = armSign * 0.06;
+      leftLowerArm.rotation.y = -armSign * (0.18 + breathWave * 0.35);
+      leftLowerArm.rotation.z = armSign * (0.08 - bounce * 0.06);
     }
+    if (leftHand) {
+      leftHand.rotation.z = armSign * (0.06 + swayX * 0.08);
+    }
+
+    // Right arm blends seamlessly between relaxed idle sway and cheerful greeting wave
+    const restRightShoulderZ = -armSign * (0.05 + idleArmBreath * 0.45 + swayX * 0.04);
+    const waveRightShoulderZ = armSign * 0.14;
+    if (rightShoulder) {
+      rightShoulder.rotation.z = lerp(restRightShoulderZ, waveRightShoulderZ, waveAmt);
+    }
+
+    const restRightUpperZ = -armSign * (1.16 + idleArmBreath * 0.75 + swayX * 0.06);
+    const waveRightUpperZ = -armSign * 0.18;
+    const restRightUpperY = 0;
+    const waveRightUpperY = armSign * 0.38;
+    if (rightUpperArm) {
+      rightUpperArm.rotation.z = lerp(restRightUpperZ, waveRightUpperZ, waveAmt);
+      rightUpperArm.rotation.y = lerp(restRightUpperY, waveRightUpperY, waveAmt);
+      rightUpperArm.rotation.x = lerp(0.07 + breathWave * 0.4, 0.12, waveAmt);
+    }
+
+    const restRightLowerY = armSign * (0.18 + breathWave * 0.35);
+    const restRightLowerZ = -armSign * (0.08 - bounce * 0.06);
+    const waveRightLowerZ = armSign * (1.82 + waveSwing * 0.28);
     if (rightLowerArm) {
-      rightLowerArm.rotation.y = armSign * 0.16;
-      rightLowerArm.rotation.z = -armSign * 0.06;
+      rightLowerArm.rotation.y = lerp(restRightLowerY, armSign * 0.22, waveAmt);
+      rightLowerArm.rotation.z = lerp(restRightLowerZ, waveRightLowerZ, waveAmt);
     }
+
+    if (rightHand) {
+      rightHand.rotation.z = lerp(
+        -armSign * (0.06 - swayX * 0.08),
+        armSign * waveSwing * 0.42,
+        waveAmt,
+      );
+    }
+
+    // Relax finger bones into a soft natural curl (opening cheerfully into a flat palm on wave)
+    const fingerCurlL = 0.26 + breathWave * 0.5;
+    const fingerCurlR = lerp(0.26 + breathWave * 0.5, 0.05, waveAmt);
+    const fingers = ['Index', 'Middle', 'Ring', 'Little'] as const;
+    for (let i = 0; i < fingers.length; i++) {
+      const f = fingers[i]!;
+      const spread = i * 0.04;
+      const lp = humanoid.getNormalizedBoneNode(
+        `left${f}Proximal` as Parameters<typeof humanoid.getNormalizedBoneNode>[0],
+      );
+      const li = humanoid.getNormalizedBoneNode(
+        `left${f}Intermediate` as Parameters<typeof humanoid.getNormalizedBoneNode>[0],
+      );
+      const rp = humanoid.getNormalizedBoneNode(
+        `right${f}Proximal` as Parameters<typeof humanoid.getNormalizedBoneNode>[0],
+      );
+      const ri = humanoid.getNormalizedBoneNode(
+        `right${f}Intermediate` as Parameters<typeof humanoid.getNormalizedBoneNode>[0],
+      );
+      if (lp) lp.rotation.z = armSign * (fingerCurlL + spread);
+      if (li) li.rotation.z = armSign * (fingerCurlL * 0.85 + spread);
+      if (rp) rp.rotation.z = -armSign * (fingerCurlR + spread * (1 - waveAmt));
+      if (ri) ri.rotation.z = -armSign * (fingerCurlR * 0.85 + spread * (1 - waveAmt));
+    }
+  }
+
+  /**
+   * Apply world-space hip weight-shift & vertical bounce so torso/head movement
+   * imparts genuine translational momentum into VRMSpringBone hair & clothes.
+   */
+  private applyBodyKinematics(
+    breathWave: number,
+    tuning: TrackingTuning,
+    physicsFrame?: VtuberPhysicsFrame,
+  ): void {
+    const humanoid = this.vrm?.humanoid;
+    if (!humanoid) return;
+
+    const hips = humanoid.getNormalizedBoneNode('hips');
+    const spine = humanoid.getNormalizedBoneNode('spine');
+    const chest = humanoid.getNormalizedBoneNode('chest');
+    const upperChest = humanoid.getNormalizedBoneNode('upperChest');
+
+    // Note: VRM0 rotates scene by PI around Y, so local +X is viewer's left (-X in screen).
+    const worldSignX = this.isVrm0 ? -1 : 1;
+    const physScale = clamp(tuning.physicsStrength ?? 1.25, 0, 2.5);
+    const motionScale = 0.65 + 0.45 * Math.min(physScale, 1.6);
+
+    const swayX = (physicsFrame?.bodySwayX ?? 0) * 0.062 * motionScale + this.smoothed.posX * 0.035;
+    const bobY =
+      ((physicsFrame?.bodyBobY ?? 0) * 0.024 + (physicsFrame?.verticalBounce ?? 0) * 0.032) *
+        motionScale +
+      breathWave * 0.24;
+    const bodyRoll = (physicsFrame?.bodyRoll ?? 0) * 0.11;
+
+    if (hips) {
+      hips.position.set(
+        this.restHipsPos.x + swayX * worldSignX,
+        this.restHipsPos.y + bobY,
+        this.restHipsPos.z,
+      );
+      hips.rotation.z = lerp(hips.rotation.z, bodyRoll * 0.35, 0.22);
+      hips.rotation.y = lerp(hips.rotation.y, (physicsFrame?.bodySwayX ?? 0) * 0.06, 0.2);
+    }
+
+    const chestNode = upperChest ?? chest ?? spine;
+    if (chestNode) {
+      const pitchTarget =
+        breathWave - (physicsFrame?.verticalBounce ?? 0) * 0.05 + this.smoothed.headX * 0.14;
+      chestNode.rotation.x = lerp(chestNode.rotation.x, pitchTarget, 0.22);
+    }
+    if (chest && upperChest) {
+      chest.rotation.z = lerp(chest.rotation.z, bodyRoll * 0.45, 0.2);
+    }
+  }
+
+  /**
+   * Copy MediaPipe landmarks into a reusable aspect-corrected scratch array
+   * so Kalidokit solves accurate 4:3 geometry without mutating `landmarksRef`.
+   */
+  private solveKalidokitFace(landmarks: Landmark[]) {
+    const n = landmarks.length;
+    while (this.landmarkScratch.length < n) {
+      this.landmarkScratch.push({ x: 0, y: 0, z: 0 });
+    }
+    if (this.landmarkScratch.length > n) {
+      this.landmarkScratch.length = n;
+    }
+    for (let i = 0; i < n; i++) {
+      const src = landmarks[i]!;
+      const dst = this.landmarkScratch[i]!;
+      dst.x = src.x;
+      dst.y = src.y;
+      dst.z = src.z;
+    }
+    return Face.solve(this.landmarkScratch, {
+      runtime: 'mediapipe',
+      imageSize: { width: 640, height: 480 },
+      smoothBlink: true,
+    });
   }
 
   render(
@@ -843,9 +1168,12 @@ export class VRMCharacterRenderer {
     expression?: ExpressionState,
     tuning: TrackingTuning = DEFAULT_TRACKING_TUNING,
     audioMouth = 0,
+    standbyPose?: PoseData | null,
+    physicsFrame?: VtuberPhysicsFrame,
   ): boolean {
     if (!this.ready || !this.vrm || !this.renderer) return false;
-    const nowPerf = typeof performance !== 'undefined' ? performance.now() : this.lastRenderMs + 16.67;
+    const nowPerf =
+      typeof performance !== 'undefined' ? performance.now() : this.lastRenderMs + 16.67;
     const rawDelta = (nowPerf - this.lastRenderMs) / 1000;
     this.lastRenderMs = nowPerf;
     const delta = clamp(Number.isFinite(rawDelta) && rawDelta > 0 ? rawDelta : 0.016, 0.001, 0.1);
@@ -855,35 +1183,41 @@ export class VRMCharacterRenderer {
 
     if (landmarks && landmarks.length > 0) {
       try {
-        const riggedFace = Face.solve(landmarks, { runtime: 'mediapipe', video: null });
+        const riggedFace = this.solveKalidokitFace(landmarks);
         if (riggedFace) {
-          this.applyFace(riggedFace, expression, tuning, audioMouth, autoBlinkVal);
+          this.applyFace(
+            riggedFace,
+            expression,
+            tuning,
+            audioMouth,
+            autoBlinkVal,
+            physicsFrame,
+          );
         }
       } catch (err) {
         console.warn('VRM: could not solve face pose, holding last pose', err);
       }
     } else {
-      this.applyIdleAndManual(expression, tuning, audioMouth, autoBlinkVal);
+      this.applyIdleAndManual(
+        expression,
+        tuning,
+        audioMouth,
+        autoBlinkVal,
+        standbyPose,
+        physicsFrame,
+      );
     }
 
-    const breathWave = tuning.idleBreathing ? Math.sin(this.elapsedSec * 2.1) * 0.024 : 0;
-    this.applyBreathing(breathWave);
-    this.applyNaturalPosture(breathWave);
+    const breathWave = tuning.idleBreathing
+      ? (physicsFrame ? physicsFrame.chestBreath * 0.056 : Math.sin(this.elapsedSec * 2.1) * 0.05)
+      : 0;
+    this.applyBodyKinematics(breathWave, tuning, physicsFrame);
+    this.applyNaturalPosture(breathWave, physicsFrame);
+    this.updateSpringBonePhysics(tuning, physicsFrame);
+    this.updateAccessoryPhysics(physicsFrame);
     this.vrm.update(delta);
     this.renderer.render(this.scene, this.camera);
     return true;
-  }
-
-  private applyBreathing(breath: number): void {
-    const vrm = this.vrm;
-    if (!vrm) return;
-    const chest =
-      vrm.humanoid?.getNormalizedBoneNode('upperChest') ??
-      vrm.humanoid?.getNormalizedBoneNode('chest') ??
-      vrm.humanoid?.getNormalizedBoneNode('spine');
-    if (chest) {
-      chest.rotation.x = lerp(chest.rotation.x, breath, 0.15);
-    }
   }
 
   private applyIdleAndManual(
@@ -891,65 +1225,129 @@ export class VRMCharacterRenderer {
     tuning: TrackingTuning,
     audioMouth: number,
     autoBlinkVal: number,
+    standbyPose?: PoseData | null,
+    physicsFrame?: VtuberPhysicsFrame,
   ): void {
     const em = this.vrm?.expressionManager;
     if (!em) return;
-    const smileActive = (expression?.eyeSmile ?? 0) > 0.5;
-    em.setValue('blinkLeft', smileActive ? 0 : clamp01(autoBlinkVal));
-    em.setValue('blinkRight', smileActive ? 0 : clamp01(autoBlinkVal));
+    const smileBoost = physicsFrame?.motion.smileBoost ?? 0;
+    const effectiveSmile = Math.max(expression?.eyeSmile ?? 0, smileBoost * 0.7);
+    const smileActive = effectiveSmile > 0.55;
+    const blinkVal = standbyPose
+      ? Math.max(standbyPose.eyeLHTemp, standbyPose.eyeRHTemp, autoBlinkVal)
+      : autoBlinkVal;
+    em.setValue('blinkLeft', smileActive ? 0 : clamp01(blinkVal));
+    em.setValue('blinkRight', smileActive ? 0 : clamp01(blinkVal));
 
     // Expressive multi-viseme audio lip-sync even when webcam tracking is standby
     const mouthLevel = clamp01(Math.max(audioMouth, expression?.mouthOpen ?? 0));
+    this.smoothed.aa = mouthLevel;
     const talkCycle = this.elapsedSec * 14;
     em.setValue('aa', mouthLevel);
     em.setValue('oh', clamp01(audioMouth * (0.28 + 0.22 * Math.sin(talkCycle))));
     em.setValue('ih', clamp01(audioMouth * (0.18 + 0.18 * Math.cos(talkCycle * 1.3))));
-    em.setValue('ou', 0);
+    em.setValue('ou', clamp01(audioMouth * Math.max(0, Math.sin(talkCycle * 0.7)) * 0.16));
     em.setValue('ee', 0);
 
-    if (expression) {
-      this.applyManualExpressions(expression, audioMouth);
-    }
+    this.applyManualExpressions(expression, audioMouth, physicsFrame);
 
-    if (tuning.idleBreathing && this.vrm?.humanoid) {
+    if (this.vrm?.humanoid) {
       const head = this.vrm.humanoid.getNormalizedBoneNode('head');
       const neck = this.vrm.humanoid.getNormalizedBoneNode('neck');
-      const talkNod = audioMouth * 0.06 * Math.sin(this.elapsedSec * 7.5);
-      const yaw = Math.sin(this.elapsedSec * 0.72) * 0.055;
-      const roll = Math.sin(this.elapsedSec * 1.05) * 0.028;
-      const pitch = Math.sin(this.elapsedSec * 0.58) * 0.02 - talkNod;
+      const spine = this.vrm.humanoid.getNormalizedBoneNode('spine');
+
+      let targetPitch = 0;
+      let targetYaw = 0;
+      let targetRoll = 0;
+      let gazeX = 0;
+      let gazeY = 0;
+
+      if (standbyPose) {
+        const pitchSign = this.isVrm0 ? -1 : 1;
+        const rollSign = this.isVrm0 ? 1 : -1;
+        targetPitch = standbyPose.xAngle * pitchSign;
+        targetYaw = standbyPose.yAngle;
+        targetRoll = standbyPose.zAngle * rollSign;
+        gazeX = standbyPose.eyeXRatio * 0.65;
+        gazeY = -standbyPose.eyeYRatio * 0.55;
+        this.smoothed.posX = lerp(this.smoothed.posX, standbyPose.headX * 0.4, 0.14);
+        this.smoothed.posY = lerp(this.smoothed.posY, -standbyPose.headY * 0.3, 0.14);
+      } else if (tuning.idleBreathing) {
+        const talkNod = audioMouth * 0.075 * Math.sin(this.elapsedSec * 7.5);
+        targetYaw = Math.sin(this.elapsedSec * 0.72) * 0.11;
+        targetRoll = Math.sin(this.elapsedSec * 0.95) * 0.065;
+        targetPitch = Math.sin(this.elapsedSec * 0.58) * 0.045 - talkNod;
+        gazeX = Math.sin(this.elapsedSec * 0.45) * 0.28;
+        gazeY = Math.sin(this.elapsedSec * 0.33) * 0.12;
+      }
+
+      this.smoothed.headX = lerp(this.smoothed.headX, targetPitch, 0.16);
+      this.smoothed.headY = lerp(this.smoothed.headY, targetYaw, 0.16);
+      this.smoothed.headZ = lerp(this.smoothed.headZ, targetRoll, 0.16);
+
       if (head) {
-        head.rotation.x = lerp(head.rotation.x, pitch, 0.09);
-        head.rotation.y = lerp(head.rotation.y, yaw, 0.08);
-        head.rotation.z = lerp(head.rotation.z, roll, 0.08);
+        const share = neck ? 0.68 : 1.0;
+        head.rotation.set(
+          this.smoothed.headX * share,
+          this.smoothed.headY * share,
+          this.smoothed.headZ * share,
+        );
       }
       if (neck) {
-        neck.rotation.y = lerp(neck.rotation.y, yaw * 0.35, 0.08);
+        neck.rotation.set(
+          this.smoothed.headX * 0.32,
+          this.smoothed.headY * 0.32,
+          this.smoothed.headZ * 0.32,
+        );
       }
-      // Subtle organic gaze drift toward viewer
+      if (spine) {
+        spine.rotation.y = lerp(spine.rotation.y, this.smoothed.headY * 0.22, 0.16);
+        spine.rotation.z = lerp(spine.rotation.z, this.smoothed.headZ * 0.18, 0.16);
+      }
+
+      this.smoothed.pupilX = lerp(this.smoothed.pupilX, gazeX, 0.22);
+      this.smoothed.pupilY = lerp(this.smoothed.pupilY, gazeY, 0.22);
       this.lookAtTarget.position.set(
-        this.baseCenter.x + Math.sin(this.elapsedSec * 0.45) * 0.22,
-        this.baseCenter.y + 0.06 + Math.sin(this.elapsedSec * 0.33) * 0.08,
+        this.baseCenter.x + this.smoothed.pupilX * 1.15,
+        this.baseCenter.y + 0.05 + this.smoothed.pupilY * 0.85,
         this.baseCenter.z + 2.2,
       );
     }
   }
 
-  private applyManualExpressions(expression: ExpressionState, audioMouth = 0): void {
+  private applyManualExpressions(
+    expression: ExpressionState | undefined,
+    audioMouth = 0,
+    physicsFrame?: VtuberPhysicsFrame,
+  ): void {
     const em = this.vrm?.expressionManager;
     if (!em) return;
-    const smile = Math.max(clamp01(expression.eyeSmile), clamp01(expression.cheekPuff * 0.45));
+    const smileBoost = physicsFrame?.motion.smileBoost ?? 0;
+    const browBoost = physicsFrame?.motion.browBoost ?? 0;
+    const smile = Math.max(
+      clamp01(expression?.eyeSmile ?? 0),
+      clamp01((expression?.cheekPuff ?? 0) * 0.45),
+      clamp01(smileBoost),
+    );
     em.setValue('happy', smile);
     em.setValue(
       'surprised',
-      expression.eyeSmile > 0.5 ? 0 : clamp01(expression.eyebrowRaise * 0.75),
+      smile > 0.55
+        ? 0
+        : clamp01(
+            Math.max(
+              (expression?.eyebrowRaise ?? 0) * 0.75,
+              this.smoothed.brow * 0.55,
+              browBoost * 0.65,
+            ),
+          ),
     );
-    em.setValue('angry', clamp01(expression.angry ?? 0));
-    em.setValue('sad', clamp01(expression.sad ?? 0));
-    em.setValue('relaxed', clamp01(expression.relaxed ?? 0));
+    em.setValue('angry', clamp01(expression?.angry ?? 0));
+    em.setValue('sad', clamp01(expression?.sad ?? 0));
+    em.setValue('relaxed', clamp01(expression?.relaxed ?? 0));
     em.setValue(
       'aa',
-      Math.max(clamp01(this.smoothed.aa), clamp01(expression.mouthOpen), clamp01(audioMouth)),
+      Math.max(clamp01(this.smoothed.aa), clamp01(expression?.mouthOpen ?? 0), clamp01(audioMouth)),
     );
   }
 
@@ -959,6 +1357,7 @@ export class VRMCharacterRenderer {
     tuning: TrackingTuning,
     audioMouth: number,
     autoBlinkVal: number,
+    physicsFrame?: VtuberPhysicsFrame,
   ): void {
     const vrm = this.vrm;
     if (!vrm) return;
@@ -979,47 +1378,64 @@ export class VRMCharacterRenderer {
     const calY = this.headCalibration?.y ?? 0;
     const calZ = this.headCalibration?.z ?? 0;
 
-    const targetX = (riggedFace.head.x - calX) * sens;
-    const targetY = (riggedFace.head.y - calY) * sens;
-    const targetZ = (riggedFace.head.z - calZ) * sens;
+    const pitchSign = this.isVrm0 ? -1 : 1;
+    const rollSign = this.isVrm0 ? 1 : -1;
+    const motionPitch = (physicsFrame?.motion.headPitch ?? 0) * pitchSign;
+    const motionYaw = physicsFrame?.motion.headYaw ?? 0;
+    const motionRoll = (physicsFrame?.motion.headRoll ?? 0) * rollSign;
+
+    const targetX = (riggedFace.head.x - calX) * sens + motionPitch;
+    const targetY = (riggedFace.head.y - calY) * sens + motionYaw;
+    const targetZ = (riggedFace.head.z - calZ) * sens + motionRoll;
 
     s.headX = lerp(s.headX, targetX, headAlpha);
     s.headY = lerp(s.headY, targetY, headAlpha);
     s.headZ = lerp(s.headZ, targetZ, headAlpha);
 
-    // Split head rotation organically across head + neck + subtle spine follow
+    // Track subtle lateral face translation from normalized video coordinates (640x480)
+    if (riggedFace.head.position) {
+      const normX = clamp((riggedFace.head.position.x / 640 - 0.5) * -2, -1, 1);
+      const normY = clamp((riggedFace.head.position.y / 480 - 0.5) * -2, -1, 1);
+      s.posX = lerp(s.posX, normX * sens, 0.16);
+      s.posY = lerp(s.posY, normY * sens * 0.5, 0.16);
+    }
+
     const headBone = vrm.humanoid?.getNormalizedBoneNode('head');
     const neckBone = vrm.humanoid?.getNormalizedBoneNode('neck');
     const spineBone = vrm.humanoid?.getNormalizedBoneNode('spine');
 
     if (headBone) {
-      const share = neckBone ? 0.68 : 1.0;
+      const share = neckBone ? 0.66 : 1.0;
       headBone.rotation.set(s.headX * share, s.headY * share, s.headZ * share);
     }
     if (neckBone) {
-      neckBone.rotation.set(s.headX * 0.32, s.headY * 0.32, s.headZ * 0.32);
+      neckBone.rotation.set(s.headX * 0.34, s.headY * 0.34, s.headZ * 0.34);
     }
     if (spineBone) {
-      spineBone.rotation.y = lerp(spineBone.rotation.y, s.headY * 0.18, 0.15);
-      spineBone.rotation.z = lerp(spineBone.rotation.z, s.headZ * 0.14, 0.15);
+      spineBone.rotation.y = lerp(spineBone.rotation.y, s.headY * 0.22, 0.18);
+      spineBone.rotation.z = lerp(spineBone.rotation.z, s.headZ * 0.18, 0.18);
     }
 
-    // Drive VRM eye lookAt from pupil tracking
     if (riggedFace.pupil) {
       s.pupilX = lerp(s.pupilX, riggedFace.pupil.x, 0.35);
       s.pupilY = lerp(s.pupilY, riggedFace.pupil.y, 0.35);
       this.lookAtTarget.position.set(
-        this.baseCenter.x + s.pupilX * 1.2,
-        this.baseCenter.y + s.pupilY * 0.8,
+        this.baseCenter.x + s.pupilX * 1.25,
+        this.baseCenter.y + s.pupilY * 0.85,
         this.baseCenter.z + 2.2,
       );
+    }
+
+    if (typeof riggedFace.brow === 'number') {
+      s.brow = lerp(s.brow, clamp01(riggedFace.brow), 0.25);
     }
 
     const em = vrm.expressionManager;
     if (em) {
       s.blinkL = lerp(s.blinkL, Math.max(1 - riggedFace.eye.l, autoBlinkVal), blinkAlpha);
       s.blinkR = lerp(s.blinkR, Math.max(1 - riggedFace.eye.r, autoBlinkVal), blinkAlpha);
-      const smileActive = (expression?.eyeSmile ?? 0) > 0.5;
+      const smileBoost = physicsFrame?.motion.smileBoost ?? 0;
+      const smileActive = Math.max(expression?.eyeSmile ?? 0, smileBoost * 0.7) > 0.55;
       em.setValue('blinkLeft', smileActive ? 0 : clamp01(s.blinkL));
       em.setValue('blinkRight', smileActive ? 0 : clamp01(s.blinkR));
 
@@ -1035,9 +1451,7 @@ export class VRMCharacterRenderer {
       em.setValue('ee', clamp01(s.ee));
       em.setValue('oh', clamp01(s.oh));
 
-      if (expression) {
-        this.applyManualExpressions(expression, audioMouth);
-      }
+      this.applyManualExpressions(expression, audioMouth, physicsFrame);
     }
   }
 

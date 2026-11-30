@@ -6,7 +6,9 @@ import type {
   AvatarMode,
   AvatarOutfitStyle,
   AvatarPresetId,
+  MotionPresetId,
   PngAvatarConfig,
+  TrackingTuning,
 } from '../types';
 import { AVATAR_PRESETS, shadeHex } from '../character/avatarAppearance';
 import { ILLUSTRATED_PORTRAITS, type CharacterPersona } from '../studio/characterPersonas';
@@ -20,8 +22,6 @@ interface AvatarPanelProps {
   onChangeAppearance: (next: AvatarAppearance) => void;
   activeVrmId: string | null;
   vrmModelName: string | null;
-  vrmLoadingLabel?: string | null;
-  activeVrmId?: string | null;
   vrmError: string | null;
   vrmPersisted: boolean;
   vrmStyleEnabled: boolean;
@@ -39,7 +39,17 @@ interface AvatarPanelProps {
   onClearPngSlot: (slot: 'idle' | 'talking' | 'blinking') => void;
   onChangePngConfig: (patch: Partial<PngAvatarConfig>) => void;
   onLoadBuiltInPortrait?: (persona: CharacterPersona) => void;
+  trackingTuning: TrackingTuning;
+  onChangeTuning: (patch: Partial<TrackingTuning>) => void;
+  onTriggerMotion: (preset: MotionPresetId) => void;
 }
+
+const MOTION_BUTTONS: { id: MotionPresetId; label: string; hotkey: string }[] = [
+  { id: 'bounce', label: 'Bounce', hotkey: '5' },
+  { id: 'nod', label: 'Nod', hotkey: '6' },
+  { id: 'wave', label: 'Wave', hotkey: '7' },
+  { id: 'tilt', label: 'Head Tilt', hotkey: '8' },
+];
 
 const STUDIO_PRESETS: { id: Exclude<AvatarPresetId, 'custom'>; label: string }[] = [
   { id: 'yae-miko', label: 'Yae Miko' },
@@ -97,8 +107,6 @@ export function AvatarPanel({
   onChangeAppearance,
   activeVrmId,
   vrmModelName,
-  vrmLoadingLabel,
-  activeVrmId,
   vrmError,
   vrmPersisted,
   vrmStyleEnabled,
@@ -116,7 +124,16 @@ export function AvatarPanel({
   onClearPngSlot,
   onChangePngConfig,
   onLoadBuiltInPortrait,
+  trackingTuning,
+  onChangeTuning,
+  onTriggerMotion,
 }: AvatarPanelProps) {
+  const physicsStrength = trackingTuning.physicsStrength ?? 1.25;
+  const windStrength = trackingTuning.windStrength ?? 0.35;
+  const idleMotion = trackingTuning.idleMotion ?? 1.0;
+  const cursorFollow = trackingTuning.cursorFollow ?? true;
+  const grooveMode = trackingTuning.grooveMode ?? false;
+
   return (
     <div className="kv-stack">
       <div className="kv-section">
@@ -146,6 +163,112 @@ export function AvatarPanel({
             <SparklesIcon size={12} />
             <span>Vector</span>
           </button>
+        </div>
+      </div>
+
+      {/* Live Physics & Motion Controls (applies across VRM 3D, 2.5D Art, and Vector) */}
+      <div className="kv-section">
+        <div className="kv-section-head">
+          <span className="kv-label">Motion &amp; Physics</span>
+          <button
+            type="button"
+            className={`kv-pill-toggle ${grooveMode ? 'on' : ''}`}
+            onClick={() => onChangeTuning({ grooveMode: !grooveMode })}
+            title="Toggle continuous rhythmic idol sway (G)"
+          >
+            <SparklesIcon size={11} />
+            <span>{grooveMode ? 'Groove On' : 'Groove (G)'}</span>
+          </button>
+        </div>
+        <div className="kv-chip-row">
+          {MOTION_BUTTONS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="kv-chip-btn"
+              onClick={() => onTriggerMotion(m.id)}
+              title={`Trigger ${m.label} physics gesture (${m.hotkey})`}
+            >
+              <span>
+                [{m.hotkey}] {m.label}
+              </span>
+            </button>
+          ))}
+        </div>
+        <div className="kv-card kv-stack">
+          <div className="kv-grid-2">
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Hair &amp; Spring</span>
+                <span className="mono">{Math.round(physicsStrength * 100)}%</span>
+              </span>
+              <input
+                type="range"
+                className="kv-range"
+                min="0"
+                max="2"
+                step="0.05"
+                value={physicsStrength}
+                onChange={(e) => onChangeTuning({ physicsStrength: parseFloat(e.target.value) })}
+              />
+            </label>
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Hair Breeze</span>
+                <span className="mono">{Math.round(windStrength * 100)}%</span>
+              </span>
+              <input
+                type="range"
+                className="kv-range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={windStrength}
+                onChange={(e) => onChangeTuning({ windStrength: parseFloat(e.target.value) })}
+              />
+            </label>
+          </div>
+          <label className="kv-slider">
+            <span className="kv-slider-top">
+              <span>Idle Liveliness</span>
+              <span className="mono">{Math.round(idleMotion * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              className="kv-range"
+              min="0"
+              max="2"
+              step="0.05"
+              value={idleMotion}
+              onChange={(e) => onChangeTuning({ idleMotion: parseFloat(e.target.value) })}
+            />
+          </label>
+          <div className="kv-check-row">
+            <label className="kv-check">
+              <input
+                type="checkbox"
+                checked={cursorFollow}
+                onChange={(e) => onChangeTuning({ cursorFollow: e.target.checked })}
+              />
+              <span>Follow Cursor</span>
+            </label>
+            <label className="kv-check">
+              <input
+                type="checkbox"
+                checked={trackingTuning.idleBreathing}
+                onChange={(e) => onChangeTuning({ idleBreathing: e.target.checked })}
+              />
+              <span>Breathing</span>
+            </label>
+            <label className="kv-check">
+              <input
+                type="checkbox"
+                checked={trackingTuning.autoBlink}
+                onChange={(e) => onChangeTuning({ autoBlink: e.target.checked })}
+              />
+              <span>Auto-Blink</span>
+            </label>
+          </div>
         </div>
       </div>
 
@@ -224,7 +347,9 @@ export function AvatarPanel({
         <>
           {onLoadBuiltInPortrait && (
             <div className="kv-section">
-              <span className="kv-label">Illustrated Portraits ({ILLUSTRATED_PORTRAITS.length})</span>
+              <span className="kv-label">
+                Illustrated Portraits ({ILLUSTRATED_PORTRAITS.length})
+              </span>
               <div className="kv-portrait-mini-grid">
                 {ILLUSTRATED_PORTRAITS.map((persona) => (
                   <button
@@ -255,7 +380,8 @@ export function AvatarPanel({
             ).map(([slot, label, has]) => (
               <div key={slot} className="kv-slot-row">
                 <span className="kv-slot-name">
-                  {label} <small>{has ? '· Ready' : slot === 'idle' ? '· Base' : '· Optional'}</small>
+                  {label}{' '}
+                  <small>{has ? '· Ready' : slot === 'idle' ? '· Base' : '· Optional'}</small>
                 </span>
                 <div className="kv-chip-row">
                   <button
@@ -294,7 +420,9 @@ export function AvatarPanel({
                   max="1.5"
                   step="0.05"
                   value={pngConfig.bounceStrength}
-                  onChange={(e) => onChangePngConfig({ bounceStrength: parseFloat(e.target.value) })}
+                  onChange={(e) =>
+                    onChangePngConfig({ bounceStrength: parseFloat(e.target.value) })
+                  }
                 />
               </label>
               <label className="kv-slider">

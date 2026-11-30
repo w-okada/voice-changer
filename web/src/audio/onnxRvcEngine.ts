@@ -5,7 +5,6 @@
  * and standard RVC v2 ONNX voice synthesis weights completely inside the browser.
  */
 import * as ort from "onnxruntime-web/wasm";
-import { queryFetchJobs } from "../studio/modelCatalog";
 import { clamp, resampleFloat32 } from "./dspCore";
 
 export type OnnxVoiceModel = {

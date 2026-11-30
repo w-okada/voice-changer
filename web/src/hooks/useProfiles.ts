@@ -128,6 +128,11 @@ export function sanitizeProfileData(raw: unknown): StudioProfileData | null {
     smoothing: clamp(tune.smoothing, 0, 0.92, 0.55),
     autoBlink: bool(tune.autoBlink, true),
     idleBreathing: bool(tune.idleBreathing, true),
+    physicsStrength: clamp(tune.physicsStrength, 0, 2, 1.25),
+    windStrength: clamp(tune.windStrength, 0, 1, 0.35),
+    cursorFollow: bool(tune.cursorFollow, true),
+    idleMotion: clamp(tune.idleMotion, 0, 2, 1),
+    grooveMode: bool(tune.grooveMode, false),
   };
 
   const rawVoice =
