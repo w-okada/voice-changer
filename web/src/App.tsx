@@ -32,6 +32,7 @@ import type {
   StudioProfileData,
   TrackingTuning,
 } from './types';
+import { Live2DCubismRenderer } from './character/cubismRenderer';
 import { VRMCharacterRenderer, type VrmCharacterStyle } from './utils/vrmRenderer';
 import { VtuberPhysicsController } from './utils/vtuberPhysics';
 import {
@@ -52,16 +53,29 @@ import {
 } from './character/pngAvatar';
 import { drawStageBackdrop } from './utils/stageComposite';
 import {
+  MAX_LIVE2D_BYTES,
   MAX_PNG_BYTES,
   MAX_VRM_BYTES,
+  clearLive2dAsset,
   clearPngAsset,
   clearVrmAsset,
+  loadLive2dAsset,
   loadPngAsset,
   loadVrmAsset,
+  saveLive2dAsset,
   savePngAsset,
   saveVrmAsset,
 } from './utils/avatarStorage';
 import { parseStudioUrlParams } from './utils/urlParams';
+import {
+  captureDroppedTransfer,
+  getBuiltInLive2DById,
+  loadLive2DBundleFromUrl,
+  loadLive2DBundleFromZipBytes,
+  packFileListToLive2DZip,
+  type BuiltInLive2DModel,
+  type LoadedLive2DExpression,
+} from './studio/live2dCatalog';
 import { fetchCachedVrmBlobUrl, getBuiltInVrmById, type BuiltInVrmModel } from './studio/vrmCatalog';
 import {
   CHARACTER_PERSONAS,
@@ -237,6 +251,7 @@ function App() {
   const compositeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const vrmCanvasRef = useRef<HTMLCanvasElement>(null);
   const vrmRendererRef = useRef<VRMCharacterRenderer | null>(null);
+  const live2dRendererRef = useRef<Live2DCubismRenderer | null>(null);
   const stageContainerRef = useRef<HTMLDivElement>(null);
   const stageFrameRef = useRef<HTMLDivElement>(null);
   const bgImageElRef = useRef<HTMLImageElement | null>(null);
@@ -262,6 +277,8 @@ function App() {
   const pngTargetSlotRef = useRef<'idle' | 'talking' | 'blinking'>('idle');
 
   const vrmInputRef = useRef<HTMLInputElement>(null);
+  const live2dZipInputRef = useRef<HTMLInputElement>(null);
+  const live2dFolderInputRef = useRef<HTMLInputElement>(null);
   const pngInputRef = useRef<HTMLInputElement>(null);
   const bgImageInputRef = useRef<HTMLInputElement>(null);
   const overlayImageInputRef = useRef<HTMLInputElement>(null);
@@ -297,6 +314,18 @@ function App() {
   const [vrmPersisted, setVrmPersisted] = useState(false);
   const [vrmStyleEnabled, setVrmStyleEnabled] = useState<boolean>(true);
   const [vrmLoadingLabel, setVrmLoadingLabel] = useState<string | null>(null);
+
+  const [activeLive2dId, setActiveLive2dId] = useState<string | null>(null);
+  const [live2dModelName, setLive2dModelName] = useState<string | null>(null);
+  const [live2dError, setLive2dError] = useState<string | null>(null);
+  const [live2dPersisted, setLive2dPersisted] = useState(false);
+  const [live2dLoadingLabel, setLive2dLoadingLabel] = useState<string | null>(null);
+  const [live2dExpressions, setLive2dExpressions] = useState<LoadedLive2DExpression[]>([]);
+  const [activeLive2dExpressionId, setActiveLive2dExpressionId] = useState<string | null>(null);
+  const [live2dPhysicsCount, setLive2dPhysicsCount] = useState<number>(0);
+
+  const live2dLoadSeqRef = useRef(0);
+  const live2dAbortRef = useRef<AbortController | null>(null);
 
   const vrmLoadSeqRef = useRef(0);
   const vrmAbortRef = useRef<AbortController | null>(null);
@@ -429,6 +458,7 @@ function App() {
   useEffect(() => {
     cameraConfigRef.current = cameraConfig;
     vrmRendererRef.current?.setCameraConfig(cameraConfig);
+    live2dRendererRef.current?.setCameraConfig(cameraConfig);
   }, [cameraConfig]);
 
   useEffect(() => {
@@ -630,13 +660,88 @@ function App() {
     [],
   );
 
+  // Load any verified built-in Live2D Cubism (VTube Studio) model with Cache API persistence
+  const activateBuiltInLive2d = useCallback(
+    async (live2dModelId: string, displayName?: string): Promise<boolean> => {
+      const renderer = live2dRendererRef.current;
+      const entry = getBuiltInLive2DById(live2dModelId);
+      if (!renderer || !entry) return false;
+
+      if (renderer.isReady() && renderer.getLoadedKey() === live2dModelId) {
+        setActiveLive2dId(live2dModelId);
+        setLive2dModelName(displayName ?? entry.name);
+        setLive2dPersisted(false);
+        setLive2dError(null);
+        setLive2dLoadingLabel(null);
+        setAvatarMode('live2d');
+        return true;
+      }
+
+      const seq = ++live2dLoadSeqRef.current;
+      live2dAbortRef.current?.abort();
+      const abort = new AbortController();
+      live2dAbortRef.current = abort;
+
+      const labelName = displayName ?? entry.name;
+      setLive2dError(null);
+      setLive2dLoadingLabel(`Loading Live2D (${labelName})…`);
+
+      try {
+        const bundle = await loadLive2DBundleFromUrl(
+          entry.url,
+          (step, pct) => {
+            if (seq !== live2dLoadSeqRef.current) return;
+            setLive2dLoadingLabel(`Loading Live2D (${labelName}) · ${step} ${pct}%`);
+          },
+          abort.signal,
+          entry.fallbackUrl,
+          labelName,
+        );
+        if (seq !== live2dLoadSeqRef.current) return false;
+
+        setLive2dLoadingLabel(`Compiling .moc3 Rig (${labelName})…`);
+        const ok = await renderer.loadBundle(bundle, live2dModelId);
+        if (seq !== live2dLoadSeqRef.current) return false;
+
+        if (ok) {
+          renderer.setCameraConfig(cameraConfigRef.current);
+          setActiveLive2dId(live2dModelId);
+          setLive2dModelName(labelName);
+          setLive2dPersisted(false);
+          setLive2dExpressions(renderer.getExpressions());
+          setActiveLive2dExpressionId(null);
+          setLive2dPhysicsCount(renderer.getPhysicsRigCount());
+          setLive2dLoadingLabel(null);
+          setAvatarMode('live2d');
+          physicsControllerRef.current.triggerMotion('wave');
+          return true;
+        }
+        const detail = renderer.getLastError();
+        setLive2dError(`Live2D failed${detail ? `: ${detail}` : ''}`);
+        setLive2dLoadingLabel(null);
+        return false;
+      } catch (err) {
+        if (abort.signal.aborted || seq !== live2dLoadSeqRef.current) return false;
+        setLive2dError(err instanceof Error ? err.message : String(err));
+        setLive2dLoadingLabel(null);
+        return false;
+      }
+    },
+    [],
+  );
+
   const activatePersonaAvatar = useCallback(
     async (persona: CharacterPersona, forceMode?: AvatarMode) => {
       const targetMode = forceMode ?? avatarModeRef.current;
       if (persona.portraitUrl) {
         void activatePersonaPortrait(persona, targetMode === 'png');
       }
-      if (targetMode === 'vrm') {
+      if (targetMode === 'live2d') {
+        const ok = await activateBuiltInLive2d(persona.live2dModelId);
+        if (!ok && persona.portraitUrl) {
+          setAvatarMode('png');
+        }
+      } else if (targetMode === 'vrm') {
         const ok = await activateBuiltInVrm(
           persona.vrmModelId,
           vrmStyleEnabledRef.current ? persona.vrmStyle : null,
@@ -649,7 +754,7 @@ function App() {
         setAvatarMode('studio');
       }
     },
-    [activateBuiltInVrm, activatePersonaPortrait],
+    [activateBuiltInLive2d, activateBuiltInVrm, activatePersonaPortrait],
   );
 
   useEffect(() => {
@@ -730,11 +835,27 @@ function App() {
     [activateBuiltInVrm],
   );
 
+  const handleSelectBuiltInLive2d = useCallback(
+    (model: BuiltInLive2DModel) => {
+      void activateBuiltInLive2d(model.id, model.name);
+    },
+    [activateBuiltInLive2d],
+  );
+
+  const handleSelectLive2dExpression = useCallback((expressionId: string | null) => {
+    const renderer = live2dRendererRef.current;
+    if (!renderer) return;
+    renderer.setExpression(expressionId);
+    setActiveLive2dExpressionId(renderer.getActiveExpressionId());
+  }, []);
+
   const handleSelectAvatarMode = useCallback(
     (nextMode: AvatarMode) => {
       setAvatarMode(nextMode);
       const persona = getPersonaById(activePersonaId ?? '') ?? DEFAULT_PERSONA;
-      if (nextMode === 'vrm' && !vrmRendererRef.current?.isReady()) {
+      if (nextMode === 'live2d' && !live2dRendererRef.current?.isReady()) {
+        void activateBuiltInLive2d(persona.live2dModelId);
+      } else if (nextMode === 'vrm' && !vrmRendererRef.current?.isReady()) {
         void activateBuiltInVrm(
           persona.vrmModelId,
           vrmStyleEnabledRef.current ? persona.vrmStyle : null,
@@ -744,7 +865,7 @@ function App() {
         void activatePersonaPortrait(persona, true);
       }
     },
-    [activateBuiltInVrm, activatePersonaPortrait, activePersonaId],
+    [activateBuiltInLive2d, activateBuiltInVrm, activatePersonaPortrait, activePersonaId],
   );
 
   const handleChangeAppearance = useCallback(
@@ -773,6 +894,9 @@ function App() {
     vrmRendererRef.current = renderer;
     renderer.setLighting(LIGHTING_PRESETS.studio);
 
+    const l2dRenderer = new Live2DCubismRenderer(STAGE_RENDER_SIZE);
+    live2dRendererRef.current = l2dRenderer;
+
     void (async () => {
       // Preload 2.5D portrait in parallel (no await) so stage animates at t=0ms while 3D VRM streams
       if (initialPersona.portraitUrl) {
@@ -783,8 +907,31 @@ function App() {
         });
       }
 
-      // Restore user's explicitly saved custom .vrm model if present
+      // Restore user's explicitly saved custom VTube Studio (.zip) or .vrm model if present
       if (!urlConfig.avatarPreset) {
+        const savedLive2d = await loadLive2dAsset();
+        if (!cancelled && savedLive2d) {
+          try {
+            const zipBuf = await savedLive2d.zipBlob.arrayBuffer();
+            const bundle = loadLive2DBundleFromZipBytes(new Uint8Array(zipBuf), savedLive2d.name);
+            const ok = await l2dRenderer.loadBundle(bundle, `custom-l2d:${savedLive2d.name}`);
+            if (!cancelled && ok) {
+              l2dRenderer.setCameraConfig(cameraConfigRef.current);
+              setActiveLive2dId(null);
+              setLive2dModelName(bundle.name);
+              setLive2dPersisted(true);
+              setLive2dExpressions(l2dRenderer.getExpressions());
+              setActiveLive2dExpressionId(null);
+              setLive2dPhysicsCount(l2dRenderer.getPhysicsRigCount());
+              setAvatarMode('live2d');
+              physicsControllerRef.current.triggerMotion('wave');
+              return;
+            }
+          } catch {
+            // Saved archive corrupt — continue to VRM check
+          }
+        }
+
         const savedVrm = await loadVrmAsset();
         if (!cancelled && savedVrm) {
           const blobUrl = URL.createObjectURL(savedVrm.blob);
@@ -836,6 +983,7 @@ function App() {
     return () => {
       cancelled = true;
       vrmAbortRef.current?.abort();
+      live2dAbortRef.current?.abort();
       if (vrmObjectUrlRef.current) {
         URL.revokeObjectURL(vrmObjectUrlRef.current);
         vrmObjectUrlRef.current = null;
@@ -846,9 +994,157 @@ function App() {
       if (vrmRendererRef.current === renderer) {
         vrmRendererRef.current = null;
       }
+      if (live2dRendererRef.current === l2dRenderer) {
+        live2dRendererRef.current = null;
+      }
       renderer.destroy();
+      l2dRenderer.destroy();
     };
   }, [activateBuiltInVrm, activatePersonaPortrait, initialPersona, loadPngSpriteBlob, urlConfig.avatarPreset]);
+
+  const loadCustomLive2dZipBytes = useCallback(
+    async (zipBytes: Uint8Array, sourceName: string): Promise<boolean> => {
+      const renderer = live2dRendererRef.current;
+      if (!renderer) {
+        setLive2dError('Live2D WebGL renderer is unavailable in this browser.');
+        return false;
+      }
+      if (zipBytes.byteLength > MAX_LIVE2D_BYTES) {
+        setLive2dError('Live2D archive exceeds 150 MB browser storage limit.');
+        return false;
+      }
+      setLive2dError(null);
+      setLive2dLoadingLabel(`Unpacking VTube Studio model (${sourceName})…`);
+      try {
+        const bundle = loadLive2DBundleFromZipBytes(zipBytes, sourceName);
+        setLive2dLoadingLabel(`Compiling .moc3 Rig (${bundle.name})…`);
+        const ok = await renderer.loadBundle(bundle, `custom-l2d:${bundle.name}:${Date.now()}`);
+        if (!ok) {
+          const detail = renderer.getLastError();
+          setLive2dError(`Could not load "${bundle.name}"${detail ? `: ${detail}` : '.'}`);
+          setLive2dLoadingLabel(null);
+          return false;
+        }
+        renderer.setCameraConfig(cameraConfigRef.current);
+        setActiveLive2dId(null);
+        setLive2dModelName(bundle.name);
+        setLive2dExpressions(renderer.getExpressions());
+        setActiveLive2dExpressionId(null);
+        setLive2dPhysicsCount(renderer.getPhysicsRigCount());
+        setLive2dLoadingLabel(null);
+        setAvatarMode('live2d');
+        physicsControllerRef.current.triggerMotion('wave');
+
+        const blobCopy = new Uint8Array(zipBytes.byteLength);
+        blobCopy.set(zipBytes);
+        const persisted = await saveLive2dAsset(
+          bundle.name,
+          new Blob([blobCopy], { type: 'application/zip' }),
+        );
+        setLive2dPersisted(persisted);
+        return true;
+      } catch (err) {
+        setLive2dError(err instanceof Error ? err.message : String(err));
+        setLive2dLoadingLabel(null);
+        return false;
+      }
+    },
+    [],
+  );
+
+  const handleLive2dZipUpload = useCallback(
+    async (file: File | undefined) => {
+      if (!file) return;
+      if (!file.name.toLowerCase().endsWith('.zip')) {
+        setLive2dError('Please select a VTube Studio / Live2D .zip archive (or use Folder).');
+        setAvatarMode('live2d');
+        return;
+      }
+      const buf = await file.arrayBuffer();
+      await loadCustomLive2dZipBytes(new Uint8Array(buf), file.name);
+    },
+    [loadCustomLive2dZipBytes],
+  );
+
+  const handleLive2dFolderFiles = useCallback(
+    async (entries: Array<{ path: string; file: File }>, label = 'VTube Model Folder') => {
+      if (entries.length === 0) return;
+      setLive2dError(null);
+      setLive2dLoadingLabel(`Packing ${entries.length} files…`);
+      try {
+        const zipBytes = await packFileListToLive2DZip(entries);
+        await loadCustomLive2dZipBytes(zipBytes, label);
+      } catch (err) {
+        setLive2dError(err instanceof Error ? err.message : String(err));
+        setLive2dLoadingLabel(null);
+      }
+    },
+    [loadCustomLive2dZipBytes],
+  );
+
+  const handleLoadLive2dUrl = useCallback(async (rawUrl: string) => {
+    const renderer = live2dRendererRef.current;
+    if (!renderer) return;
+    if (!/^https?:\/\//i.test(rawUrl)) {
+      setLive2dError('Please enter an https:// URL pointing to a .model3.json file.');
+      return;
+    }
+    const seq = ++live2dLoadSeqRef.current;
+    live2dAbortRef.current?.abort();
+    const abort = new AbortController();
+    live2dAbortRef.current = abort;
+
+    setLive2dError(null);
+    setLive2dLoadingLabel('Fetching .model3.json URL…');
+    try {
+      const bundle = await loadLive2DBundleFromUrl(
+        rawUrl,
+        (step, pct) => {
+          if (seq !== live2dLoadSeqRef.current) return;
+          setLive2dLoadingLabel(`${step} ${pct}%`);
+        },
+        abort.signal,
+      );
+      if (seq !== live2dLoadSeqRef.current) return;
+      const ok = await renderer.loadBundle(bundle, `url:${rawUrl}`);
+      if (seq !== live2dLoadSeqRef.current) return;
+      if (ok) {
+        renderer.setCameraConfig(cameraConfigRef.current);
+        setActiveLive2dId(null);
+        setLive2dModelName(bundle.name);
+        setLive2dPersisted(false);
+        setLive2dExpressions(renderer.getExpressions());
+        setActiveLive2dExpressionId(null);
+        setLive2dPhysicsCount(renderer.getPhysicsRigCount());
+        setLive2dLoadingLabel(null);
+        setAvatarMode('live2d');
+        physicsControllerRef.current.triggerMotion('wave');
+      } else {
+        const detail = renderer.getLastError();
+        setLive2dError(`Failed to load Live2D URL${detail ? `: ${detail}` : ''}`);
+        setLive2dLoadingLabel(null);
+      }
+    } catch (err) {
+      if (abort.signal.aborted || seq !== live2dLoadSeqRef.current) return;
+      setLive2dError(err instanceof Error ? err.message : String(err));
+      setLive2dLoadingLabel(null);
+    }
+  }, []);
+
+  const handleLive2dReset = useCallback(() => {
+    live2dRendererRef.current?.unloadModel();
+    setActiveLive2dId(null);
+    setLive2dModelName(null);
+    setLive2dLoadingLabel(null);
+    setLive2dError(null);
+    setLive2dPersisted(false);
+    setLive2dExpressions([]);
+    setActiveLive2dExpressionId(null);
+    setLive2dPhysicsCount(0);
+    void clearLive2dAsset();
+    const persona = getPersonaById(activePersonaId ?? '') ?? DEFAULT_PERSONA;
+    void activateBuiltInLive2d(persona.live2dModelId);
+  }, [activateBuiltInLive2d, activePersonaId]);
 
   const handleVrmUpload = useCallback(async (file: File | undefined) => {
     if (!file) return;
@@ -1208,17 +1504,38 @@ function App() {
     (e: DragEvent<HTMLDivElement>) => {
       e.preventDefault();
       setIsDraggingAsset(false);
-      const file = e.dataTransfer.files?.[0];
-      if (!file) return;
-      if (file.name.toLowerCase().endsWith('.vrm')) {
-        void handleVrmUpload(file);
-      } else if (file.type.startsWith('image/')) {
-        void handlePngUpload('idle', file);
-      } else {
-        setVrmError('Drop a .vrm 3D model or a .png / .webp 2D avatar image.');
-      }
+      const resolveDropped = captureDroppedTransfer(e.dataTransfer);
+      void (async () => {
+        const entries = await resolveDropped();
+        if (entries.length === 0) return;
+
+        // Multi-file or folder drop containing Live2D / VTube Studio files (.model3.json / .moc3 / .vtube.json)
+        const hasLive2dSignature = entries.some((it) =>
+          /\.(model3\.json|vtube\.json|moc3)$/i.test(it.path),
+        );
+        if (hasLive2dSignature) {
+          const topFolder = entries[0]?.path.split('/')[0] || 'Dropped VTube Model';
+          await handleLive2dFolderFiles(entries, topFolder);
+          return;
+        }
+
+        const first = entries[0]?.file;
+        if (!first) return;
+        const lower = first.name.toLowerCase();
+        if (lower.endsWith('.zip')) {
+          await handleLive2dZipUpload(first);
+        } else if (lower.endsWith('.vrm')) {
+          await handleVrmUpload(first);
+        } else if (first.type.startsWith('image/')) {
+          await handlePngUpload('idle', first);
+        } else {
+          setLive2dError(
+            'Drop a VTube Studio .zip / Live2D model folder (.model3.json + .moc3), a .vrm 3D model, or a .png avatar.',
+          );
+        }
+      })();
     },
-    [handleVrmUpload, handlePngUpload],
+    [handleLive2dFolderFiles, handleLive2dZipUpload, handleVrmUpload, handlePngUpload],
   );
 
   // Persistent 1024×1024 HD RAF render loop
@@ -1296,6 +1613,19 @@ function App() {
       }
 
       const mode = avatarModeRef.current;
+      const live2dRenderer = live2dRendererRef.current;
+      const live2dDrawn =
+        mode === 'live2d' && live2dRenderer?.isReady()
+          ? live2dRenderer.render(
+              webcamActive ? vtuber.landmarksRef.current : null,
+              expression,
+              tuning,
+              audioMouth,
+              currentPose ?? undefined,
+              physicsFrame,
+            )
+          : false;
+
       const vrmRenderer = vrmRendererRef.current;
       const vrmDrawn =
         mode === 'vrm' && vrmRenderer?.isReady()
@@ -1309,7 +1639,9 @@ function App() {
             )
           : false;
 
-      if (vrmDrawn && vrmRenderer) {
+      if (live2dDrawn && live2dRenderer) {
+        ctx.drawImage(live2dRenderer.getCanvas(), 0, 0, CANVAS_SIZE, CANVAS_SIZE);
+      } else if (vrmDrawn && vrmRenderer) {
         ctx.drawImage(vrmRenderer.getCanvas(), 0, 0, CANVAS_SIZE, CANVAS_SIZE);
       } else {
         ctx.save();
@@ -1321,7 +1653,7 @@ function App() {
         ctx.translate(-CANVAS_SIZE / 2, -CANVAS_SIZE / 2);
 
         const pngDrawn =
-          mode === 'png' || (mode === 'vrm' && !vrmDrawn)
+          mode === 'png' || (mode === 'vrm' && !vrmDrawn) || (mode === 'live2d' && !live2dDrawn)
             ? drawPngAvatar(
                 ctx,
                 pngSpritesRef.current,
@@ -1482,22 +1814,58 @@ function App() {
   const visibleCameraError = vtuber.error && vtuber.error !== dismissedError ? vtuber.error : null;
 
   const activeRendererTag =
-    avatarMode === 'vrm' && vrmModelName
-      ? 'VRM 3D'
-      : avatarMode === 'png'
-        ? 'Anime 2.5D'
-        : 'Vector Rig';
+    avatarMode === 'live2d'
+      ? 'Live2D'
+      : avatarMode === 'vrm' && vrmModelName
+        ? 'VRM 3D'
+        : avatarMode === 'png'
+          ? 'Anime 2.5D'
+          : 'Vector Rig';
 
   const activeAvatarName =
-    avatarMode === 'vrm' && vrmModelName
-      ? vrmModelName
-      : avatarMode === 'png'
-        ? pngConfig.name || activePersona.name
-        : activePersona.name;
+    avatarMode === 'live2d' && live2dModelName
+      ? live2dModelName
+      : avatarMode === 'vrm' && vrmModelName
+        ? vrmModelName
+        : avatarMode === 'png'
+          ? pngConfig.name || activePersona.name
+          : activePersona.name;
+
+  const activeStageLoadingLabel = live2dLoadingLabel ?? vrmLoadingLabel;
 
   return (
     <div className={`kv-app ${cleanMode ? 'clean-mode' : ''} mode-${viewMode}`}>
       {/* Hidden File Inputs */}
+      <input
+        ref={live2dZipInputRef}
+        type="file"
+        accept=".zip,application/zip"
+        className="sr-only-input"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          e.target.value = '';
+          void handleLive2dZipUpload(file);
+        }}
+      />
+      <input
+        ref={live2dFolderInputRef}
+        type="file"
+        multiple
+        // @ts-expect-error webkitdirectory is supported across Chromium, Firefox, and Safari
+        webkitdirectory=""
+        className="sr-only-input"
+        onChange={(e) => {
+          const list = Array.from(e.target.files ?? []);
+          e.target.value = '';
+          if (list.length === 0) return;
+          const entries = list.map((f) => ({
+            path: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
+            file: f,
+          }));
+          const folderLabel = entries[0]?.path.split('/')[0] || 'VTube Model Folder';
+          void handleLive2dFolderFiles(entries, folderLabel);
+        }}
+      />
       <input
         ref={vrmInputRef}
         type="file"
@@ -1736,6 +2104,7 @@ function App() {
                   avatarMode={avatarMode}
                   vrmStyleEnabled={vrmStyleEnabled}
                   vrmLoadingLabel={vrmLoadingLabel}
+                  live2dLoadingLabel={live2dLoadingLabel}
                   linkAvatarAndVoice={linkAvatarAndVoice}
                   pngConfig={pngConfig}
                   trackingTuning={trackingTuning}
@@ -1746,6 +2115,7 @@ function App() {
                   onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
                   onChangeTuning={handleUpdateTuning}
                   onTriggerMotion={handleTriggerMotion}
+                  onBrowseLive2dZip={() => live2dZipInputRef.current?.click()}
                   onBrowseVrm={() => vrmInputRef.current?.click()}
                   onBrowsePng={() => {
                     pngTargetSlotRef.current = 'idle';
@@ -1758,6 +2128,8 @@ function App() {
                 <ModelHubPanel
                   voice={voice}
                   onLoadVrm={handleLoadBuiltInVrm}
+                  onLoadLive2d={handleSelectBuiltInLive2d}
+                  onBrowseLive2dZip={() => live2dZipInputRef.current?.click()}
                   onSelectOnnx={(modelId) => {
                     voice.selectOnnxModel(modelId);
                     setViewMode('voice');
@@ -1772,6 +2144,20 @@ function App() {
                     onSelectMode={handleSelectAvatarMode}
                     appearance={appearance}
                     onChangeAppearance={handleChangeAppearance}
+                    activeLive2dId={activeLive2dId}
+                    live2dModelName={live2dModelName}
+                    live2dError={live2dError}
+                    live2dPersisted={live2dPersisted}
+                    live2dLoadingLabel={live2dLoadingLabel}
+                    live2dExpressions={live2dExpressions}
+                    activeLive2dExpressionId={activeLive2dExpressionId}
+                    live2dPhysicsCount={live2dPhysicsCount}
+                    onSelectBuiltInLive2d={handleSelectBuiltInLive2d}
+                    onBrowseLive2dZip={() => live2dZipInputRef.current?.click()}
+                    onBrowseLive2dFolder={() => live2dFolderInputRef.current?.click()}
+                    onLoadLive2dUrl={(url) => void handleLoadLive2dUrl(url)}
+                    onResetLive2d={handleLive2dReset}
+                    onSelectLive2dExpression={handleSelectLive2dExpression}
                     activeVrmId={activeVrmId}
                     vrmModelName={vrmModelName}
                     vrmError={vrmError}
@@ -2451,17 +2837,17 @@ function App() {
               {isDraggingAsset && (
                 <div className="kv-drop-zone">
                   <UploadIcon size={28} />
-                  <span>Drop .vrm 3D model or .png / .webp avatar</span>
+                  <span>Drop VTube Studio .zip / folder, .vrm 3D model, or .png avatar</span>
                 </div>
               )}
 
-              {!cleanMode && viewMode === 'studio' && vrmLoadingLabel && (
+              {!cleanMode && viewMode === 'studio' && activeStageLoadingLabel && (
                 <div className="kv-stage-toast" role="status">
-                  <span>{vrmLoadingLabel}</span>
+                  <span>{activeStageLoadingLabel}</span>
                 </div>
               )}
 
-              {!cleanMode && viewMode === 'studio' && !vrmLoadingLabel && cameraBooting && (
+              {!cleanMode && viewMode === 'studio' && !activeStageLoadingLabel && cameraBooting && (
                 <div className="kv-stage-toast" role="status">
                   <span>{vtuber.status}</span>
                   <button type="button" className="kv-chip-btn" onClick={stopCamera}>

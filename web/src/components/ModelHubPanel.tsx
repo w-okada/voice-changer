@@ -31,6 +31,10 @@ import {
   type FetchProgress,
   type ModelProbeResult,
 } from '../studio/modelFetcher';
+import {
+  BUILTIN_LIVE2D_MODELS,
+  type BuiltInLive2DModel,
+} from '../studio/live2dCatalog';
 import type { BuiltInVrmModel } from '../studio/vrmCatalog';
 import { getBuiltInVrmById } from '../studio/vrmCatalog';
 import type { VoiceStudioApi } from '../hooks/useVoiceStudio';
@@ -52,6 +56,8 @@ type HubTab = 'models' | 'voices';
 interface ModelHubPanelProps {
   voice: VoiceStudioApi;
   onLoadVrm: (model: BuiltInVrmModel) => void;
+  onLoadLive2d?: (model: BuiltInLive2DModel) => void;
+  onBrowseLive2dZip?: () => void;
   onSelectOnnx: (modelId: string) => void;
 }
 
@@ -72,7 +78,13 @@ const formatBytes = (bytes: number | null): string => {
   return `${bytes} B`;
 };
 
-export function ModelHubPanel({ voice, onLoadVrm, onSelectOnnx }: ModelHubPanelProps) {
+export function ModelHubPanel({
+  voice,
+  onLoadVrm,
+  onLoadLive2d,
+  onBrowseLive2dZip,
+  onSelectOnnx,
+}: ModelHubPanelProps) {
   const [tab, setTab] = useState<HubTab>('models');
   const [category, setCategory] = useState<VoiceModelCategory | 'all'>('all');
   const [search, setSearch] = useState('');
@@ -354,6 +366,15 @@ export function ModelHubPanel({ voice, onLoadVrm, onSelectOnnx }: ModelHubPanelP
         <div className="kv-section">
           <span className="kv-label">Model Families</span>
           <div className="kv-model-grid cols-2">
+            <div className="kv-model-card active">
+              <div className="kv-model-top">
+                <span className="kv-model-name">VTube Studio · Live2D</span>
+                <span className="kv-tag mono">{BUILTIN_LIVE2D_MODELS.length}</span>
+              </div>
+              <span className="kv-model-desc">
+                Cubism .model3.json + .moc3 + .physics3.json + .vtube.json rigs
+              </span>
+            </div>
             {MODEL_FAMILIES.filter((f) => f.kind === 'avatar' || f.id === 'support').map((f) => (
               <div key={f.id} className={`kv-model-card ${f.id === 'vrm' ? 'active' : ''}`}>
                 <div className="kv-model-top">
@@ -361,6 +382,60 @@ export function ModelHubPanel({ voice, onLoadVrm, onSelectOnnx }: ModelHubPanelP
                   <span className="kv-tag mono">{f.count()}</span>
                 </div>
                 <span className="kv-model-desc">{f.description}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {tab === 'models' && onLoadLive2d && (
+        <div className="kv-section">
+          <div className="kv-section-head">
+            <span className="kv-label">
+              VTube Studio · Live2D Cubism ({BUILTIN_LIVE2D_MODELS.length})
+            </span>
+            {onBrowseLive2dZip && (
+              <button type="button" className="kv-chip-btn on" onClick={onBrowseLive2dZip}>
+                <DownloadIcon size={11} /> <span>Import .zip</span>
+              </button>
+            )}
+          </div>
+          <div className="kv-hub-list">
+            {BUILTIN_LIVE2D_MODELS.filter((m) => {
+              const q = search.trim().toLowerCase();
+              if (!q) return true;
+              return (
+                m.name.toLowerCase().includes(q) ||
+                m.archetype.toLowerCase().includes(q) ||
+                m.physicsLabel.toLowerCase().includes(q)
+              );
+            }).map((m) => (
+              <div className="kv-hub-row" key={m.id} data-kind="live2d">
+                <div className="kv-hub-main">
+                  <div className="kv-hub-title">
+                    <span className="kv-model-name">{m.name}</span>
+                    <span className="kv-tag mono">Live2D</span>
+                    <span className="kv-tag accent">VTube Studio</span>
+                  </div>
+                  <span className="kv-model-desc">
+                    {m.archetype} · {m.physicsLabel} · {m.license}
+                  </span>
+                  <div className="kv-hub-meta">
+                    <span className="mono">{m.sizeLabel}</span>
+                    {m.expressionCount > 0 && (
+                      <span className="mono">{m.expressionCount} .exp3</span>
+                    )}
+                  </div>
+                </div>
+                <div className="kv-hub-actions">
+                  <button
+                    type="button"
+                    className="kv-chip-btn on"
+                    onClick={() => onLoadLive2d(m)}
+                  >
+                    <SparklesIcon size={11} /> <span>Wear</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>

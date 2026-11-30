@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type {
   AvatarAccessory,
   AvatarAppearance,
@@ -12,6 +13,11 @@ import type {
 } from '../types';
 import { AVATAR_PRESETS, shadeHex } from '../character/avatarAppearance';
 import { ILLUSTRATED_PORTRAITS, type CharacterPersona } from '../studio/characterPersonas';
+import {
+  BUILTIN_LIVE2D_MODELS,
+  type BuiltInLive2DModel,
+  type LoadedLive2DExpression,
+} from '../studio/live2dCatalog';
 import { BUILTIN_VRM_MODELS, type BuiltInVrmModel } from '../studio/vrmCatalog';
 import { CubeIcon, SparklesIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
@@ -20,6 +26,20 @@ interface AvatarPanelProps {
   onSelectMode: (mode: AvatarMode) => void;
   appearance: AvatarAppearance;
   onChangeAppearance: (next: AvatarAppearance) => void;
+  activeLive2dId: string | null;
+  live2dModelName: string | null;
+  live2dError: string | null;
+  live2dPersisted: boolean;
+  live2dLoadingLabel: string | null;
+  live2dExpressions: LoadedLive2DExpression[];
+  activeLive2dExpressionId: string | null;
+  live2dPhysicsCount: number;
+  onSelectBuiltInLive2d: (model: BuiltInLive2DModel) => void;
+  onBrowseLive2dZip: () => void;
+  onBrowseLive2dFolder: () => void;
+  onLoadLive2dUrl: (url: string) => void;
+  onResetLive2d: () => void;
+  onSelectLive2dExpression: (id: string | null) => void;
   activeVrmId: string | null;
   vrmModelName: string | null;
   vrmError: string | null;
@@ -105,6 +125,20 @@ export function AvatarPanel({
   onSelectMode,
   appearance,
   onChangeAppearance,
+  activeLive2dId,
+  live2dModelName,
+  live2dError,
+  live2dPersisted,
+  live2dLoadingLabel,
+  live2dExpressions,
+  activeLive2dExpressionId,
+  live2dPhysicsCount,
+  onSelectBuiltInLive2d,
+  onBrowseLive2dZip,
+  onBrowseLive2dFolder,
+  onLoadLive2dUrl,
+  onResetLive2d,
+  onSelectLive2dExpression,
   activeVrmId,
   vrmModelName,
   vrmError,
@@ -128,6 +162,7 @@ export function AvatarPanel({
   onChangeTuning,
   onTriggerMotion,
 }: AvatarPanelProps) {
+  const [customModel3Url, setCustomModel3Url] = useState('');
   const physicsStrength = trackingTuning.physicsStrength ?? 1.25;
   const windStrength = trackingTuning.windStrength ?? 0.35;
   const idleMotion = trackingTuning.idleMotion ?? 1.0;
@@ -139,6 +174,15 @@ export function AvatarPanel({
       <div className="kv-section">
         <span className="kv-label">Render Engine</span>
         <div className="kv-seg" role="group" aria-label="Avatar mode">
+          <button
+            type="button"
+            className={`kv-seg-btn ${avatarMode === 'live2d' ? 'active' : ''}`}
+            onClick={() => onSelectMode('live2d')}
+            title="VTube Studio / Live2D Cubism (.model3.json + .moc3)"
+          >
+            <SparklesIcon size={12} />
+            <span>Live2D</span>
+          </button>
           <button
             type="button"
             className={`kv-seg-btn ${avatarMode === 'vrm' ? 'active' : ''}`}
@@ -271,6 +315,137 @@ export function AvatarPanel({
           </div>
         </div>
       </div>
+
+      {/* VTUBE STUDIO / LIVE2D CUBISM (.model3.json + .moc3 + .vtube.json) */}
+      {avatarMode === 'live2d' && (
+        <>
+          <div className="kv-card kv-stack">
+            <div className="kv-section-head">
+              <span className="kv-label">VTube Studio · Live2D Cubism</span>
+              <span className={`kv-tag ${live2dError ? 'warn' : live2dModelName ? 'ok' : ''}`}>
+                {live2dLoadingLabel
+                  ? 'Loading'
+                  : live2dError
+                    ? 'Error'
+                    : live2dModelName
+                      ? live2dPersisted
+                        ? 'Saved'
+                        : 'Live2D Active'
+                      : 'Idle'}
+              </span>
+            </div>
+            <p className="kv-hint">
+              {live2dLoadingLabel ??
+                (live2dModelName
+                  ? `${live2dModelName}${live2dPhysicsCount > 0 ? ` · ${live2dPhysicsCount} physics chains` : ''}`
+                  : 'Drop any VTube Studio .zip or model folder (.model3.json + .moc3) onto the stage.')}
+            </p>
+            <div className="kv-btn-row">
+              <button
+                type="button"
+                className="kv-btn primary flex-1"
+                onClick={onBrowseLive2dZip}
+                title="Import any VTube Studio / Booth / Nizima .zip archive"
+              >
+                <UploadIcon size={13} />
+                <span>{live2dPersisted ? 'Swap .zip' : 'Load VTube .zip'}</span>
+              </button>
+              <button
+                type="button"
+                className="kv-btn"
+                onClick={onBrowseLive2dFolder}
+                title="Select an unzipped VTube Studio character folder"
+              >
+                <span>Folder</span>
+              </button>
+              {live2dPersisted && (
+                <button type="button" className="kv-btn" onClick={onResetLive2d}>
+                  Reset
+                </button>
+              )}
+            </div>
+            <div className="kv-btn-row">
+              <input
+                type="url"
+                className="kv-input flex-1"
+                placeholder="https://…/Model.model3.json"
+                aria-label="Live2D model3.json URL"
+                value={customModel3Url}
+                onChange={(e) => setCustomModel3Url(e.target.value)}
+              />
+              <button
+                type="button"
+                className="kv-btn"
+                disabled={!customModel3Url.trim()}
+                onClick={() => {
+                  const trimmed = customModel3Url.trim();
+                  if (!trimmed) return;
+                  onLoadLive2dUrl(trimmed);
+                }}
+              >
+                Load URL
+              </button>
+            </div>
+            {live2dError && <p className="kv-error-text">{live2dError}</p>}
+          </div>
+
+          {live2dExpressions.length > 0 && (
+            <div className="kv-section">
+              <div className="kv-section-head">
+                <span className="kv-label">
+                  Model Expressions ({live2dExpressions.length})
+                </span>
+                {activeLive2dExpressionId && (
+                  <button
+                    type="button"
+                    className="kv-chip-btn"
+                    onClick={() => onSelectLive2dExpression(null)}
+                  >
+                    Neutral
+                  </button>
+                )}
+              </div>
+              <div className="kv-chip-row">
+                {live2dExpressions.map((exp) => (
+                  <button
+                    key={exp.id}
+                    type="button"
+                    className={`kv-chip-btn ${activeLive2dExpressionId === exp.id ? 'on' : ''}`}
+                    onClick={() => onSelectLive2dExpression(exp.id)}
+                  >
+                    {exp.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          <div className="kv-section">
+            <span className="kv-label">
+              Built-In Live2D Cubism Rigs ({BUILTIN_LIVE2D_MODELS.length})
+            </span>
+            <div className="kv-model-grid cols-2">
+              {BUILTIN_LIVE2D_MODELS.map((model) => (
+                <button
+                  key={model.id}
+                  type="button"
+                  className={`kv-model-card ${activeLive2dId === model.id ? 'active' : ''}`}
+                  onClick={() => onSelectBuiltInLive2d(model)}
+                  title={`${model.name} (${model.license} · ${model.sizeLabel})`}
+                >
+                  <div className="kv-model-top">
+                    <span className="kv-model-name">{model.name}</span>
+                    <span className="kv-tag mono">Live2D</span>
+                  </div>
+                  <span className="kv-model-desc">
+                    {model.archetype} · {model.sizeLabel}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       {/* REAL 3D VRM AVATAR LIBRARY & UPLOAD */}
       {avatarMode === 'vrm' && (

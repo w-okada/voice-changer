@@ -20,6 +20,8 @@ interface PersonasPanelProps {
   onTriggerMotion: (preset: MotionPresetId) => void;
   onBrowseVrm: () => void;
   onBrowsePng: () => void;
+  onBrowseLive2dZip?: () => void;
+  live2dLoadingLabel?: string | null;
 }
 
 const QUICK_MOTIONS: { id: MotionPresetId; label: string }[] = [
@@ -46,6 +48,8 @@ export function PersonasPanel({
   onTriggerMotion,
   onBrowseVrm,
   onBrowsePng,
+  onBrowseLive2dZip,
+  live2dLoadingLabel,
 }: PersonasPanelProps) {
   const animePersonas = CHARACTER_PERSONAS.filter((p) => p.group === 'anime');
   const activePersona =
@@ -74,6 +78,15 @@ export function PersonasPanel({
           )}
         </div>
         <div className="kv-seg subtle" role="group" aria-label="Stage render mode">
+          <button
+            type="button"
+            className={`kv-seg-btn ${avatarMode === 'live2d' ? 'active' : ''}`}
+            onClick={() => onSelectAvatarMode('live2d')}
+            title="VTube Studio / Live2D Cubism (.model3.json + .moc3)"
+          >
+            <SparklesIcon size={12} />
+            <span>Live2D</span>
+          </button>
           <button
             type="button"
             className={`kv-seg-btn ${avatarMode === 'vrm' ? 'active' : ''}`}
@@ -134,7 +147,13 @@ export function PersonasPanel({
                     <img src={persona.portraitUrl} alt={persona.name} loading="lazy" />
                   )}
                   <span className="kv-cast-pitch mono">
-                    {avatarMode === 'vrm' ? '3D' : avatarMode === 'png' ? '2.5D' : '2D'}
+                    {avatarMode === 'live2d'
+                      ? 'L2D'
+                      : avatarMode === 'vrm'
+                        ? '3D'
+                        : avatarMode === 'png'
+                          ? '2.5D'
+                          : '2D'}
                   </span>
                 </div>
                 <div className="kv-cast-caption">
@@ -157,18 +176,22 @@ export function PersonasPanel({
             <span className="kv-active-name">{activePersona.name}</span>
             <span className="kv-active-sub">
               {activePersona.series} ·{' '}
-              {avatarMode === 'vrm'
-                ? '3D VRM Rig'
-                : avatarMode === 'png'
-                  ? '2.5D Physics Rig'
-                  : 'Vector Physics Rig'}
+              {avatarMode === 'live2d'
+                ? 'VTube Live2D Rig'
+                : avatarMode === 'vrm'
+                  ? '3D VRM Rig'
+                  : avatarMode === 'png'
+                    ? '2.5D Physics Rig'
+                    : 'Vector Physics Rig'}
             </span>
           </div>
           <span className="kv-tag mono">
             {activeDsp?.badge ?? `${activePersona.recommendedPitch} st`}
           </span>
         </div>
-        <p className="kv-active-tagline">{vrmLoadingLabel ?? activePersona.tagline}</p>
+        <p className="kv-active-tagline">
+          {live2dLoadingLabel ?? vrmLoadingLabel ?? activePersona.tagline}
+        </p>
       </div>
 
       {/* Quick Motion Emotes & Spring Physics */}
@@ -278,9 +301,20 @@ export function PersonasPanel({
       <div className="kv-section">
         <span className="kv-label">Bring Your Own Model</span>
         <div className="kv-btn-row">
+          {onBrowseLive2dZip && (
+            <button
+              type="button"
+              className="kv-btn flex-1"
+              onClick={onBrowseLive2dZip}
+              title="Import any VTube Studio / Live2D Cubism .zip archive"
+            >
+              <SparklesIcon size={13} />
+              <span>VTube .zip</span>
+            </button>
+          )}
           <button type="button" className="kv-btn flex-1" onClick={onBrowseVrm}>
             <CubeIcon size={13} />
-            <span>Load .VRM 3D</span>
+            <span>.VRM 3D</span>
           </button>
           <button type="button" className="kv-btn" onClick={onBrowsePng}>
             <UploadIcon size={13} />

@@ -114,6 +114,15 @@ export const MODEL_UPSTREAM_SOURCES: readonly ModelUpstreamSource[] = [
     licenseNote: 'CC0 / VRoid sample license',
     cors: true,
   },
+  {
+    id: 'jsdelivr-live2d-samples',
+    kind: 'jsdelivr',
+    label: 'jsDelivr CDN · Live2D/CubismWebSamples',
+    baseUrl: 'https://cdn.jsdelivr.net/gh/Live2D/CubismWebSamples@develop/Samples/Resources',
+    provides: 'Official Live2D Cubism 3/4/5 (.model3.json + .moc3) VTube Studio-class sample rigs',
+    licenseNote: 'Live2D Free Material License — free for personal & small-scale VTuber use',
+    cors: true,
+  },
 ];
 
 // ---------------------------------------------------------------------------
