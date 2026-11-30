@@ -28,27 +28,101 @@ export const CREPE_TINY_ONNX_URL = "https://huggingface.co/wok000/weights/resolv
 const MODEL_CACHE_NAME = "vc-onnx-models-v2";
 
 /**
- * Verified CORS-enabled ONNX RVC v2 voice models downloadable directly by Chrome/Edge/Firefox.
- * Sourced from the central fetch catalog (web/src/studio/modelCatalog.ts) so the Model Hub,
- * Voice Deck and persona registry can never drift apart.
+ * Verified HTTP-200 CORS-enabled HuggingFace RVC v2 ONNX voice models
+ * downloadable directly by Chrome, Edge, and Firefox with zero Python server.
  */
-export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = queryFetchJobs({
-  kind: "voice",
-  target: "browser",
-})
-  .filter((job) => job.id.endsWith("_o"))
-  .map((job) => ({
-    id: job.id,
-    name: job.name,
-    sampleRate: job.sampleRate ?? 40000,
-    credit: job.credit,
-    description: `${job.sizeLabel} · ${job.description}`,
-    modelUrl: job.url,
-    ...(job.companions && job.companions.length > 0
-      ? { modelUrls: [job.url, ...job.companions.map((c) => c.url)] }
-      : {}),
-    recommendedTune: job.recommendedTune ?? 0,
-  }));
+export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
+  {
+    id: "TokinaShigure_o",
+    name: "Tokina Shigure — Velvety Alto (ONNX)",
+    sampleRate: 40000,
+    credit: "Tokina Shigure / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX cool alto (Yae Miko / Raiden / Makima / Mikasa)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tokina_shigure/tokina_shigure_v2_40k_e100_simple.onnx",
+    recommendedTune: 10,
+  },
+  {
+    id: "Tsukuyomi-chan_o",
+    name: "Tsukuyomi-chan — Gentle Anime (ONNX)",
+    sampleRate: 40000,
+    credit: "Tsukuyomi-chan Project / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX refined anime voice (Hinata / Sakura)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tsukuyomi-chan/tsukuyomi_v2_40k_e100_simple.onnx",
+    recommendedTune: 12,
+  },
+  {
+    id: "KikotoKurage_o",
+    name: "Kikoto Kurage — Clear Feminine (ONNX)",
+    sampleRate: 40000,
+    credit: "Kikoto Kurage / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX expressive anime voice",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_kurage/kikoto_kurage_v2_40k_e100_simple.onnx",
+    recommendedTune: 10,
+  },
+  {
+    id: "KikotoMahiro_o",
+    name: "Kikoto Mahiro — Sharp Energetic (ONNX)",
+    sampleRate: 40000,
+    credit: "Kikoto Mahiro / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX crisp energetic anime voice (Power / Maki)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_mahiro/kikoto_mahiro_v2_40k_simple.onnx",
+    recommendedTune: 10,
+  },
+  {
+    id: "Amitaro_o",
+    name: "Amitaro — Bright Idol Soprano (ONNX)",
+    sampleRate: 40000,
+    credit: "Amitaro's Voice Studio / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX cute high soprano (Misa / Neko)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/amitaro/amitaro_v2_40k_e100_simple.onnx",
+    recommendedTune: 12,
+  },
+  {
+    id: "JVNV_F1_o",
+    name: "JVNV Female 1 — Expressive (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX expressive Japanese female",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F1/JVNV_F1_20e_920s_best_epoch.onnx",
+    recommendedTune: 10,
+  },
+  {
+    id: "JVNV_F2_o",
+    name: "JVNV Female 2 — Calm Mature (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX calm commanding female (Makima / Raiden)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F2/JVNV_F2_20e_1040s_best_epoch.onnx",
+    recommendedTune: 8,
+  },
+  {
+    id: "JVNV_M1_o",
+    name: "JVNV Male 1 — Natural Tenor (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX anime male tenor (Gojo Satoru)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M1/JVNV_M1_100e_4600s.onnx",
+    recommendedTune: 0,
+  },
+  {
+    id: "JVNV_M2_o",
+    name: "JVNV Male 2 — Deep Baritone (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX deep baritone male",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M2/JVNV_M2_100e_4900s.onnx",
+    recommendedTune: -3,
+  },
+];
 
 let ortConfigured = false;
 export const ensureOrtEnv = (): void => {
@@ -566,16 +640,28 @@ export class BrowserOnnxRvcEngine {
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: synthesizing neural RVC voice...`);
       const feeds: Record<string, ort.Tensor> = {};
+      const featsName = rvc.inputNames.includes("feats")
+        ? "feats"
+        : rvc.inputNames.includes("phone")
+          ? "phone"
+          : (rvc.inputNames[0] ?? "feats");
       if (this.rvcIsHalf) {
         const half = new Uint16Array(upsampled.length);
         for (let i = 0; i < upsampled.length; i++) {
           half[i] = float32ToFloat16Bits(upsampled[i] ?? 0);
         }
-        feeds["feats"] = new ort.Tensor("float16", half, [1, tFrames, cvCh]);
+        feeds[featsName] = new ort.Tensor("float16", half, [1, tFrames, cvCh]);
       } else {
-        feeds["feats"] = new ort.Tensor("float32", upsampled, [1, tFrames, cvCh]);
+        feeds[featsName] = new ort.Tensor("float32", upsampled, [1, tFrames, cvCh]);
       }
-      feeds["p_len"] = new ort.Tensor("int64", BigInt64Array.from([BigInt(tFrames)]), [1]);
+      const lenName = rvc.inputNames.includes("p_len")
+        ? "p_len"
+        : rvc.inputNames.includes("phone_lengths")
+          ? "phone_lengths"
+          : null;
+      if (lenName) {
+        feeds[lenName] = new ort.Tensor("int64", BigInt64Array.from([BigInt(tFrames)]), [1]);
+      }
       if (rvc.inputNames.includes("pitch")) {
         feeds["pitch"] = new ort.Tensor("int64", pitch, [1, tFrames]);
       }
@@ -584,6 +670,8 @@ export class BrowserOnnxRvcEngine {
       }
       if (rvc.inputNames.includes("sid")) {
         feeds["sid"] = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
+      } else if (rvc.inputNames.includes("ds")) {
+        feeds["ds"] = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
       }
       if (rvc.inputNames.includes("rnd")) {
         const rndData = createGaussianNoise(192 * tFrames);

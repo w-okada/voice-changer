@@ -1,4 +1,5 @@
 import type { AvatarPresetId } from '../types';
+import type { VrmCharacterStyle } from '../utils/vrmRenderer';
 
 export interface CharacterPersona {
   id: string;
@@ -7,17 +8,17 @@ export interface CharacterPersona {
   series: string;
   group: 'anime' | 'studio';
   avatarPresetId: Exclude<AvatarPresetId, 'custom'>;
-  /** Built-in 3D VRM rig fetched from the Model Hub catalog (see studio/vrmCatalog.ts). */
+  /** Default verified open-source 3D VRM base model ID in BUILTIN_VRM_MODELS. */
   vrmModelId: string;
-  /** True when this persona's voice stack models the Hololive-class stream archetype. */
-  hololiveClass?: boolean;
-  /** Optional bundled 768x768 RGBA illustrated portrait for 1-click PNGTuber mode. */
+  /** Real-time 3D VRM hair/eye/outfit/accessory cosplay styling. */
+  vrmStyle: VrmCharacterStyle;
+  /** Optional bundled 768x768 RGBA illustrated portrait for Cast preview & 2.5D mode. */
   portraitUrl?: string;
-  /** Matching entry in BROWSER_ONNX_MODELS (in-browser neural RVC). */
+  /** Verified HTTP-200 HuggingFace ONNX RVC v2 voice model ID in BROWSER_ONNX_MODELS. */
   onnxModelId: string;
-  /** Matching entry in CURATED_AI_MODELS (local Python RVC server catalog). */
+  /** Matching exact character PyTorch RVC checkpoint in CURATED_AI_MODELS (Local AI Server). */
   serverSampleId?: string;
-  /** Matching entry in VOICE_PRESETS (zero-latency AudioWorklet DSP fallback). */
+  /** Tailored zero-latency AudioWorklet Live DSP preset ID in VOICE_PRESETS. */
   dspPresetId: string;
   recommendedPitch: number;
   accentHex: string;
@@ -26,9 +27,10 @@ export interface CharacterPersona {
 }
 
 /**
- * Unified KageVox Character Personas pairing EasyVtuber avatars (Studio 2D + illustrated
- * PNGTuber portraits) with VoiceChanger models (in-browser ONNX, AudioWorklet DSP, and
- * local PyTorch RVC server models).
+ * Unified KageVox Character Personas pairing real 3D rigged VRM avatars (with
+ * full face tracking, blinking, gaze, lip-sync visemes, and SpringBone hair)
+ * with instant Live DSP voice profiles, verified HTTP-200 Browser ONNX RVC v2
+ * models, and Local AI Server PyTorch RVC models.
  */
 export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
   {
@@ -39,14 +41,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'yae-miko',
     vrmModelId: 'sendagaya-shino',
+    vrmStyle: {
+      hairColor: '#f598b6',
+      hairShade: '#a44a72',
+      eyeColor: '#a855f7',
+      outfitColor: '#b91c1c',
+      rimColor: '#f472b6',
+      accessory: 'fox-ears',
+    },
     portraitUrl: './avatars/yae-miko.webp',
     onnxModelId: 'TokinaShigure_o',
     serverSampleId: 'YaeMiko_RVC',
-    dspPresetId: 'velvet-alto',
+    dspPresetId: 'yae-miko-dsp',
     recommendedPitch: 10,
     accentHex: '#f598b6',
     secondaryHex: '#a855f7',
-    tagline: 'Kitsune shrine maiden · teasing alto neural voice',
+    tagline: '3D VRM kitsune shrine maiden · sakura hair, fox ears & teasing alto voice',
   },
   {
     id: 'makima',
@@ -56,14 +66,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'makima',
     vrmModelId: 'sendagaya-shino',
+    vrmStyle: {
+      hairColor: '#d9655b',
+      hairShade: '#7c2420',
+      eyeColor: '#eab308',
+      outfitColor: '#1f232c',
+      rimColor: '#ef4444',
+      accessory: 'none',
+    },
     portraitUrl: './avatars/makima.webp',
     onnxModelId: 'JVNV_F2_o',
     serverSampleId: 'Makima_RVC',
-    dspPresetId: 'velvet-alto',
+    dspPresetId: 'makima-dsp',
     recommendedPitch: 8,
     accentHex: '#d9655b',
     secondaryHex: '#e8a832',
-    tagline: 'Calm commanding presence · ringed eyes & portrait rig',
+    tagline: '3D VRM coral-red rig · golden gaze & calm commanding alto voice',
   },
   {
     id: 'power',
@@ -73,14 +91,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'power',
     vrmModelId: 'sendagaya-shino',
+    vrmStyle: {
+      hairColor: '#f6c9bc',
+      hairShade: '#b86c60',
+      eyeColor: '#f59e0b',
+      outfitColor: '#1e293b',
+      rimColor: '#ef4444',
+      accessory: 'horns',
+    },
     portraitUrl: './avatars/power.webp',
     onnxModelId: 'KikotoMahiro_o',
     serverSampleId: 'Power_RVC',
-    dspPresetId: 'anime-bright',
+    dspPresetId: 'power-dsp',
     recommendedPitch: 10,
     accentHex: '#f4c4ba',
     secondaryHex: '#dc2626',
-    tagline: 'Chaotic blood fiend · energetic high soprano & portrait rig',
+    tagline: '3D VRM blood-fiend rig · crimson horns & chaotic bright soprano voice',
   },
   {
     id: 'hinata',
@@ -90,14 +116,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'hinata',
     vrmModelId: 'sendagaya-shino',
+    vrmStyle: {
+      hairColor: '#363f6b',
+      hairShade: '#151933',
+      eyeColor: '#d8cef7',
+      outfitColor: '#5c4b7d',
+      rimColor: '#a78bfa',
+      accessory: 'none',
+    },
     portraitUrl: './avatars/hinata.webp',
     onnxModelId: 'Tsukuyomi-chan_o',
     serverSampleId: 'HinataHyuga_RVC',
-    dspPresetId: 'natural-fem',
+    dspPresetId: 'hinata-dsp',
     recommendedPitch: 12,
     accentHex: '#4c5887',
     secondaryHex: '#dcd2f4',
-    tagline: 'Soft gentle shinobi · 48 kHz neural voice & portrait rig',
+    tagline: '3D VRM hime-cut indigo rig · pearl lavender eyes & gentle voice',
   },
   {
     id: 'mikasa',
@@ -107,14 +141,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'mikasa',
     vrmModelId: 'sendagaya-shibu',
+    vrmStyle: {
+      hairColor: '#252936',
+      hairShade: '#0d0f17',
+      eyeColor: '#64748b',
+      outfitColor: '#991b1b',
+      rimColor: '#dc2626',
+      accessory: 'none',
+    },
     portraitUrl: './avatars/mikasa.webp',
     onnxModelId: 'TokinaShigure_o',
     serverSampleId: 'MikasaAckerman_RVC',
-    dspPresetId: 'velvet-alto',
+    dspPresetId: 'mikasa-dsp',
     recommendedPitch: 8,
     accentHex: '#b91c1c',
     secondaryHex: '#64748b',
-    tagline: 'Composed crimson scarf · 48 kHz alto voice & portrait rig',
+    tagline: '3D VRM sleek jet-black bob · crimson accent & composed alto voice',
   },
   {
     id: 'misa',
@@ -124,14 +166,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'misa',
     vrmModelId: 'victoria-rubin',
+    vrmStyle: {
+      hairColor: '#f5d77a',
+      hairShade: '#b5842a',
+      eyeColor: '#a36b4f',
+      outfitColor: '#18141f',
+      rimColor: '#e11d48',
+      accessory: 'none',
+    },
     portraitUrl: './avatars/misa.webp',
     onnxModelId: 'Amitaro_o',
     serverSampleId: 'MisaAmane_RVC',
-    dspPresetId: 'anime-bright',
+    dspPresetId: 'misa-dsp',
     recommendedPitch: 12,
     accentHex: '#f3cf68',
     secondaryHex: '#e11d48',
-    tagline: 'Gothic idol twintails · bright 48 kHz voice & portrait rig',
+    tagline: '3D VRM gothic blonde idol rig · bright soprano voice',
   },
   {
     id: 'raiden',
@@ -141,14 +191,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'raiden',
     vrmModelId: 'sendagaya-shino',
+    vrmStyle: {
+      hairColor: '#5c3c99',
+      hairShade: '#26144d',
+      eyeColor: '#c084fc',
+      outfitColor: '#3b1d6a',
+      rimColor: '#a855f7',
+      accessory: 'none',
+    },
     portraitUrl: './avatars/raiden.webp',
     onnxModelId: 'JVNV_F2_o',
     serverSampleId: 'RaidenShogun_RVC',
-    dspPresetId: 'velvet-alto',
+    dspPresetId: 'raiden-dsp',
     recommendedPitch: 8,
     accentHex: '#8b5cf6',
     secondaryHex: '#c084fc',
-    tagline: 'Electro eternity · regal composed neural voice',
+    tagline: '3D VRM electro-violet rig · regal composed alto voice',
   },
   {
     id: 'maki',
@@ -158,14 +216,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'maki',
     vrmModelId: 'victoria-rubin',
+    vrmStyle: {
+      hairColor: '#2c5e4b',
+      hairShade: '#112a22',
+      eyeColor: '#d97706',
+      outfitColor: '#171c2b',
+      rimColor: '#10b981',
+      accessory: 'glasses',
+    },
     portraitUrl: './avatars/maki.webp',
     onnxModelId: 'KikotoMahiro_o',
     serverSampleId: 'ZeninMaki_RVC',
-    dspPresetId: 'velvet-alto',
+    dspPresetId: 'maki-dsp',
     recommendedPitch: 8,
     accentHex: '#3a755b',
     secondaryHex: '#d97706',
-    tagline: 'Fierce cursed-tool specialist · crisp 48 kHz neural voice',
+    tagline: '3D VRM emerald ponytail rig · glasses & sharp assertive voice',
   },
   {
     id: 'gojo',
@@ -175,14 +241,22 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'anime',
     avatarPresetId: 'gojo',
     vrmModelId: 'avatar-sample-c',
+    vrmStyle: {
+      hairColor: '#eef4ff',
+      hairShade: '#9fb4d4',
+      eyeColor: '#38bdf8',
+      outfitColor: '#141722',
+      rimColor: '#38bdf8',
+      accessory: 'none',
+    },
     portraitUrl: './avatars/gojo.webp',
     onnxModelId: 'JVNV_M1_o',
     serverSampleId: 'GojoSatoru_RVC',
-    dspPresetId: 'studio-clean',
+    dspPresetId: 'gojo-dsp',
     recommendedPitch: 0,
     accentHex: '#38bdf8',
     secondaryHex: '#e8eef7',
-    tagline: 'Six Eyes sorcerer · natural tenor neural voice',
+    tagline: '3D VRM high-collar sorcerer rig · snow-white hair, Six Eyes cyan & tenor voice',
   },
   {
     id: 'sakura',
@@ -191,7 +265,14 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     series: 'KageVox Original',
     group: 'studio',
     avatarPresetId: 'sakura',
-    vrmModelId: 'vivi',
+    vrmModelId: 'avatar-sample-a',
+    vrmStyle: {
+      hairColor: '#ff7eb3',
+      hairShade: '#b83b72',
+      eyeColor: '#a855f7',
+      rimColor: '#ff5c94',
+      accessory: 'none',
+    },
     onnxModelId: 'Tsukuyomi-chan_o',
     dspPresetId: 'natural-fem',
     recommendedPitch: 10,
@@ -206,7 +287,14 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     series: 'KageVox Original',
     group: 'studio',
     avatarPresetId: 'kitsune',
-    vrmModelId: 'vita',
+    vrmModelId: 'sendagaya-shino',
+    vrmStyle: {
+      hairColor: '#f48fb1',
+      hairShade: '#9f3b62',
+      eyeColor: '#ef4444',
+      rimColor: '#f48fb1',
+      accessory: 'fox-ears',
+    },
     onnxModelId: 'KikotoMahiro_o',
     dspPresetId: 'velvet-alto',
     recommendedPitch: 10,
@@ -222,6 +310,13 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'studio',
     avatarPresetId: 'neko',
     vrmModelId: 'vivi',
+    vrmStyle: {
+      hairColor: '#5b8def',
+      hairShade: '#264994',
+      eyeColor: '#f59e0b',
+      rimColor: '#5b8def',
+      accessory: 'none',
+    },
     onnxModelId: 'Amitaro_o',
     dspPresetId: 'anime-bright',
     recommendedPitch: 12,
@@ -236,7 +331,14 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     series: 'KageVox Original',
     group: 'studio',
     avatarPresetId: 'cyber',
-    vrmModelId: 'avatar-sample-b',
+    vrmModelId: 'vita',
+    vrmStyle: {
+      hairColor: '#e2f4ff',
+      hairShade: '#5ea5c7',
+      eyeColor: '#22d3ee',
+      rimColor: '#22d3ee',
+      accessory: 'none',
+    },
     onnxModelId: 'KikotoKurage_o',
     dspPresetId: 'cyber-radio',
     recommendedPitch: 12,
@@ -252,12 +354,19 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     group: 'studio',
     avatarPresetId: 'midnight',
     vrmModelId: 'darkness-shibu',
+    vrmStyle: {
+      hairColor: '#991b1b',
+      hairShade: '#380912',
+      eyeColor: '#ef4444',
+      rimColor: '#ef4444',
+      accessory: 'horns',
+    },
     onnxModelId: 'JVNV_M2_o',
     dspPresetId: 'deep-baritone',
-    recommendedPitch: 8,
+    recommendedPitch: -3,
     accentHex: '#ef4444',
     secondaryHex: '#2d2438',
-    tagline: 'Nocturnal gothic demon · Tokina Shigure ONNX pairing',
+    tagline: 'Nocturnal gothic demon · JVNV Male Baritone ONNX pairing',
   },
 ];
 

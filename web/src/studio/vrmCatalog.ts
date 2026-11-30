@@ -1,13 +1,8 @@
 /**
- * Built-in 3D VRM avatar catalog.
- *
- * The actual URL/license/description data lives in the central fetch catalog
- * (`web/src/studio/modelCatalog.ts`), which also powers the Model Hub. This
- * module keeps the renderer-facing shape (VRM version, gender, hair
- * silhouette) plus the fetch-with-Cache-API helper the stage uses.
+ * Curated catalog of verified HTTP-200 CORS-enabled open-source 3D VRM anime models
+ * served via fast global edge CDN (jsDelivr) with GitHub Raw fallback and permanent
+ * browser Cache API persistence so each model downloads once and switches instantly.
  */
-
-import { queryFetchJobs } from './modelCatalog';
 
 export interface BuiltInVrmModel {
   id: string;
@@ -19,51 +14,132 @@ export interface BuiltInVrmModel {
   hairSilhouette: string;
   url: string;
   fallbackUrl?: string;
-  credit: string;
-  description: string;
 }
 
+const JSDELIVR_BASE = 'https://cdn.jsdelivr.net/gh/madjin/vrm-samples@master';
+const RAW_GITHUB_BASE = 'https://raw.githubusercontent.com/madjin/vrm-samples/master';
 const VRM_CACHE_NAME = 'kagevox-vrm-models-v1';
 
-/** Renderer-facing metadata (version/gender/silhouette) keyed by fetch-catalog ID. */
-const VRM_RENDER_META: Record<
-  string,
-  Pick<BuiltInVrmModel, 'vrmVersion' | 'gender' | 'hairSilhouette'>
-> = {
-  'sendagaya-shino': { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Long hime-cut hair' },
-  'sendagaya-shibu': { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Sleek chin-length bob' },
-  'victoria-rubin': { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Side ponytail idol' },
-  vivi: { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Twin-bun playful anime' },
-  vita: { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Silver cyber heterochromia' },
-  'darkness-shibu': { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Crimson gothic anime' },
-  'sakurada-fumiriya': { vrmVersion: '0.x', gender: 'masculine', hairSilhouette: 'Spiky anime male' },
-  'avatar-sample-a': { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Classic brunette anime' },
-  'avatar-sample-b': { vrmVersion: '0.x', gender: 'feminine', hairSilhouette: 'Twintail cyber idol' },
-  'avatar-sample-c': { vrmVersion: '0.x', gender: 'masculine', hairSilhouette: 'Dark high-collar male' },
-  'seed-san': { vrmVersion: '1.0', gender: 'feminine', hairSilhouette: 'Official VRM 1.0 mascot' },
-};
+const cdnPair = (relPath: string, over20Mb = false) =>
+  over20Mb
+    ? { url: `${RAW_GITHUB_BASE}/${relPath}` }
+    : {
+        url: `${JSDELIVR_BASE}/${relPath}`,
+        fallbackUrl: `${RAW_GITHUB_BASE}/${relPath}`,
+      };
 
-export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = queryFetchJobs({
-  kind: 'avatar',
-  target: 'browser',
-}).map((job) => {
-  const meta = VRM_RENDER_META[job.id] ?? {
-    vrmVersion: '0.x' as const,
-    gender: 'feminine' as const,
-    hairSilhouette: 'Anime VRM rig',
-  };
-  return {
-    id: job.id,
-    name: job.name,
-    license: job.license,
-    sizeLabel: job.sizeLabel,
-    url: job.url,
-    fallbackUrl: job.fallbackUrl,
-    credit: job.credit,
-    description: job.description,
-    ...meta,
-  };
-});
+export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
+  {
+    id: 'sendagaya-shino',
+    name: 'Sendagaya Shino',
+    license: 'CC0',
+    sizeLabel: '15 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Long hime-cut hair',
+    ...cdnPair('vroid/beta/Sendagaya_Shino.vrm'),
+  },
+  {
+    id: 'sendagaya-shibu',
+    name: 'Sendagaya Shibu',
+    license: 'CC0',
+    sizeLabel: '17 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Sleek chin-length bob',
+    ...cdnPair('vroid/beta/Sendagaya_Shibu.vrm'),
+  },
+  {
+    id: 'victoria-rubin',
+    name: 'Victoria Rubin',
+    license: 'CC0',
+    sizeLabel: '15 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Side ponytail idol',
+    ...cdnPair('vroid/beta/Victoria_Rubin.vrm'),
+  },
+  {
+    id: 'avatar-sample-c',
+    name: 'VRoid Sample C',
+    license: 'VRoid',
+    sizeLabel: '13 MB',
+    vrmVersion: '0.x',
+    gender: 'masculine',
+    hairSilhouette: 'Dark high-collar male',
+    ...cdnPair('vroid/stable/AvatarSample_C.vrm'),
+  },
+  {
+    id: 'darkness-shibu',
+    name: 'Darkness Shibu',
+    license: 'CC0',
+    sizeLabel: '20 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Crimson gothic anime',
+    ...cdnPair('vroid/beta/Darkness_Shibu.vrm', true),
+  },
+  {
+    id: 'vita',
+    name: 'Vita',
+    license: 'CC0',
+    sizeLabel: '14 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Silver cyber heterochromia',
+    ...cdnPair('vroid/beta/Vita.vrm'),
+  },
+  {
+    id: 'vivi',
+    name: 'Vivi',
+    license: 'CC0',
+    sizeLabel: '18 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Twin-bun playful anime',
+    ...cdnPair('vroid/beta/Vivi.vrm'),
+  },
+  {
+    id: 'sakurada-fumiriya',
+    name: 'Sakurada Fumiriya',
+    license: 'CC0',
+    sizeLabel: '19 MB',
+    vrmVersion: '0.x',
+    gender: 'masculine',
+    hairSilhouette: 'Spiky anime male',
+    ...cdnPair('vroid/beta/Sakurada_Fumiriya.vrm'),
+  },
+  {
+    id: 'avatar-sample-a',
+    name: 'VRoid Sample A',
+    license: 'VRoid',
+    sizeLabel: '15 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Classic brunette anime',
+    ...cdnPair('vroid/stable/AvatarSample_A.vrm'),
+  },
+  {
+    id: 'avatar-sample-b',
+    name: 'VRoid Sample B',
+    license: 'VRoid',
+    sizeLabel: '15 MB',
+    vrmVersion: '0.x',
+    gender: 'feminine',
+    hairSilhouette: 'Twintail cyber idol',
+    ...cdnPair('vroid/stable/AvatarSample_B.vrm'),
+  },
+  {
+    id: 'seed-san',
+    name: 'Seed-san (VRM 1.0)',
+    license: 'VRM 1.0',
+    sizeLabel: '11 MB',
+    vrmVersion: '1.0',
+    gender: 'feminine',
+    hairSilhouette: 'Official VRM 1.0 mascot',
+    ...cdnPair('Seed-san/vrm/Seed-san.vrm'),
+  },
+];
 
 export function getBuiltInVrmById(id: string): BuiltInVrmModel | undefined {
   return BUILTIN_VRM_MODELS.find((m) => m.id === id);

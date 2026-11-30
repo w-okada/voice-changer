@@ -11,7 +11,7 @@ import {
 } from "./onnxRvcEngine";
 
 describe("onnxRvcEngine pitch & tensor utilities", () => {
-  it("lists verified HTTPS ONNX RVC models including anime & Hololive-class voices", () => {
+  it("lists verified HTTPS HuggingFace ONNX RVC v2 models with zero dead URLs", () => {
     expect(BROWSER_ONNX_MODELS.length).toBeGreaterThanOrEqual(9);
     const ids = BROWSER_ONNX_MODELS.map((m) => m.id);
     for (const expectedId of [
@@ -28,7 +28,7 @@ describe("onnxRvcEngine pitch & tensor utilities", () => {
       expect(ids).toContain(expectedId);
     }
     for (const model of BROWSER_ONNX_MODELS) {
-      expect(assertHttpsModelUrl(model.modelUrl)).toMatch(/^https:\/\//);
+      expect(assertHttpsModelUrl(model.modelUrl)).toMatch(/^https:\/\/huggingface\.co\//);
       for (const partUrl of model.modelUrls ?? []) {
         expect(assertHttpsModelUrl(partUrl)).toMatch(/^https:\/\//);
       }

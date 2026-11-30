@@ -62,15 +62,15 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const initialPreset =
     VOICE_PRESETS.find((p) => p.id === options?.initialDspPresetId) ?? VOICE_PRESETS[0];
 
-  const [mode, setModeState] = useState<EngineMode>('onnx');
+  const [mode, setModeState] = useState<EngineMode>('browser');
   const [source, setSource] = useState<AudioSourceKind>('mic');
   const [params, setParams] = useState<DSPParams>(initialPreset?.params ?? DEFAULT_DSP_PARAMS);
   const [activePresetId, setActivePresetId] = useState<string>(
-    initialPreset?.id ?? 'natural-fem',
+    initialPreset?.id ?? 'yae-miko-dsp',
   );
   const [presetQuery, setPresetQuery] = useState<string>('');
 
-  const [monitorEnabled, setMonitorEnabled] = useState<boolean>(false);
+  const [monitorEnabled, setMonitorEnabled] = useState<boolean>(true);
   const [monitorVolume, setMonitorVolume] = useState<number>(1.0);
   const [echoCancellation, setEchoCancellation] = useState<boolean>(true);
   const [noiseSuppression, setNoiseSuppression] = useState<boolean>(false);
@@ -127,7 +127,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
 
   // Browser Neural ONNX RVC State
   const [selectedOnnxId, setSelectedOnnxId] = useState<string>(
-    options?.initialOnnxModelId ?? 'YaeMiko_RVC',
+    options?.initialOnnxModelId ?? 'TokinaShigure_o',
   );
   const [onnxCustomName, setOnnxCustomName] = useState<string>('');
   const [contentVecReady, setContentVecReady] = useState<boolean>(false);
@@ -136,7 +136,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const [onnxPitchMethod, setOnnxPitchMethod] = useState<PitchMethod>('yin');
   const [onnxTune, setOnnxTune] = useState<number>(options?.initialOnnxTune ?? 10);
   const [onnxStatus, setOnnxStatus] = useState<string>(
-    'Pick a Persona or anime model and click Convert Voice — ContentVec & ONNX weights cache locally in your browser.',
+    'Pick a verified HuggingFace ONNX voice and record or click Convert & Sync — weights cache locally in your browser.',
   );
   const [onnxBusy, setOnnxBusy] = useState<boolean>(false);
   const [onnxResultUrl, setOnnxResultUrl] = useState<string | null>(null);
@@ -153,9 +153,13 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const serverClientRef = useRef<VCServerClient | null>(null);
   const recordedUrlRef = useRef<string | null>(null);
   const exportedUrlRef = useRef<string | null>(null);
+  const initialParamsRef = useRef<DSPParams>(initialPreset?.params ?? DEFAULT_DSP_PARAMS);
+  const runOnnxConvertRef = useRef<
+    ((overrideBuffer?: AudioBuffer, autoPlayOnAvatar?: boolean) => Promise<void>) | null
+  >(null);
 
   useEffect(() => {
-    const engine = new BrowserVoiceEngine(VOICE_PRESETS[0]?.params ?? DEFAULT_DSP_PARAMS, {
+    const engine = new BrowserVoiceEngine(initialParamsRef.current, {
       onTelemetry: (snap) => setTelemetry(snap),
       onClipStateChange: (playing) => {
         setClipPlaying(playing);
@@ -272,9 +276,49 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       setSource(nextSource);
       const autoMonitor = nextSource !== 'mic' ? true : monitorEnabled;
       setMonitorEnabled(autoMonitor);
-      engineRef.current?.setMonitor(autoMonitor, monitorVolume);
+      const engine = engineRef.current;
+      engine?.setMonitor(autoMonitor, monitorVolume);
+      // If Live DSP / Server bridge is already running, smoothly hot-switch to the new source
+      if (telemetry.running && engine && mode !== 'onnx') {
+        if (nextSource === 'file' && !engine.getUploadedBuffer()) return;
+        setErrorMsg(null);
+        void (async () => {
+          try {
+            if (nextSource === 'mic') onBeforeMicStartRef.current?.();
+            let serverConvert;
+            if (mode === 'server' && serverClientRef.current) {
+              const client = serverClientRef.current;
+              serverConvert = (pcm: ArrayBuffer) => client.convertVoicePcm16(pcm);
+            }
+            engine.updateParams(params);
+            await engine.start({
+              mode,
+              source: nextSource,
+              deviceId: selectedMicId || undefined,
+              echoCancellation,
+              noiseSuppression,
+              serverConvert,
+              monitorEnabled: autoMonitor,
+              monitorVolume,
+            });
+            setAnalysers({ input: engine.inputAnalyser, output: engine.outputAnalyser });
+            setOutputStream(engine.getOutputStream());
+          } catch (err) {
+            setErrorMsg(err instanceof Error ? err.message : String(err));
+          }
+        })();
+      }
     },
-    [monitorEnabled, monitorVolume],
+    [
+      echoCancellation,
+      mode,
+      monitorEnabled,
+      monitorVolume,
+      noiseSuppression,
+      params,
+      selectedMicId,
+      telemetry.running,
+    ],
   );
 
   const setMonitor = useCallback(
@@ -360,13 +404,19 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
         mediaStreamRef.current = null;
         const blob = new Blob(mediaChunksRef.current, { type: rec.mimeType || 'audio/webm' });
         const file = new File([blob], 'mic-phrase.webm', { type: blob.type });
-        void engineRef.current?.decodeUploadedFile(file).then(({ duration }) => {
-          setUploadedName('Recorded Mic Speech');
-          setUploadedDuration(duration);
-          setOnnxStatus(
-            `Captured ${duration.toFixed(1)}s mic speech — click Convert Voice with Neural ONNX.`,
-          );
-        });
+        void engineRef.current
+          ?.decodeUploadedFile(file)
+          .then(({ buffer, duration }) => {
+            setUploadedName('Recorded Mic Speech');
+            setUploadedDuration(duration);
+            setOnnxStatus(`Captured ${duration.toFixed(1)}s mic speech — converting with Neural ONNX...`);
+            return runOnnxConvertRef.current?.(buffer, true);
+          })
+          .catch((decodeErr) => {
+            setErrorMsg(
+              `Could not decode recorded mic audio: ${decodeErr instanceof Error ? decodeErr.message : String(decodeErr)}`,
+            );
+          });
       };
       rec.start();
       setOnnxMicRecording(true);
@@ -471,6 +521,38 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     [crepeReady, monitorVolume, onnxCustomName, onnxPitchMethod, onnxTune, selectedOnnxId, source],
   );
 
+  useEffect(() => {
+    runOnnxConvertRef.current = handleRunOnnxConvert;
+  }, [handleRunOnnxConvert]);
+
+  const handleQuickTestVoice = useCallback(async () => {
+    const engine = engineRef.current;
+    if (!engine) return;
+    setErrorMsg(null);
+    if (telemetry.running && source === 'sample') {
+      await engine.stop();
+      setAnalysers({ input: null, output: null });
+      setOutputStream(null);
+      return;
+    }
+    setModeState('browser');
+    setSource('sample');
+    setMonitorEnabled(true);
+    try {
+      engine.updateParams({ ...params, bypass: false });
+      await engine.start({
+        mode: 'browser',
+        source: 'sample',
+        monitorEnabled: true,
+        monitorVolume: Math.max(monitorVolume, 0.85),
+      });
+      setAnalysers({ input: engine.inputAnalyser, output: engine.outputAnalyser });
+      setOutputStream(engine.getOutputStream());
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    }
+  }, [monitorVolume, params, source, telemetry.running]);
+
   const handleToggleStart = useCallback(async () => {
     const engine = engineRef.current;
     if (!engine) return;
@@ -517,6 +599,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
         serverConvert = (pcm: ArrayBuffer) => client.convertVoicePcm16(pcm);
       }
 
+      engine.updateParams(params);
       await engine.start({
         mode,
         source,
@@ -543,6 +626,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     monitorEnabled,
     monitorVolume,
     noiseSuppression,
+    params,
     recording,
     refreshMics,
     selectedMicId,
@@ -1014,6 +1098,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     hasOnnxClip,
     // Actions
     applyPersonaVoice,
+    handleQuickTestVoice,
     handleToggleStart,
     handleToggleRecord,
     handleFileUpload,

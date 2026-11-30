@@ -94,13 +94,14 @@ const generateSynthesizedVocalSample = (sampleRate: number): AudioBuffer => {
       }
       sample += (Math.sin(phase * h) / (1 + 0.14 * h)) * resonance;
     }
-    data[i] = clamp(sample * 0.12 * pause, -0.85, 0.85);
+    data[i] = clamp(sample * 0.22 * pause, -0.88, 0.88);
   }
   return buffer;
 };
 
 export class BrowserVoiceEngine {
   private ctx: AudioContext | null = null;
+  private workletLoadedCtx: AudioContext | null = null;
   private sourceNode: AudioNode | null = null;
   private micStream: MediaStream | null = null;
   private fileSourceNode: AudioBufferSourceNode | null = null;
@@ -460,34 +461,44 @@ export class BrowserVoiceEngine {
     comp.ratio.value = 3.2;
     this.compNode = comp;
 
-    let processorNode: AudioNode;
+    let processorNode: AudioNode | null = null;
     if (typeof ctx.audioWorklet !== "undefined") {
-      const moduleUrl = createWorkletModuleUrl();
       try {
-        await ctx.audioWorklet.addModule(moduleUrl);
-      } finally {
-        URL.revokeObjectURL(moduleUrl);
-      }
-      const worklet = new AudioWorkletNode(ctx, WORKLET_PROCESSOR_NAME, {
-        numberOfInputs: 1,
-        numberOfOutputs: 1,
-        outputChannelCount: [1],
-      });
-      worklet.port.onmessage = (ev: MessageEvent) => {
-        if (ev.data?.type === "meters") {
-          this.telemetry.inPeak = ev.data.inPeak ?? 0;
-          this.telemetry.outPeak = ev.data.outPeak ?? 0;
-          this.emitTelemetry();
-        } else if (ev.data?.type === "record-chunk" && this.recording && ev.data.samples instanceof ArrayBuffer) {
-          this.recordedChunks.push(new Float32Array(ev.data.samples));
+        if (this.workletLoadedCtx !== ctx) {
+          const moduleUrl = createWorkletModuleUrl();
+          try {
+            await ctx.audioWorklet.addModule(moduleUrl);
+            this.workletLoadedCtx = ctx;
+          } finally {
+            URL.revokeObjectURL(moduleUrl);
+          }
         }
-      };
-      worklet.port.postMessage({ type: "set-recording", recording: this.recording });
-      this.workletNode = worklet;
-      processorNode = worklet;
-      this.telemetry.engineKind = "AudioWorklet";
-      this.updateParams(this.params);
-    } else {
+        const worklet = new AudioWorkletNode(ctx, WORKLET_PROCESSOR_NAME, {
+          numberOfInputs: 1,
+          numberOfOutputs: 1,
+          outputChannelCount: [1],
+        });
+        worklet.port.onmessage = (ev: MessageEvent) => {
+          if (ev.data?.type === "meters") {
+            this.telemetry.inPeak = ev.data.inPeak ?? 0;
+            this.telemetry.outPeak = ev.data.outPeak ?? 0;
+            this.emitTelemetry();
+          } else if (ev.data?.type === "record-chunk" && this.recording && ev.data.samples instanceof ArrayBuffer) {
+            this.recordedChunks.push(new Float32Array(ev.data.samples));
+          }
+        };
+        worklet.port.postMessage({ type: "set-recording", recording: this.recording });
+        this.workletNode = worklet;
+        processorNode = worklet;
+        this.telemetry.engineKind = "AudioWorklet";
+        this.updateParams(this.params);
+      } catch (workletErr) {
+        console.warn("VoiceEngine: AudioWorklet unavailable, falling back to ScriptProcessor:", workletErr);
+        processorNode = null;
+      }
+    }
+
+    if (!processorNode) {
       const block = ctx.createScriptProcessor(2048, 1, 1);
       const proc = new VoiceProcessor(ctx.sampleRate);
       this.fallbackProc = proc;
@@ -664,6 +675,7 @@ export class BrowserVoiceEngine {
     if (this.ctx && this.ctx.state !== "closed") {
       await this.ctx.close();
       this.ctx = null;
+      this.workletLoadedCtx = null;
     }
   }
 

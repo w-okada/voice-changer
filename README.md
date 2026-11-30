@@ -11,12 +11,12 @@
 
 Running a live VTuber avatar and an AI voice changer used to mean juggling two separate apps, duplicate microphone captures, mismatched character setups, and tangled OBS audio/video routing. **KageVox** fuses both projects into a single studio with deep integration:
 
-- **Paired Anime Personas (Avatar + Voice Sync):** Switching a persona updates your **VTuber Avatar** (Studio 2D rig or bundled 768×768 transparent illustrated PNGTuber portrait) **and** your **Voice Changer preset** (in-browser Neural ONNX model, recommended pitch tune, AudioWorklet DSP fallback, and RVC catalog match) in one click. Toggle **Link Avatar & Voice** off anytime to mix and match freely.
-- **Converted-Voice Lip-Sync & HD Recording:** Your converted voice output (Live AudioWorklet DSP, Local AI Server Bridge, or Browser Neural ONNX playback) automatically feeds the VTuber mouth lip-sync envelope across **all three avatar renderers** (`Studio 2D HD`, `PNGTuber HD`, and `VRM 3D HD`) and muxes directly into `1024×1024` `.webm` stage recordings—with zero double-microphone contention.
+- **Paired Anime Personas (3D VRM Avatar + Voice Sync):** Switching a persona updates your **real 3D rigged VRM VTuber model** (live blinking, eye gaze, MediaPipe + Kalidokit 3D head/neck/spine tracking, SpringBone hair physics, emotions, and real-time hair/eye/outfit cosplay styling — plus optional 2.5D portraits) **and** your **Voice Changer preset** (custom Live DSP AudioWorklet profile, verified Hugging Face Neural ONNX model, and exact Local AI Server RVC checkpoint) in one click. Toggle **Voice Linked** off anytime to mix and match freely.
+- **Converted-Voice Lip-Sync & HD Recording:** Your converted voice output (Live AudioWorklet DSP, Browser Neural ONNX playback, or Local AI Server Bridge) automatically drives the 3D VTuber's viseme lip-sync (`aa`/`ih`/`ou`/`ee`/`oh`) across **all three avatar renderers** (`VRM 3D`, `2.5D Art`, and `Vector`) and muxes directly into `1024×1024` `.webm` stage recordings—with zero double-microphone contention.
 - **Unified Web Studio (`web/` -> `docs/`):**
-  - **Studio View:** 3-column VTuber broadcast stage (`1024×1024` HD), 8-tab control dock (`Personas`, `Voice`, `Avatar`, `Face`, `Stage`, `Layers`, `Scenes`, `Setup`), and Live Inspector with a real-time Dry/Wet Voice Oscilloscope.
-  - **Voice Deck View:** Full-width Voice Changer rack (14 in-browser ONNX models, 8 DSP presets + 8 sliders, local AI Server Bridge, Soundboard, RVC `.zip` slot installer, and server-to-browser `.onnx` export) paired with a live floating **Mini Avatar PiP**.
-  - **OBS Ready:** Frameless **Pop-Out OBS Stage** (`KageVox — OBS Stage`), clean Browser Source URLs (`?clean=1&bg=green&avatar=yae-miko`), Chroma Key backdrops, drag-and-drop `.vrm`/`.png` loading, and unified Avatar+Voice Scene Profiles.
+  - **Studio View:** Clean 3-zone obsidian studio with Left Rail (`Cast` / `Look` / `Stage` / `Setup`), Center `1024×1024` 3D VRM stage + zero-overflow bottom dock, and Right Rail Live Voice Changer Rack with real-time Dry/Wet Oscilloscope and 1-click **Test** voice preview.
+  - **Voice Lab View:** Full-width Voice Changer rack (17 Live DSP presets including all 9 anime profiles, 9 verified zero-install Hugging Face Neural ONNX RVC v2 models, local AI Server Bridge, Soundboard, RVC `.zip` slot installer, and server-to-browser `.onnx` export) paired with a live floating **Mini Avatar PiP**.
+  - **OBS Ready:** Frameless **Pop-Out OBS Stage** (`KageVox — OBS Stage`), clean Browser Source URLs (`?clean=1&bg=green&avatar=yae-miko`), Chroma Key backdrops, 11 built-in CC0/VRoid 3D `.vrm` rigs, drag-and-drop `.vrm`/`.png` loading, and unified Avatar+Voice Scene Profiles.
 - **Unified Desktop & Local GPU Suite (`server/` + `desktop/`):**
   - **Local AI Voice Server (`server/`):** Full PyTorch/ONNX/DirectML/CUDA real-time voice conversion (RVC v1/v2, MMVC, so-vits-svc, DDSP-SVC, Beatrice, LLVC) on `http://127.0.0.1:18888`, now also serving the unified **KageVox Web Studio directly at `http://127.0.0.1:18888/studio/`** (zero CORS flags required!).
   - **EasyVtuber Desktop Engine (`desktop/`):** Local Talking Head Anime 3/4 + `ezvtuber-rt` (TensorRT / ONNX DirectML / OpenVINO / CUDA) with wxPython Studio Launcher GUI, VMC/iFacialMocap/OpenSeeFace/Webcam tracking, OBS Virtual Camera, Spout2, and MJPEG Live Receiver (`http://127.0.0.1:8000/`).
@@ -51,51 +51,19 @@ so the CLI and the UI can never drift apart.
 # See everything in the catalog (id · kind · size · name)
 node scripts/fetch_models.mjs --list
 
-# Grab only the Hololive-class voices, straight into models/
-node scripts/fetch_models.mjs --hololive-class
+| Persona | Series | Default 3D VRM Rig | Live DSP Voice | Browser Neural ONNX (HF) | Local Server RVC |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **Yae Miko** | Genshin Impact | `Sendagaya Shino` (3D VRM + Fox Ears) | `+4.5 st` | `TokinaShigure_o` (40 kHz) | `YaeMiko_RVC` |
+| **Makima** | Chainsaw Man | `Sendagaya Shino` (3D VRM) | `+3.0 st` | `JVNV_F2_o` (40 kHz) | `Makima_RVC` |
+| **Power** | Chainsaw Man | `Sendagaya Shino` (3D VRM + Horns) | `+6.0 st` | `KikotoMahiro_o` (40 kHz) | `Power_RVC` |
+| **Hinata Hyuga** | Naruto | `Sendagaya Shino` (3D VRM) | `+5.0 st` | `Tsukuyomi-chan_o` (40 kHz) | `HinataHyuga_RVC` |
+| **Mikasa Ackerman** | Attack on Titan | `Sendagaya Shibu` (3D Bob VRM) | `+2.5 st` | `TokinaShigure_o` (40 kHz) | `MikasaAckerman_RVC` |
+| **Misa Amane** | Death Note | `Victoria Rubin` (3D Idol VRM) | `+6.5 st` | `Amitaro_o` (40 kHz) | `MisaAmane_RVC` |
+| **Raiden Shogun** | Genshin Impact | `Sendagaya Shino` (3D VRM) | `+2.0 st` | `JVNV_F2_o` (40 kHz) | `RaidenShogun_RVC` |
+| **Zenin Maki** | Jujutsu Kaisen | `Victoria Rubin` (3D VRM + Glasses) | `+3.5 st` | `KikotoMahiro_o` (40 kHz) | `ZeninMaki_RVC` |
+| **Gojo Satoru** | Jujutsu Kaisen | `VRoid Sample C` (3D Male VRM) | `-1.5 st` | `JVNV_M1_o` (40 kHz) | `GojoSatoru_RVC` |
 
-# Pick specific models / a folder / just verify links
-node scripts/fetch_models.mjs --id GawrGura_RVC --id CeresFauna_RVC
-node scripts/fetch_models.mjs --kind avatar --out models/vrm
-node scripts/fetch_models.mjs --check          # HTTP probe only, downloads nothing
-```
-
-Or through npm shortcuts at the repo root: `npm run fetch:models`,
-`npm run fetch:models:check`, `npm run fetch:models:hololive`, `npm run fetch:models:vrm`.
-
-Files land in `models/<kind>/` (git-ignored). If your network blocks a CDN, the
-script transparently retries GitHub-hosted assets through `api.github.com`. On
-Linux/macOS where Node cannot see the system CA store, run with
-`NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`.
-
----
-
-## Curated Paired Anime Personas
-
-Every persona is a complete stack: a 3D VRM rig, an illustrated PNG portrait, an
-in-browser ONNX voice, a 20-preset DSP fallback, and a local-server RVC pack.
-
-| Persona | Series | 3D VRM Rig | PNG Portrait | Browser ONNX | Server RVC | Rec. Pitch |
-| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
-| **Yae Miko** | Genshin Impact | `sendagaya-shino` | `yae-miko.webp` | `TokinaShigure_o` | `YaeMiko_RVC` (40 kHz) | `+10 st` |
-| **Makima** | Chainsaw Man | `sendagaya-shino` | `makima.webp` | `JVNV_F2_o` | `Makima_RVC` (40 kHz) | `+8 st` |
-| **Power** | Chainsaw Man | `sendagaya-shino` | `power.webp` | `KikotoMahiro_o` | `Power_RVC` (40 kHz) | `+10 st` |
-| **Hinata Hyuga** | Naruto | `sendagaya-shino` | `hinata.webp` | `Tsukuyomi-chan_o` | `HinataHyuga_RVC` (48 kHz) | `+12 st` |
-| **Mikasa Ackerman** | Attack on Titan | `sendagaya-shibu` | `mikasa.webp` | `TokinaShigure_o` | `MikasaAckerman_RVC` (48 kHz) | `+8 st` |
-| **Misa Amane** | Death Note | `victoria-rubin` | `misa.webp` | `Amitaro_o` | `MisaAmane_RVC` (48 kHz) | `+12 st` |
-| **Raiden Shogun** | Genshin Impact | `sendagaya-shino` | `raiden.webp` | `JVNV_F2_o` | `RaidenShogun_RVC` (40 kHz) | `+8 st` |
-| **Zenin Maki** | Jujutsu Kaisen | `victoria-rubin` | `maki.webp` | `KikotoMahiro_o` | `ZeninMaki_RVC` (48 kHz) | `+8 st` |
-| **Gojo Satoru** | Jujutsu Kaisen | `avatar-sample-c` | `gojo.webp` | `JVNV_M1_o` | `GojoSatoru_RVC` (40 kHz) | `0 st` |
-
-Plus **5 KageVox Studio Originals** — `Sakura` (`vivi`), `Kitsune` (`vita`),
-`Neko` (`vivi`), `Cyber` (`avatar-sample-b`), `Midnight` (`darkness-shibu`) — each
-paired with a catalog-backed ONNX voice and a Hololive-idol-flavoured DSP preset,
-plus full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
-
-**Hololive-class coverage:** Gawr Gura and Ceres Fauna RVC packs are installable
-into the local AI server, and four DSP presets (`hololive-idol-bright`,
-`hololive-healer-soft`, `hololive-genki-host`, `hololive-cool-diva`) plus the
-idol-tuned Originals give a stream-ready agency-talent sound with no downloads.
+Plus **11 built-in CC0 / VRoid / VRM 1.0 3D avatar rigs**, **5 KageVox Studio Originals** (`Sakura`, `Kitsune`, `Neko`, `Cyber`, `Midnight`), and full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
 
 ---
 

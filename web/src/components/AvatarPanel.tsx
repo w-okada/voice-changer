@@ -10,6 +10,7 @@ import type {
 } from '../types';
 import { AVATAR_PRESETS, shadeHex } from '../character/avatarAppearance';
 import { ILLUSTRATED_PORTRAITS, type CharacterPersona } from '../studio/characterPersonas';
+import { BUILTIN_VRM_MODELS, type BuiltInVrmModel } from '../studio/vrmCatalog';
 import { CubeIcon, SparklesIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
 interface AvatarPanelProps {
@@ -17,11 +18,16 @@ interface AvatarPanelProps {
   onSelectMode: (mode: AvatarMode) => void;
   appearance: AvatarAppearance;
   onChangeAppearance: (next: AvatarAppearance) => void;
+  activeVrmId: string | null;
   vrmModelName: string | null;
   vrmLoadingLabel?: string | null;
   activeVrmId?: string | null;
   vrmError: string | null;
   vrmPersisted: boolean;
+  vrmStyleEnabled: boolean;
+  vrmLoadingLabel: string | null;
+  onToggleVrmStyle: (enabled: boolean) => void;
+  onSelectBuiltInVrm: (model: BuiltInVrmModel) => void;
   onBrowseVrm: () => void;
   onResetVrm: () => void;
   pngConfig: PngAvatarConfig;
@@ -89,11 +95,16 @@ export function AvatarPanel({
   onSelectMode,
   appearance,
   onChangeAppearance,
+  activeVrmId,
   vrmModelName,
   vrmLoadingLabel,
   activeVrmId,
   vrmError,
   vrmPersisted,
+  vrmStyleEnabled,
+  vrmLoadingLabel,
+  onToggleVrmStyle,
+  onSelectBuiltInVrm,
   onBrowseVrm,
   onResetVrm,
   pngConfig,
@@ -113,14 +124,6 @@ export function AvatarPanel({
         <div className="kv-seg" role="group" aria-label="Avatar mode">
           <button
             type="button"
-            className={`kv-seg-btn ${avatarMode === 'png' ? 'active' : ''}`}
-            onClick={() => onSelectMode('png')}
-          >
-            <UserIcon size={12} />
-            <span>Anime 2.5D</span>
-          </button>
-          <button
-            type="button"
             className={`kv-seg-btn ${avatarMode === 'vrm' ? 'active' : ''}`}
             onClick={() => onSelectMode('vrm')}
           >
@@ -129,14 +132,92 @@ export function AvatarPanel({
           </button>
           <button
             type="button"
+            className={`kv-seg-btn ${avatarMode === 'png' ? 'active' : ''}`}
+            onClick={() => onSelectMode('png')}
+          >
+            <UserIcon size={12} />
+            <span>2.5D Art</span>
+          </button>
+          <button
+            type="button"
             className={`kv-seg-btn ${avatarMode === 'studio' ? 'active' : ''}`}
             onClick={() => onSelectMode('studio')}
           >
             <SparklesIcon size={12} />
-            <span>Vector Rig</span>
+            <span>Vector</span>
           </button>
         </div>
       </div>
+
+      {/* REAL 3D VRM AVATAR LIBRARY & UPLOAD */}
+      {avatarMode === 'vrm' && (
+        <>
+          <div className="kv-card">
+            <div className="kv-section-head">
+              <span className="kv-label">3D VRM Model (0.x &amp; 1.0)</span>
+              <span className={`kv-tag ${vrmError ? 'warn' : vrmModelName ? 'ok' : ''}`}>
+                {vrmLoadingLabel
+                  ? 'Loading'
+                  : vrmError
+                    ? 'Fallback'
+                    : vrmModelName
+                      ? vrmPersisted
+                        ? 'Saved'
+                        : '3D Active'
+                      : 'Idle'}
+              </span>
+            </div>
+            <p className="kv-hint">
+              {vrmLoadingLabel ??
+                vrmModelName ??
+                'Drop any .vrm model onto the stage or choose a built-in CC0 3D avatar below.'}
+            </p>
+            <div className="kv-btn-row">
+              <button type="button" className="kv-btn primary flex-1" onClick={onBrowseVrm}>
+                <UploadIcon size={13} />
+                <span>{vrmPersisted ? 'Replace .vrm' : 'Load Custom .vrm'}</span>
+              </button>
+              <button
+                type="button"
+                className={`kv-btn ${vrmStyleEnabled ? 'active' : ''}`}
+                onClick={() => onToggleVrmStyle(!vrmStyleEnabled)}
+                title="Toggle character cosplay colors on built-in 3D VRM"
+              >
+                {vrmStyleEnabled ? 'Cosplay' : 'Original'}
+              </button>
+              {vrmPersisted && (
+                <button type="button" className="kv-btn" onClick={onResetVrm}>
+                  Reset
+                </button>
+              )}
+            </div>
+            {vrmError && <p className="kv-error-text">{vrmError}</p>}
+          </div>
+
+          <div className="kv-section">
+            <span className="kv-label">Built-In 3D VRM Rigs ({BUILTIN_VRM_MODELS.length})</span>
+            <div className="kv-model-grid cols-2">
+              {BUILTIN_VRM_MODELS.map((model) => (
+                <button
+                  key={model.id}
+                  type="button"
+                  className={`kv-model-card ${activeVrmId === model.id ? 'active' : ''}`}
+                  onClick={() => onSelectBuiltInVrm(model)}
+                  title={`${model.name} (${model.license} · ${model.sizeLabel})`}
+                >
+                  <div className="kv-model-top">
+                    <span className="kv-model-name">{model.name}</span>
+                    <span className="kv-tag mono">{model.license}</span>
+                  </div>
+                  <span className="kv-model-desc">
+                    {model.hairSilhouette} · {model.sizeLabel}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       {/* Illustrated Anime 2.5D / PNGTuber */}
       {avatarMode === 'png' && (
@@ -251,40 +332,6 @@ export function AvatarPanel({
             </label>
           </div>
         </>
-      )}
-
-      {/* VRM 3D Avatar */}
-      {avatarMode === 'vrm' && (
-        <div className="kv-card">
-          <div className="kv-section-head">
-            <span className="kv-label">VRM 3D Model (0.x &amp; 1.0)</span>
-            <span className={`kv-tag ${vrmLoadingLabel ? 'accent' : vrmModelName ? 'ok' : ''}`}>
-              {vrmLoadingLabel ? 'Fetching' : vrmModelName ? (vrmPersisted ? 'Saved' : 'Loaded') : 'None'}
-            </span>
-          </div>
-          <p className="kv-hint">
-            {vrmLoadingLabel ??
-              vrmModelName ??
-              'Drop any .vrm model onto the stage or upload below (VRoid Studio compatible).'}
-          </p>
-          {activeVrmId && (
-            <p className="kv-hint mono">
-              Model Hub rig: {activeVrmId} · cached locally (Cache API)
-            </p>
-          )}
-          <div className="kv-btn-row">
-            <button type="button" className="kv-btn primary flex-1" onClick={onBrowseVrm}>
-              <UploadIcon size={13} />
-              <span>{vrmModelName ? 'Replace .vrm' : 'Load .vrm Model'}</span>
-            </button>
-            {vrmModelName && (
-              <button type="button" className="kv-btn" onClick={onResetVrm}>
-                Clear
-              </button>
-            )}
-          </div>
-          {vrmError && <p className="kv-error-text">{vrmError}</p>}
-        </div>
       )}
 
       {/* Procedural Vector Rig Customizer */}

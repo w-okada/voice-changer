@@ -68,20 +68,20 @@ export function VoicePanel({
           <button
             type="button"
             role="tab"
-            aria-selected={voice.mode === 'onnx'}
-            className={`kv-seg-btn ${voice.mode === 'onnx' ? 'active' : ''}`}
-            onClick={() => voice.setMode('onnx')}
-          >
-            Neural ONNX
-          </button>
-          <button
-            type="button"
-            role="tab"
             aria-selected={voice.mode === 'browser'}
             className={`kv-seg-btn ${voice.mode === 'browser' ? 'active' : ''}`}
             onClick={() => voice.setMode('browser')}
           >
             Live DSP
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={voice.mode === 'onnx'}
+            className={`kv-seg-btn ${voice.mode === 'onnx' ? 'active' : ''}`}
+            onClick={() => voice.setMode('onnx')}
+          >
+            Neural ONNX
           </button>
           <button
             type="button"
@@ -167,13 +167,21 @@ export function VoicePanel({
               ? 'Stop Voice'
               : voice.mode === 'onnx'
                 ? voice.onnxMicRecording
-                  ? 'Stop Mic Capture'
+                  ? 'Stop & Convert'
                   : voice.onnxBusy
                     ? 'Synthesizing...'
                     : voice.source === 'mic'
-                      ? 'Record Phrase'
+                      ? 'Record & Convert'
                       : 'Convert & Sync'
                 : 'Start Live Voice'}
+          </button>
+          <button
+            type="button"
+            className={`kv-btn ${voice.telemetry.running && voice.source === 'sample' ? 'active' : ''}`}
+            onClick={() => void voice.handleQuickTestVoice()}
+            title="Play instant transformed vocal test phrase & animate avatar lip-sync"
+          >
+            {voice.telemetry.running && voice.source === 'sample' ? 'Stop' : 'Test'}
           </button>
           <button
             type="button"
@@ -182,7 +190,7 @@ export function VoicePanel({
             onClick={() => voice.updateParams({ bypass: !voice.params.bypass }, false)}
             title="Bypass voice conversion (X)"
           >
-            {voice.params.bypass ? 'Bypassed' : 'Bypass'}
+            {voice.params.bypass ? 'Dry' : 'Bypass'}
           </button>
           <button
             type="button"
