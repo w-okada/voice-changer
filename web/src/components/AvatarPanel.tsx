@@ -20,6 +20,8 @@ interface AvatarPanelProps {
   onChangeAppearance: (next: AvatarAppearance) => void;
   activeVrmId: string | null;
   vrmModelName: string | null;
+  vrmLoadingLabel?: string | null;
+  activeVrmId?: string | null;
   vrmError: string | null;
   vrmPersisted: boolean;
   vrmStyleEnabled: boolean;
@@ -95,6 +97,8 @@ export function AvatarPanel({
   onChangeAppearance,
   activeVrmId,
   vrmModelName,
+  vrmLoadingLabel,
+  activeVrmId,
   vrmError,
   vrmPersisted,
   vrmStyleEnabled,

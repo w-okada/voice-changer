@@ -97,3 +97,6 @@ desktop/*.spec
 desktop/app_icon.ico
 desktop/launcher.json
 desktop/profiles.json
+
+# KageVox model downloads (node scripts/fetch_models.mjs)
+models/

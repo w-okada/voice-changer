@@ -23,7 +23,33 @@ Running a live VTuber avatar and an AI voice changer used to mean juggling two s
 
 ---
 
-## Curated Paired Anime Personas
+## Model Hub — Fetch 3D Avatar Models & Neural Voice Models
+
+KageVox ships a one-stop **Model Hub** (left rail → **Models**) that downloads both
+halves of a stream-ready stack — rigged 3D avatars and neural voice models — with
+licences and credits attached to every entry.
+
+| Family | What you get | Targets |
+| :--- | :--- | :--- |
+| **3D Avatar Models** (`.vrm`) | 11 VRoid Studio / VRM 1.0 stream rigs (Sendagaya Shino & Shibu, Victoria Rubin, Vivi, Vita, Darkness Shibu, Sakurada Fumiriya, VRoid samples A/B/C, Seed-san). One click **Wear** swaps the live Three.js rig. | In-browser (Cache API) |
+| **Browser Neural Voices** (ONNX) | 9 RVC v2 voices that run fully offline in `onnxruntime-web` (Tokina Shigure, Tsukuyomi-chan, Kikoto Kurage, Kikoto Mahiro, Amitaro, JVNV F1/F2/M1/M2). | In-browser (Cache API) |
+| **Server RVC Voices** (`.zip` / `.pth` + `.index`) | 9 anime-character packs **plus Hololive-class talent voices** (Gawr Gura, Ceres Fauna) installed straight into the local Python AI server. | Local AI server |
+| **Neural TTS** (Piper) | 3 Piper voices (en_US `hfc_female`, `lessac`; en_GB `jenny_dioco`) with their JSON phoneme configs. | In-browser |
+| **Helper graphs** | ContentVec feature extractor + CREPE-tiny pitch tracker used by the in-browser RVC pipeline. | In-browser |
+
+Every row shows its size, sample rate, recommended pitch shift, licence, credit,
+and a live link-health check. The **Voice Models** tab adds search, category
+chips (Hololive-class / anime RVC / official character / TTS / helper) and a
+Hololive-only toggle.
+
+### Fetch from the command line (no browser)
+
+`scripts/fetch_models.mjs` reads the *same* catalog (`web/src/studio/modelCatalog.ts`)
+so the CLI and the UI can never drift apart.
+
+```bash
+# See everything in the catalog (id · kind · size · name)
+node scripts/fetch_models.mjs --list
 
 | Persona | Series | Default 3D VRM Rig | Live DSP Voice | Browser Neural ONNX (HF) | Local Server RVC |
 | :--- | :--- | :--- | :---: | :--- | :--- |
@@ -53,6 +79,7 @@ Plus **11 built-in CC0 / VRoid / VRM 1.0 3D avatar rigs**, **5 KageVox Studio Or
 | `start_kagevox.sh` / `start_kagevox.bat` | **Unified KageVox Launchers** (`--both`, `--voice`, `--vtuber`, `--vtuber-web`) |
 | `start_local.sh` / `start_local.bat` / `install_windows.bat` | Voice server launchers & Windows zero-Python bootstrapper |
 | `setup_virtual_mic_linux.sh` / `setup_virtual_mic_windows.ps1` | One-command Linux PipeWire/PulseAudio & Windows VB-Cable virtual mic setup |
+| `scripts/fetch_models.mjs` / `models/` | Catalog-driven CLI downloader for VRM avatars + voice models (writes to git-ignored `models/`) |
 | `VoiceChanger.spec` / `installer/VoiceChanger.nsi` | PyInstaller Windows EXE & NSIS installer specs |
 
 ---
