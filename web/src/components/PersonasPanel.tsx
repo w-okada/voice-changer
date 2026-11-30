@@ -1,6 +1,6 @@
 import { VOICE_PRESETS } from '../audio/dspCore';
 import { CHARACTER_PERSONAS, type CharacterPersona } from '../studio/characterPersonas';
-import type { AvatarMode, PngAvatarConfig } from '../types';
+import type { AvatarMode, MotionPresetId, PngAvatarConfig, TrackingTuning } from '../types';
 import { CubeIcon, LinkIcon, SparklesIcon, UnlinkIcon, UploadIcon, UserIcon } from './Icons';
 
 interface PersonasPanelProps {
@@ -10,14 +10,24 @@ interface PersonasPanelProps {
   vrmLoadingLabel: string | null;
   linkAvatarAndVoice: boolean;
   pngConfig: PngAvatarConfig;
+  trackingTuning: TrackingTuning;
   onSelectAvatarMode: (mode: AvatarMode) => void;
   onToggleVrmStyle: (enabled: boolean) => void;
   onToggleLink: (linked: boolean) => void;
   onSelectPersona: (persona: CharacterPersona) => void;
   onChangePngConfig: (patch: Partial<PngAvatarConfig>) => void;
+  onChangeTuning: (patch: Partial<TrackingTuning>) => void;
+  onTriggerMotion: (preset: MotionPresetId) => void;
   onBrowseVrm: () => void;
   onBrowsePng: () => void;
 }
+
+const QUICK_MOTIONS: { id: MotionPresetId; label: string }[] = [
+  { id: 'wave', label: 'Wave' },
+  { id: 'nod', label: 'Nod' },
+  { id: 'bounce', label: 'Bounce' },
+  { id: 'tilt', label: 'Tilt' },
+];
 
 export function PersonasPanel({
   activePersonaId,
@@ -26,21 +36,28 @@ export function PersonasPanel({
   vrmLoadingLabel,
   linkAvatarAndVoice,
   pngConfig,
+  trackingTuning,
   onSelectAvatarMode,
   onToggleVrmStyle,
   onToggleLink,
   onSelectPersona,
   onChangePngConfig,
+  onChangeTuning,
+  onTriggerMotion,
   onBrowseVrm,
   onBrowsePng,
 }: PersonasPanelProps) {
   const animePersonas = CHARACTER_PERSONAS.filter((p) => p.group === 'anime');
-  const activePersona = CHARACTER_PERSONAS.find((p) => p.id === activePersonaId) ?? animePersonas[0]!;
+  const activePersona =
+    CHARACTER_PERSONAS.find((p) => p.id === activePersonaId) ?? animePersonas[0]!;
   const activeDsp = VOICE_PRESETS.find((p) => p.id === activePersona.dspPresetId);
+  const physicsStrength = trackingTuning.physicsStrength ?? 1.25;
+  const windStrength = trackingTuning.windStrength ?? 0.35;
+  const grooveMode = trackingTuning.grooveMode ?? false;
 
   return (
     <div className="kv-panel">
-      {/* Quick 3D VRM vs 2.5D Engine Switch */}
+      {/* Quick 3D VRM vs 2.5D vs Vector Engine Switch */}
       <div className="kv-section">
         <div className="kv-section-head">
           <span className="kv-label">Avatar Rig</span>
@@ -72,6 +89,14 @@ export function PersonasPanel({
           >
             <UserIcon size={12} />
             <span>2.5D Art</span>
+          </button>
+          <button
+            type="button"
+            className={`kv-seg-btn ${avatarMode === 'studio' ? 'active' : ''}`}
+            onClick={() => onSelectAvatarMode('studio')}
+          >
+            <SparklesIcon size={12} />
+            <span>Vector</span>
           </button>
         </div>
       </div>
@@ -109,7 +134,7 @@ export function PersonasPanel({
                     <img src={persona.portraitUrl} alt={persona.name} loading="lazy" />
                   )}
                   <span className="kv-cast-pitch mono">
-                    {avatarMode === 'vrm' ? '3D' : '2D'}
+                    {avatarMode === 'vrm' ? '3D' : avatarMode === 'png' ? '2.5D' : '2D'}
                   </span>
                 </div>
                 <div className="kv-cast-caption">
@@ -131,20 +156,85 @@ export function PersonasPanel({
           <div className="kv-active-info">
             <span className="kv-active-name">{activePersona.name}</span>
             <span className="kv-active-sub">
-              {activePersona.series} · {avatarMode === 'vrm' ? '3D VRM Rig' : '2.5D Rig'}
+              {activePersona.series} ·{' '}
+              {avatarMode === 'vrm'
+                ? '3D VRM Rig'
+                : avatarMode === 'png'
+                  ? '2.5D Physics Rig'
+                  : 'Vector Physics Rig'}
             </span>
           </div>
-          <span className="kv-tag mono">{activeDsp?.badge ?? `${activePersona.recommendedPitch} st`}</span>
+          <span className="kv-tag mono">
+            {activeDsp?.badge ?? `${activePersona.recommendedPitch} st`}
+          </span>
         </div>
-        <p className="kv-active-tagline">
-          {vrmLoadingLabel ?? activePersona.tagline}
-        </p>
+        <p className="kv-active-tagline">{vrmLoadingLabel ?? activePersona.tagline}</p>
+      </div>
+
+      {/* Quick Motion Emotes & Spring Physics */}
+      <div className="kv-section">
+        <div className="kv-section-head">
+          <span className="kv-label">Live Motion &amp; Physics</span>
+          <button
+            type="button"
+            className={`kv-pill-toggle ${grooveMode ? 'on' : ''}`}
+            onClick={() => onChangeTuning({ grooveMode: !grooveMode })}
+            title="Continuous rhythmic idol sway (G)"
+          >
+            <SparklesIcon size={11} />
+            <span>{grooveMode ? 'Grooving' : 'Groove'}</span>
+          </button>
+        </div>
+        <div className="kv-chip-row">
+          {QUICK_MOTIONS.map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              className="kv-chip-btn"
+              onClick={() => onTriggerMotion(m.id)}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
+        <div className="kv-card kv-grid-2">
+          <label className="kv-slider">
+            <span className="kv-slider-top">
+              <span>Physics</span>
+              <span className="mono">{Math.round(physicsStrength * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              className="kv-range"
+              min="0"
+              max="2"
+              step="0.05"
+              value={physicsStrength}
+              onChange={(e) => onChangeTuning({ physicsStrength: parseFloat(e.target.value) })}
+            />
+          </label>
+          <label className="kv-slider">
+            <span className="kv-slider-top">
+              <span>Breeze</span>
+              <span className="mono">{Math.round(windStrength * 100)}%</span>
+            </span>
+            <input
+              type="range"
+              className="kv-range"
+              min="0"
+              max="1"
+              step="0.05"
+              value={windStrength}
+              onChange={(e) => onChangeTuning({ windStrength: parseFloat(e.target.value) })}
+            />
+          </label>
+        </div>
       </div>
 
       {/* 2.5D Live Motion Tuning (only when user switches to 2.5D Art mode) */}
       {avatarMode === 'png' && (
         <div className="kv-section">
-          <span className="kv-label">2.5D Motion</span>
+          <span className="kv-label">2.5D Deformer</span>
           <div className="kv-card kv-grid-2">
             <label className="kv-slider">
               <span className="kv-slider-top">
@@ -158,7 +248,9 @@ export function PersonasPanel({
                 max="1.5"
                 step="0.05"
                 value={pngConfig.bounceStrength}
-                onChange={(e) => onChangePngConfig({ bounceStrength: parseFloat(e.target.value) })}
+                onChange={(e) =>
+                  onChangePngConfig({ bounceStrength: parseFloat(e.target.value) })
+                }
               />
             </label>
             <label className="kv-slider">

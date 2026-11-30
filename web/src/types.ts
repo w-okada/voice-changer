@@ -57,11 +57,23 @@ export interface StageLightingConfig {
   rimColor: string;
 }
 
+export type MotionPresetId = 'wave' | 'nod' | 'bounce' | 'tilt';
+
 export interface TrackingTuning {
   headSensitivity: number;
   smoothing: number;
   autoBlink: boolean;
   idleBreathing: boolean;
+  /** Overall spring-bone / hair / body secondary physics multiplier (0 = off, 1.25 = studio default, 2 = ultra bouncy). */
+  physicsStrength?: number;
+  /** Ambient hair & cloth breeze / wind turbulence (0 = calm, 0.35 = gentle breeze, 1 = windy). */
+  windStrength?: number;
+  /** Interactive mouse/pointer gaze & head follow when webcam tracking is standby. */
+  cursorFollow?: boolean;
+  /** Organic idle sway, weight-shift & micro-motion liveliness (0 = minimal, 1 = natural, 2 = energetic). */
+  idleMotion?: number;
+  /** Continuous rhythmic idol sway / groove mode. */
+  grooveMode?: boolean;
 }
 
 export type AvatarMode = 'studio' | 'png' | 'vrm';

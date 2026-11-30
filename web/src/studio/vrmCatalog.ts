@@ -24,8 +24,8 @@ const cdnPair = (relPath: string, over20Mb = false) =>
   over20Mb
     ? { url: `${RAW_GITHUB_BASE}/${relPath}` }
     : {
-        url: `${JSDELIVR_BASE}/${relPath}`,
-        fallbackUrl: `${RAW_GITHUB_BASE}/${relPath}`,
+        url: `${RAW_GITHUB_BASE}/${relPath}`,
+        fallbackUrl: `${JSDELIVR_BASE}/${relPath}`,
       };
 
 export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
@@ -60,24 +60,14 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     ...cdnPair('vroid/beta/Victoria_Rubin.vrm'),
   },
   {
-    id: 'avatar-sample-c',
-    name: 'VRoid Sample C',
-    license: 'VRoid',
-    sizeLabel: '13 MB',
-    vrmVersion: '0.x',
-    gender: 'masculine',
-    hairSilhouette: 'Dark high-collar male',
-    ...cdnPair('vroid/stable/AvatarSample_C.vrm'),
-  },
-  {
-    id: 'darkness-shibu',
-    name: 'Darkness Shibu',
+    id: 'vivi',
+    name: 'Vivi',
     license: 'CC0',
-    sizeLabel: '20 MB',
+    sizeLabel: '18 MB',
     vrmVersion: '0.x',
     gender: 'feminine',
-    hairSilhouette: 'Crimson gothic anime',
-    ...cdnPair('vroid/beta/Darkness_Shibu.vrm', true),
+    hairSilhouette: 'Twin-bun playful anime',
+    ...cdnPair('vroid/beta/Vivi.vrm'),
   },
   {
     id: 'vita',
@@ -90,14 +80,14 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     ...cdnPair('vroid/beta/Vita.vrm'),
   },
   {
-    id: 'vivi',
-    name: 'Vivi',
+    id: 'darkness-shibu',
+    name: 'Darkness Shibu',
     license: 'CC0',
-    sizeLabel: '18 MB',
+    sizeLabel: '20 MB',
     vrmVersion: '0.x',
     gender: 'feminine',
-    hairSilhouette: 'Twin-bun playful anime',
-    ...cdnPair('vroid/beta/Vivi.vrm'),
+    hairSilhouette: 'Crimson gothic anime',
+    ...cdnPair('vroid/beta/Darkness_Shibu.vrm', true),
   },
   {
     id: 'sakurada-fumiriya',
@@ -130,6 +120,16 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     ...cdnPair('vroid/stable/AvatarSample_B.vrm'),
   },
   {
+    id: 'avatar-sample-c',
+    name: 'VRoid Sample C',
+    license: 'VRoid',
+    sizeLabel: '13 MB',
+    vrmVersion: '0.x',
+    gender: 'masculine',
+    hairSilhouette: 'Dark high-collar male',
+    ...cdnPair('vroid/stable/AvatarSample_C.vrm'),
+  },
+  {
     id: 'seed-san',
     name: 'Seed-san (VRM 1.0)',
     license: 'VRM 1.0',
@@ -158,7 +158,7 @@ export async function fetchCachedVrmBlobUrl(
   if (typeof caches !== 'undefined') {
     try {
       const cache = await caches.open(VRM_CACHE_NAME);
-      const cached = await cache.match(url);
+      const cached = (await cache.match(url)) ?? (fallbackUrl ? await cache.match(fallbackUrl) : undefined);
       if (cached) {
         const blob = await cached.blob();
         if (blob.size > 0) {
@@ -171,9 +171,26 @@ export async function fetchCachedVrmBlobUrl(
     }
   }
 
-  let res = await fetch(url, { signal });
-  if (!res.ok && fallbackUrl) {
-    res = await fetch(fallbackUrl, { signal });
+  let res: Response | null = null;
+  let primaryErr: unknown = null;
+  try {
+    res = await fetch(url, { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    primaryErr = err;
+  }
+
+  if ((!res || !res.ok) && fallbackUrl) {
+    try {
+      res = await fetch(fallbackUrl, { signal });
+    } catch (fallbackErr) {
+      if (signal?.aborted) throw fallbackErr;
+      if (!res) throw primaryErr ?? fallbackErr;
+    }
+  }
+
+  if (!res) {
+    throw primaryErr instanceof Error ? primaryErr : new Error('Could not download 3D VRM model');
   }
   if (!res.ok) {
     throw new Error(`Could not download 3D VRM model (HTTP ${res.status})`);

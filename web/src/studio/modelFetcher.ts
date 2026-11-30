@@ -53,7 +53,9 @@ export async function isJobCached(job: FetchJob): Promise<boolean> {
   if (!cacheName) return false;
   try {
     const cache = await caches.open(cacheName);
-    const hit = await cache.match(job.url);
+    const hit =
+      (await cache.match(job.url)) ??
+      (job.fallbackUrl ? await cache.match(job.fallbackUrl) : undefined);
     if (!hit) return false;
     const blob = await hit.blob();
     return blob.size > 0;
@@ -75,7 +77,9 @@ export async function prefetchModel(
   if (cacheName) {
     try {
       const cache = await caches.open(cacheName);
-      const hit = await cache.match(job.url);
+      const hit =
+        (await cache.match(job.url)) ??
+        (job.fallbackUrl ? await cache.match(job.fallbackUrl) : undefined);
       if (hit) {
         const blob = await hit.blob();
         if (blob.size > 0) {
@@ -88,9 +92,24 @@ export async function prefetchModel(
     }
   }
 
-  let res = await fetch(job.url, { signal });
-  if (!res.ok && job.fallbackUrl) {
-    res = await fetch(job.fallbackUrl, { signal });
+  let res: Response | null = null;
+  let primaryErr: unknown = null;
+  try {
+    res = await fetch(job.url, { signal });
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    primaryErr = err;
+  }
+  if ((!res || !res.ok) && job.fallbackUrl) {
+    try {
+      res = await fetch(job.fallbackUrl, { signal });
+    } catch (fallbackErr) {
+      if (signal?.aborted) throw fallbackErr;
+      if (!res) throw primaryErr ?? fallbackErr;
+    }
+  }
+  if (!res) {
+    throw primaryErr instanceof Error ? primaryErr : new Error(`Download failed for ${job.name}`);
   }
   if (!res.ok) {
     throw new Error(`HTTP ${res.status} while fetching ${job.name}`);

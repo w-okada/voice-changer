@@ -8,6 +8,7 @@
 
 import type { AvatarAppearance, ExpressionState, OverlayItem } from '../types';
 import type { PoseData } from '../utils/poseExtractor';
+import type { VtuberPhysicsFrame } from '../utils/vtuberPhysics';
 import { DEFAULT_AVATAR_APPEARANCE } from './avatarAppearance';
 import {
   CANVAS_SIZE,
@@ -67,11 +68,15 @@ function faceOutline(ctx: CanvasRenderingContext2D, r: number) {
 function drawBackAccessory(
   ctx: CanvasRenderingContext2D,
   appearance: AvatarAppearance,
-  sway: number,
+  swayMid: number,
+  bounce = 0,
+  elapsedSec = 0,
 ) {
   if (appearance.accessory === 'halo') {
+    const floatY = Math.sin(elapsedSec * 2.4) * 3.2 - bounce * 7;
     ctx.save();
-    ctx.translate(sway * 5, -HEAD_R * 1.48);
+    ctx.translate(swayMid * 7, -HEAD_R * 1.48 + floatY);
+    ctx.rotate(swayMid * 0.08);
     ctx.strokeStyle = 'rgba(253, 224, 71, 0.95)';
     ctx.shadowColor = 'rgba(253, 224, 71, 0.75)';
     ctx.shadowBlur = 14;
@@ -83,30 +88,39 @@ function drawBackAccessory(
   }
 }
 
-function drawBackHair(ctx: CanvasRenderingContext2D, appearance: AvatarAppearance, sway: number) {
+function drawBackHair(
+  ctx: CanvasRenderingContext2D,
+  appearance: AvatarAppearance,
+  swayRoot: number,
+  swayMid = swayRoot,
+  swayTip = swayRoot,
+  bounce = 0,
+) {
   const style = appearance.hairStyle;
 
   if (style === 'twintails') {
-    // High voluminous twin-tails with ribbon ties (e.g. Misa)
+    // High voluminous twin-tails with multi-link whip physics + ribbon ties (e.g. Misa)
     for (const side of [-1, 1]) {
-      const tailShift = sway * 18;
+      const midShift = swayMid * 13;
+      const tipShift = swayTip * 24;
+      const tipLift = -bounce * 10;
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(side * HEAD_R * 0.78, -HEAD_R * 0.68);
       ctx.quadraticCurveTo(
-        side * HEAD_R * 1.72 + tailShift * 0.5,
-        -HEAD_R * 0.2,
-        side * HEAD_R * 1.38 + tailShift,
-        HEAD_R * 1.58,
+        side * HEAD_R * 1.72 + midShift,
+        -HEAD_R * 0.2 + tipLift * 0.35,
+        side * HEAD_R * 1.38 + tipShift,
+        HEAD_R * 1.58 + tipLift,
       );
       ctx.quadraticCurveTo(
-        side * HEAD_R * 1.1 + tailShift,
-        HEAD_R * 1.88,
-        side * HEAD_R * 0.88 + tailShift * 0.7,
-        HEAD_R * 1.4,
+        side * HEAD_R * 1.1 + tipShift,
+        HEAD_R * 1.88 + tipLift,
+        side * HEAD_R * 0.88 + tipShift * 0.78,
+        HEAD_R * 1.4 + tipLift * 0.8,
       );
       ctx.quadraticCurveTo(
-        side * HEAD_R * 1.18 + tailShift * 0.3,
+        side * HEAD_R * 1.18 + midShift * 0.6,
         HEAD_R * 0.15,
         side * HEAD_R * 0.68,
         -HEAD_R * 0.44,
@@ -122,14 +136,22 @@ function drawBackHair(ctx: CanvasRenderingContext2D, appearance: AvatarAppearanc
       ctx.lineWidth = 1.4;
       ctx.stroke();
 
-      // Gothic twin-tail ribbon bow
+      // Gothic twin-tail ribbon bow with slight bounce rotation
       ctx.fillStyle = appearance.outfitColor;
       ctx.beginPath();
-      ctx.ellipse(side * HEAD_R * 0.86, -HEAD_R * 0.62, 11, 6, side * 0.45, 0, Math.PI * 2);
+      ctx.ellipse(
+        side * HEAD_R * 0.86,
+        -HEAD_R * 0.62 - bounce * 2.5,
+        11,
+        6,
+        side * 0.45 + swayRoot * 0.15,
+        0,
+        Math.PI * 2,
+      );
       ctx.fill();
       ctx.fillStyle = appearance.outfitAccent;
       ctx.beginPath();
-      ctx.arc(side * HEAD_R * 0.84, -HEAD_R * 0.62, 4, 0, Math.PI * 2);
+      ctx.arc(side * HEAD_R * 0.84, -HEAD_R * 0.62 - bounce * 2.5, 4, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
     }
@@ -143,10 +165,10 @@ function drawBackHair(ctx: CanvasRenderingContext2D, appearance: AvatarAppearanc
       ctx.beginPath();
       ctx.moveTo(side * HEAD_R * 0.68, -HEAD_R * 0.25);
       ctx.quadraticCurveTo(
-        side * HEAD_R * 1.18 + sway * 5,
+        side * HEAD_R * 1.18 + swayMid * 6.5,
         HEAD_R * 0.55,
-        side * HEAD_R * 0.78 + sway * 6,
-        HEAD_R * 1.18,
+        side * HEAD_R * 0.78 + swayTip * 9.5,
+        HEAD_R * 1.18 - bounce * 4,
       );
       ctx.quadraticCurveTo(side * HEAD_R * 0.46, HEAD_R * 1.06, side * HEAD_R * 0.42, HEAD_R * 0.3);
       ctx.closePath();
@@ -156,40 +178,43 @@ function drawBackHair(ctx: CanvasRenderingContext2D, appearance: AvatarAppearanc
     return;
   } else if (style === 'hime') {
     // Long silky straight back hair (e.g. Hinata)
-    const shift = sway * 10;
+    const midShift = swayMid * 8;
+    const tipShift = swayTip * 16;
     ctx.beginPath();
     ctx.moveTo(-HEAD_R * 0.96, -HEAD_R * 0.2);
     ctx.quadraticCurveTo(
-      -HEAD_R * 1.16 + shift * 0.4,
+      -HEAD_R * 1.16 + midShift,
       HEAD_R * 1.1,
-      -HEAD_R * 1.04 + shift,
-      HEAD_R * 2.45,
+      -HEAD_R * 1.04 + tipShift,
+      HEAD_R * 2.45 - bounce * 6,
     );
-    ctx.lineTo(HEAD_R * 1.04 + shift, HEAD_R * 2.45);
-    ctx.quadraticCurveTo(HEAD_R * 1.16 + shift * 0.4, HEAD_R * 1.1, HEAD_R * 0.96, -HEAD_R * 0.2);
+    ctx.lineTo(HEAD_R * 1.04 + tipShift, HEAD_R * 2.45 - bounce * 6);
+    ctx.quadraticCurveTo(HEAD_R * 1.16 + midShift, HEAD_R * 1.1, HEAD_R * 0.96, -HEAD_R * 0.2);
     ctx.closePath();
     ctx.fillStyle = appearance.hairDark;
     ctx.fill();
   } else if (style === 'long') {
-    // Flowing long twin back tails
+    // Flowing long twin back tails with 3-node S-curve trail
     for (const side of [-1, 1]) {
-      const tailShift = sway * 14;
+      const midShift = swayMid * 10;
+      const tipShift = swayTip * 20;
+      const tipLift = -bounce * 8;
       ctx.beginPath();
       ctx.moveTo(side * HEAD_R * 0.55, -HEAD_R * 0.1);
       ctx.quadraticCurveTo(
-        side * HEAD_R * 1.35 + tailShift * 0.5,
+        side * HEAD_R * 1.35 + midShift,
         HEAD_R * 1.0,
-        side * HEAD_R * 0.9 + tailShift,
-        HEAD_R * 2.32,
+        side * HEAD_R * 0.9 + tipShift,
+        HEAD_R * 2.32 + tipLift,
       );
       ctx.quadraticCurveTo(
-        side * HEAD_R * 0.75 + tailShift,
-        HEAD_R * 2.42,
-        side * HEAD_R * 0.55 + tailShift * 0.8,
-        HEAD_R * 2.15,
+        side * HEAD_R * 0.75 + tipShift,
+        HEAD_R * 2.42 + tipLift,
+        side * HEAD_R * 0.55 + tipShift * 0.82,
+        HEAD_R * 2.15 + tipLift,
       );
       ctx.quadraticCurveTo(
-        side * HEAD_R * 0.85 + tailShift * 0.35,
+        side * HEAD_R * 0.85 + midShift * 0.7,
         HEAD_R * 1.0,
         side * HEAD_R * 0.35,
         -HEAD_R * 0.05,
@@ -222,10 +247,22 @@ function drawBackHair(ctx: CanvasRenderingContext2D, appearance: AvatarAppearanc
   ctx.restore();
 }
 
-function drawOutfit(ctx: CanvasRenderingContext2D, appearance: AvatarAppearance, sway: number) {
+function drawOutfit(
+  ctx: CanvasRenderingContext2D,
+  appearance: AvatarAppearance,
+  sway: number,
+  chestBreath = 0,
+  waveAmount = 0,
+  waveSwing = 0,
+) {
   const style = appearance.outfitStyle;
 
   ctx.save();
+  // Organic torso ribcage breathing expansion around lower torso pivot
+  ctx.translate(0, HEAD_R * 2.38);
+  ctx.scale(1 + chestBreath * 0.015, 1 + chestBreath * 0.024);
+  ctx.translate(0, -HEAD_R * 2.38);
+
   // Base shoulders/torso
   ctx.beginPath();
   ctx.ellipse(0, HEAD_R * 2.38, HEAD_R * 1.32, HEAD_R * 1.56, 0, 0, Math.PI * 2);
@@ -274,7 +311,7 @@ function drawOutfit(ctx: CanvasRenderingContext2D, appearance: AvatarAppearance,
       ctx.stroke();
     }
 
-    // Necktie knot + blade
+    // Necktie knot + swinging blade
     ctx.fillStyle = '#14151c';
     ctx.beginPath();
     ctx.moveTo(-7, HEAD_R * 1.28);
@@ -284,12 +321,13 @@ function drawOutfit(ctx: CanvasRenderingContext2D, appearance: AvatarAppearance,
     ctx.closePath();
     ctx.fill();
 
+    const tieSwing = sway * 5.5;
     ctx.beginPath();
     ctx.moveTo(-5, HEAD_R * 1.44);
     ctx.lineTo(5, HEAD_R * 1.44);
-    ctx.lineTo(9 + sway * 2, HEAD_R * 2.25);
-    ctx.lineTo(sway * 2, HEAD_R * 2.42);
-    ctx.lineTo(-9 + sway * 2, HEAD_R * 2.25);
+    ctx.lineTo(9 + tieSwing, HEAD_R * 2.25);
+    ctx.lineTo(tieSwing * 1.18, HEAD_R * 2.42);
+    ctx.lineTo(-9 + tieSwing, HEAD_R * 2.25);
     ctx.closePath();
     ctx.fill();
   } else if (style === 'scarf') {
@@ -302,17 +340,17 @@ function drawOutfit(ctx: CanvasRenderingContext2D, appearance: AvatarAppearance,
     ctx.fillStyle = '#f8fafc';
     ctx.fill();
 
-    // Draped scarf tail
+    // Draped scarf tail with pendulum wind sway
     ctx.beginPath();
     ctx.moveTo(HEAD_R * 0.22, HEAD_R * 1.3);
     ctx.quadraticCurveTo(
-      HEAD_R * 0.56 + sway * 4,
+      HEAD_R * 0.56 + sway * 7,
       HEAD_R * 1.75,
-      HEAD_R * 0.44 + sway * 6,
+      HEAD_R * 0.44 + sway * 13,
       HEAD_R * 2.35,
     );
-    ctx.lineTo(HEAD_R * 0.14 + sway * 5, HEAD_R * 2.3);
-    ctx.quadraticCurveTo(HEAD_R * 0.24, HEAD_R * 1.7, HEAD_R * 0.04, HEAD_R * 1.3);
+    ctx.lineTo(HEAD_R * 0.14 + sway * 11, HEAD_R * 2.3);
+    ctx.quadraticCurveTo(HEAD_R * 0.24 + sway * 4, HEAD_R * 1.7, HEAD_R * 0.04, HEAD_R * 1.3);
     ctx.closePath();
     ctx.fillStyle = '#991b1b';
     ctx.fill();
@@ -415,22 +453,54 @@ function drawOutfit(ctx: CanvasRenderingContext2D, appearance: AvatarAppearance,
     ctx.fillStyle = appearance.outfitAccent;
     ctx.fill();
   }
+
+  // Cheerful waving hand when greeting emote is triggered
+  if (waveAmount > 0.04) {
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, waveAmount * 1.15);
+    ctx.translate(-HEAD_R * 1.18, HEAD_R * 0.85 + (1 - waveAmount) * 40);
+    ctx.rotate(-0.35 + waveSwing * 0.36);
+    // Sleeve cuff
+    ctx.beginPath();
+    ctx.roundRect(-12, 0, 24, 34, 10);
+    ctx.fillStyle = appearance.outfitColor;
+    ctx.fill();
+    // Cute anime palm + thumb
+    ctx.beginPath();
+    ctx.ellipse(0, -10, 12.5, 14, 0, 0, Math.PI * 2);
+    ctx.fillStyle = appearance.skinColor;
+    ctx.fill();
+    ctx.strokeStyle = COL_OUTLINE;
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.ellipse(10, -6, 4.5, 6.5, 0.5, 0, Math.PI * 2);
+    ctx.fillStyle = appearance.skinColor;
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+
   ctx.restore();
 }
 
 function drawShoulderBraid(
   ctx: CanvasRenderingContext2D,
   appearance: AvatarAppearance,
-  sway: number,
+  swayRoot: number,
+  swayMid = swayRoot,
+  swayTip = swayRoot,
+  bounce = 0,
 ) {
-  // Makima's signature front shoulder braid with swaying segments + dark hair tie
+  // Makima's signature front shoulder braid with progressive 6-link pendulum whip
   ctx.save();
   const baseX = HEAD_R * 0.56;
   const baseY = HEAD_R * 0.84;
   for (let i = 0; i < 6; i += 1) {
     const t = i / 5;
-    const x = baseX - i * 2.2 + sway * (4 + i * 2.4);
-    const y = baseY + i * 16;
+    const linkSway = t < 0.5 ? lerp(swayRoot, swayMid, t * 2) : lerp(swayMid, swayTip, (t - 0.5) * 2);
+    const x = baseX - i * 2.2 + linkSway * (4 + i * 3.1);
+    const y = baseY + i * 16 - bounce * t * 6;
     const r = 11.5 - t * 2.8;
     ctx.beginPath();
     ctx.ellipse(
@@ -438,7 +508,7 @@ function drawShoulderBraid(
       y,
       r,
       r * 0.85,
-      i % 2 === 0 ? 0.35 : -0.35,
+      (i % 2 === 0 ? 0.35 : -0.35) + linkSway * 0.12,
       0,
       Math.PI * 2,
     );
@@ -448,15 +518,15 @@ function drawShoulderBraid(
     ctx.lineWidth = 1.4;
     ctx.stroke();
   }
-  const endX = baseX - 11 + sway * 18;
-  const endY = baseY + 96;
+  const endX = baseX - 11 + swayTip * 22;
+  const endY = baseY + 96 - bounce * 7;
   // Tie band
   ctx.fillStyle = '#18181b';
   ctx.fillRect(endX - 6, endY - 6, 12, 4);
   // Tapered tip
   ctx.beginPath();
   ctx.moveTo(endX - 6, endY - 2);
-  ctx.quadraticCurveTo(endX, endY + 22, endX + 3 + sway * 4, endY + 26);
+  ctx.quadraticCurveTo(endX, endY + 22, endX + 3 + swayTip * 6, endY + 26);
   ctx.quadraticCurveTo(endX + 7, endY + 12, endX + 6, endY - 2);
   ctx.closePath();
   ctx.fillStyle = appearance.hairColor;
@@ -468,12 +538,15 @@ function drawTopAccessory(
   ctx: CanvasRenderingContext2D,
   appearance: AvatarAppearance,
   sway: number,
+  earLeft = 0,
+  earRight = 0,
 ) {
   if (appearance.accessory === 'fox-ears') {
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
+      const flick = side === -1 ? earLeft : earRight;
       ctx.save();
       ctx.translate(side * HEAD_R * 0.56, -HEAD_R * 0.82);
-      ctx.rotate(side * 0.22 + sway * 0.08);
+      ctx.rotate(side * (0.22 + flick * 0.16) + sway * 0.1);
       ctx.beginPath();
       ctx.moveTo(-side * 18, 12);
       ctx.quadraticCurveTo(side * 4, -52, side * 34, -44);
@@ -494,10 +567,11 @@ function drawTopAccessory(
       ctx.restore();
     }
   } else if (appearance.accessory === 'cat-ears') {
-    for (const side of [-1, 1]) {
+    for (const side of [-1, 1] as const) {
+      const flick = side === -1 ? earLeft : earRight;
       ctx.save();
       ctx.translate(side * HEAD_R * 0.54, -HEAD_R * 0.84);
-      ctx.rotate(side * 0.14 + sway * 0.06);
+      ctx.rotate(side * (0.14 + flick * 0.14) + sway * 0.08);
       ctx.beginPath();
       ctx.moveTo(-side * 16, 10);
       ctx.quadraticCurveTo(side * 2, -38, side * 22, -26);
@@ -561,20 +635,35 @@ export function drawCharacter(
   expression: ExpressionState,
   appearance: AvatarAppearance = DEFAULT_AVATAR_APPEARANCE,
   hairSway = 0,
+  physics?: VtuberPhysicsFrame,
 ) {
   ctx.save();
 
   const headTilt = pose ? (pose.xAngle || 0) * HEAD_TILT_GAIN : 0;
   const headTurn = pose ? (pose.yAngle || 0) * HEAD_TURN_GAIN : 0;
   const headRoll = pose ? (pose.zAngle || 0) * HEAD_ROLL_GAIN : 0;
-  const sway = Math.max(-1, Math.min(1, hairSway));
 
-  ctx.translate(CHAR_CENTER_X + headTurn, CHAR_CENTER_Y + headTilt);
-  ctx.rotate((headRoll * Math.PI) / 180);
+  const swayRoot = physics ? Math.max(-1.5, Math.min(1.5, physics.hairRoot)) : Math.max(-1, Math.min(1, hairSway));
+  const swayMid = physics ? Math.max(-1.7, Math.min(1.7, physics.hairMid)) : swayRoot;
+  const swayTip = physics ? Math.max(-2.0, Math.min(2.0, physics.hairTip)) : swayRoot;
+  const bounce = physics?.verticalBounce ?? 0;
+  const chestBreath = physics?.chestBreath ?? 0;
+  const bodySwayX = physics ? physics.bodySwayX * 8 : 0;
+  const bodyBobY = physics ? -(physics.bodyBobY * 6 + bounce * 10) : 0;
 
-  drawBackAccessory(ctx, appearance, sway);
-  drawBackHair(ctx, appearance, sway);
-  drawOutfit(ctx, appearance, sway);
+  ctx.translate(CHAR_CENTER_X + headTurn + bodySwayX, CHAR_CENTER_Y + headTilt + bodyBobY);
+  ctx.rotate(((headRoll + (physics?.bodyRoll ?? 0) * 3.5) * Math.PI) / 180);
+
+  drawBackAccessory(ctx, appearance, swayMid, bounce, physics?.elapsedSec ?? 0);
+  drawBackHair(ctx, appearance, swayRoot, swayMid, swayTip, bounce);
+  drawOutfit(
+    ctx,
+    appearance,
+    swayTip,
+    chestBreath,
+    physics?.motion.waveAmount ?? 0,
+    physics?.motion.waveSwing ?? 0,
+  );
 
   // ---- Neck ----
   ctx.beginPath();
@@ -658,11 +747,15 @@ export function drawCharacter(
   const openness = eyeOpenness(pose?.eyeLHTemp ?? 0, pose?.eyeRHTemp ?? 0);
   const eyeOffset = eyeOffsets(pose?.eyeXRatio ?? 0, pose?.eyeYRatio ?? 0);
 
+  const smileBoost = physics?.motion.smileBoost ?? 0;
+  const browBoost = physics?.motion.browBoost ?? 0;
+  const effectiveSmile = Math.max(expression.eyeSmile, smileBoost * 0.72);
+
   for (const side of [-1, 1]) {
     const ex = side * EYE_SPACING;
     const ey = -HEAD_R * 0.12;
 
-    if (expression.eyeSmile > 0.5) {
+    if (effectiveSmile > 0.55) {
       ctx.beginPath();
       ctx.arc(ex, ey + EYE_H * 0.3, EYE_W * 0.9, Math.PI * 1.15, Math.PI * 1.85, true);
       ctx.strokeStyle = COL_OUTLINE;
@@ -790,7 +883,7 @@ export function drawCharacter(
   }
 
   // ---- Eyebrows ----
-  const browLift = expression.eyebrowRaise * HEAD_R * 0.12;
+  const browLift = Math.max(expression.eyebrowRaise, browBoost) * HEAD_R * 0.12;
   const angryTilt = (expression.angry ?? 0) * HEAD_R * 0.11;
   const sadTilt = (expression.sad ?? 0) * HEAD_R * 0.1;
   for (const side of [-1, 1]) {
@@ -840,7 +933,7 @@ export function drawCharacter(
   const mouthOpen = mouthOpening(pose ? pose.mouthRatio : null, expression.mouthOpen);
   if (mouthOpen < 2) {
     const moodCurve =
-      5 + expression.eyeSmile * 4 - (expression.sad ?? 0) * 9 - (expression.angry ?? 0) * 7;
+      5 + effectiveSmile * 4 - (expression.sad ?? 0) * 9 - (expression.angry ?? 0) * 7;
     ctx.beginPath();
     ctx.moveTo(-MOUTH_MAX_W * 0.55, MOUTH_Y);
     ctx.quadraticCurveTo(0, MOUTH_Y + moodCurve, MOUTH_MAX_W * 0.55, MOUTH_Y);
@@ -859,7 +952,8 @@ export function drawCharacter(
     ctx.stroke();
   }
 
-  // ---- Front hair: bangs (styled per hairStyle) ----
+  // ---- Front hair: bangs (styled per hairStyle, with gentle root physics sway) ----
+  const bangShift = swayRoot * 3.8;
   const hairGrad = ctx.createLinearGradient(0, -HEAD_R, 0, -HEAD_R * 0.25);
   hairGrad.addColorStop(0, appearance.hairLight);
   hairGrad.addColorStop(1, appearance.hairColor);
@@ -870,8 +964,8 @@ export function drawCharacter(
     ctx.moveTo(-HEAD_R * 0.94, -HEAD_R * 0.22);
     ctx.quadraticCurveTo(-HEAD_R * 0.62, -HEAD_R * 1.06, 0, -HEAD_R * 1.0);
     ctx.quadraticCurveTo(HEAD_R * 0.62, -HEAD_R * 1.06, HEAD_R * 0.94, -HEAD_R * 0.22);
-    ctx.lineTo(HEAD_R * 0.72, -HEAD_R * 0.36);
-    ctx.lineTo(-HEAD_R * 0.72, -HEAD_R * 0.36);
+    ctx.lineTo(HEAD_R * 0.72 + bangShift, -HEAD_R * 0.36);
+    ctx.lineTo(-HEAD_R * 0.72 + bangShift, -HEAD_R * 0.36);
     ctx.closePath();
     ctx.fillStyle = hairGrad;
     ctx.fill();
@@ -880,8 +974,13 @@ export function drawCharacter(
     ctx.moveTo(-HEAD_R * 0.95, -HEAD_R * 0.15);
     ctx.quadraticCurveTo(-HEAD_R * 0.6, -HEAD_R * 1.05, 0, -HEAD_R * 0.98);
     ctx.quadraticCurveTo(HEAD_R * 0.6, -HEAD_R * 1.05, HEAD_R * 0.95, -HEAD_R * 0.15);
-    ctx.quadraticCurveTo(HEAD_R * 0.55, -HEAD_R * 0.55, 0, -HEAD_R * 0.48);
-    ctx.quadraticCurveTo(-HEAD_R * 0.55, -HEAD_R * 0.55, -HEAD_R * 0.95, -HEAD_R * 0.15);
+    ctx.quadraticCurveTo(HEAD_R * 0.55 + bangShift, -HEAD_R * 0.55, bangShift, -HEAD_R * 0.48);
+    ctx.quadraticCurveTo(
+      -HEAD_R * 0.55 + bangShift,
+      -HEAD_R * 0.55,
+      -HEAD_R * 0.95,
+      -HEAD_R * 0.15,
+    );
     ctx.closePath();
     ctx.fillStyle = hairGrad;
     ctx.fill();
@@ -908,17 +1007,18 @@ export function drawCharacter(
         ? HEAD_R * 0.88
         : HEAD_R * 0.98;
   for (const side of [-1, 1]) {
-    const lockShift = sway * 7;
+    const midLock = swayMid * 6;
+    const tipLock = swayTip * 11;
     ctx.beginPath();
     ctx.moveTo(side * HEAD_R * 0.82, -HEAD_R * 0.32);
     ctx.quadraticCurveTo(
-      side * HEAD_R * 1.1 + lockShift * 0.5,
+      side * HEAD_R * 1.1 + midLock,
       HEAD_R * 0.3,
-      side * HEAD_R * 0.8 + lockShift,
-      lockBottom,
+      side * HEAD_R * 0.8 + tipLock,
+      lockBottom - bounce * 3,
     );
     ctx.quadraticCurveTo(
-      side * HEAD_R * 0.62 + lockShift * 0.4,
+      side * HEAD_R * 0.62 + midLock * 0.65,
       HEAD_R * 0.5,
       side * HEAD_R * 0.6,
       -HEAD_R * 0.22,
@@ -940,11 +1040,17 @@ export function drawCharacter(
   }
 
   if (appearance.hairStyle === 'braid') {
-    drawShoulderBraid(ctx, appearance, sway);
+    drawShoulderBraid(ctx, appearance, swayRoot, swayMid, swayTip, bounce);
   }
 
   // ---- Foreground Accessories (ears / horns / glasses) ----
-  drawTopAccessory(ctx, appearance, sway);
+  drawTopAccessory(
+    ctx,
+    appearance,
+    swayRoot,
+    physics?.earLeft ?? 0,
+    physics?.earRight ?? 0,
+  );
 
   ctx.restore();
 }

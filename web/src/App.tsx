@@ -25,6 +25,7 @@ import type {
   AvatarAppearance,
   AvatarMode,
   BackgroundType,
+  MotionPresetId,
   PngAvatarConfig,
   StageCameraConfig,
   StageLightingConfig,
@@ -32,10 +33,12 @@ import type {
   TrackingTuning,
 } from './types';
 import { VRMCharacterRenderer, type VrmCharacterStyle } from './utils/vrmRenderer';
+import { VtuberPhysicsController } from './utils/vtuberPhysics';
 import {
   DEFAULT_TRACKING_TUNING,
   applyTrackingPipeline,
   captureCalibration,
+  sampleAutoBlink,
   smoothPoseWithFactor,
   type AutoBlinkState,
   type PoseCalibration,
@@ -67,11 +70,6 @@ import {
   getPersonaById,
   type CharacterPersona,
 } from './studio/characterPersonas';
-import {
-  fetchCachedVrmBlobUrl,
-  getBuiltInVrmById,
-  type BuiltInVrmModel,
-} from './studio/vrmCatalog';
 import { PerformanceMonitor } from './components/PerformanceMonitor';
 import { WebcamPreview } from './components/WebcamPreview';
 import { AvatarPanel } from './components/AvatarPanel';
@@ -197,6 +195,8 @@ const BACKGROUND_PRESETS: BackgroundPreset[] = [
 const QUICK_EMOJIS = ['🌸', '✨', '⭐', '💖', '🎀', '💫', '🔥', '🎵'];
 
 const STUDIO_SHORTCUTS = [
+  { key: '5–8', label: 'Motion Emotes' },
+  { key: 'G', label: 'Groove Sway' },
   { key: 'C', label: 'Calibrate Center' },
   { key: 'M', label: 'Mirror Stage' },
   { key: 'V', label: 'Face Mesh PiP' },
@@ -238,6 +238,7 @@ function App() {
   const vrmCanvasRef = useRef<HTMLCanvasElement>(null);
   const vrmRendererRef = useRef<VRMCharacterRenderer | null>(null);
   const stageContainerRef = useRef<HTMLDivElement>(null);
+  const stageFrameRef = useRef<HTMLDivElement>(null);
   const bgImageElRef = useRef<HTMLImageElement | null>(null);
 
   // Instant in-memory cache for bundled 9 anime character illustrated portraits
@@ -268,11 +269,11 @@ function App() {
 
   const initStarted = useRef(false);
   const animFrameRef = useRef(0);
+  const lastRenderMsRef = useRef<number | null>(null);
+  const physicsControllerRef = useRef<VtuberPhysicsController>(new VtuberPhysicsController());
   const smoothedPoseRef = useRef<PoseData | null>(null);
   const calibrationRef = useRef<PoseCalibration | null>(null);
   const blinkStateRef = useRef<AutoBlinkState>({ nextBlinkAtMs: 0, blinkStartMs: null });
-  const prevHeadYawRef = useRef(0);
-  const hairSwayRef = useRef(0);
   const dragPanRef = useRef<{
     pointerId: number;
     startX: number;
@@ -610,6 +611,8 @@ function App() {
           setVrmPersisted(false);
           setVrmLoadingLabel(null);
           setAvatarMode('vrm');
+          // Greet the browser visitor with a lively 3D wave & hair physics settle
+          physicsControllerRef.current.triggerMotion('wave');
           return true;
         }
         URL.revokeObjectURL(blobUrl);
@@ -654,77 +657,11 @@ function App() {
   }, [activatePersonaAvatar]);
 
   // ---- Model Hub: fetch any built-in VRM rig straight into the live 3D renderer ----
-  const vrmLoadSeqRef = useRef(0);
-  const vrmAbortRef = useRef<AbortController | null>(null);
-  const [vrmLoadingLabel, setVrmLoadingLabel] = useState<string | null>(null);
-  const [activeVrmId, setActiveVrmId] = useState<string | null>(null);
-
-  const activateBuiltInVrm = useCallback(
-    async (vrmModelId: string, displayName: string): Promise<boolean> => {
-      const renderer = vrmRendererRef.current;
-      const entry = getBuiltInVrmById(vrmModelId);
-      if (!renderer || !entry) return false;
-
-      const seq = ++vrmLoadSeqRef.current;
-      vrmAbortRef.current?.abort();
-      const abort = new AbortController();
-      vrmAbortRef.current = abort;
-
-      setVrmError(null);
-      setVrmLoadingLabel(`Fetching 3D rig (${displayName})…`);
-      try {
-        const blobUrl = await fetchCachedVrmBlobUrl(
-          entry.url,
-          (loaded, total) => {
-            if (seq !== vrmLoadSeqRef.current) return;
-            setVrmLoadingLabel(
-              total && total > 0
-                ? `Fetching 3D rig (${displayName}) · ${Math.min(100, Math.round((loaded / total) * 100))}%`
-                : `Fetching 3D rig (${displayName}) · ${(loaded / (1024 * 1024)).toFixed(1)} MB`,
-            );
-          },
-          abort.signal,
-          entry.fallbackUrl,
-        );
-        if (seq !== vrmLoadSeqRef.current) {
-          URL.revokeObjectURL(blobUrl);
-          return false;
-        }
-        setVrmLoadingLabel(`Initializing 3D rig (${displayName})…`);
-        const ok = await renderer.loadModel(blobUrl);
-        if (seq !== vrmLoadSeqRef.current) {
-          URL.revokeObjectURL(blobUrl);
-          return false;
-        }
-        if (!ok) {
-          URL.revokeObjectURL(blobUrl);
-          const detail = renderer.getLastError();
-          setVrmError(`3D VRM failed${detail ? `: ${detail}` : '.'}`);
-          setVrmLoadingLabel(null);
-          return false;
-        }
-        if (vrmObjectUrlRef.current) URL.revokeObjectURL(vrmObjectUrlRef.current);
-        vrmObjectUrlRef.current = blobUrl;
-        renderer.setCameraConfig(cameraConfigRef.current);
-        setVrmModelName(displayName);
-        setVrmPersisted(false);
-        setVrmLoadingLabel(null);
-        setActiveVrmId(vrmModelId);
-        setAvatarMode('vrm');
-        return true;
-      } catch (err) {
-        if (abort.signal.aborted || seq !== vrmLoadSeqRef.current) return false;
-        setVrmError(err instanceof Error ? err.message : String(err));
-        setVrmLoadingLabel(null);
-        return false;
-      }
-    },
-    [],
-  );
-
   const handleLoadBuiltInVrm = useCallback(
     (model: BuiltInVrmModel) => {
-      void activateBuiltInVrm(model.id, model.name);
+      setVrmStyleEnabled(false);
+      vrmStyleEnabledRef.current = false;
+      void activateBuiltInVrm(model.id, null, model.name);
     },
     [activateBuiltInVrm],
   );
@@ -757,6 +694,7 @@ function App() {
       setActivePersonaId(persona.id);
       setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
       activeAccentRef.current = persona.accentHex;
+      physicsControllerRef.current.addImpulse(2.1, 2.8);
       void activatePersonaAvatar(persona);
       if (linkAvatarAndVoice) {
         voice.applyPersonaVoice(persona);
@@ -764,6 +702,14 @@ function App() {
     },
     [activatePersonaAvatar, linkAvatarAndVoice, voice],
   );
+
+  const handleTriggerMotion = useCallback((preset: MotionPresetId) => {
+    physicsControllerRef.current.triggerMotion(preset);
+  }, []);
+
+  const handleUpdateTuning = useCallback((patch: Partial<TrackingTuning>) => {
+    setTrackingTuning((prev) => ({ ...prev, ...patch }));
+  }, []);
 
   const handleToggleVrmStyle = useCallback(
     (enabled: boolean) => {
@@ -833,6 +779,9 @@ function App() {
       // Preload character preview portrait silently so stage is never blank while VRM downloads
       if (initialPersona.portraitUrl) {
         await activatePersonaPortrait(initialPersona, false);
+        if (!cancelled) {
+          physicsControllerRef.current.triggerMotion('wave');
+        }
       }
 
       // Restore user's explicitly saved custom .vrm model if present
@@ -1129,6 +1078,21 @@ function App() {
       if (key === 'c') {
         e.preventDefault();
         handleCalibrate();
+      } else if (key === '5') {
+        e.preventDefault();
+        physicsControllerRef.current.triggerMotion('bounce');
+      } else if (key === '6') {
+        e.preventDefault();
+        physicsControllerRef.current.triggerMotion('nod');
+      } else if (key === '7') {
+        e.preventDefault();
+        physicsControllerRef.current.triggerMotion('wave');
+      } else if (key === '8') {
+        e.preventDefault();
+        physicsControllerRef.current.triggerMotion('tilt');
+      } else if (key === 'g') {
+        e.preventDefault();
+        setTrackingTuning((prev) => ({ ...prev, grooveMode: !prev.grooveMode }));
       } else if (key === 'm') {
         e.preventDefault();
         setMirrored((v) => !v);
@@ -1173,9 +1137,16 @@ function App() {
   }, []);
 
   const handleStagePointerMove = useCallback((e: PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width > 1 && rect.height > 1) {
+      const screenNx = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      const screenNy = ((e.clientY - rect.top) / rect.height) * 2 - 1;
+      const canvasNx = mirroredRef.current ? -screenNx : screenNx;
+      physicsControllerRef.current.setPointerNormalized(canvasNx, screenNy);
+    }
+
     const pan = dragPanRef.current;
     if (!pan || pan.pointerId !== e.pointerId) return;
-    const rect = e.currentTarget.getBoundingClientRect();
     const dx = (e.clientX - pan.startX) / Math.max(rect.width, 1);
     const dy = (e.clientY - pan.startY) / Math.max(rect.height, 1);
     setCameraConfig((prev) => ({
@@ -1183,6 +1154,36 @@ function App() {
       offsetX: Number(Math.max(-0.4, Math.min(0.4, pan.origX + dx)).toFixed(3)),
       offsetY: Number(Math.max(-0.4, Math.min(0.4, pan.origY + dy)).toFixed(3)),
     }));
+  }, []);
+
+  // Track pointer across the whole browser window relative to the stage so visitors
+  // immediately see eye/head/hair cursor physics wherever they move their mouse.
+  useEffect(() => {
+    const onWinPointerMove = (e: globalThis.PointerEvent) => {
+      const frame = stageFrameRef.current;
+      if (!frame) return;
+      const rect = frame.getBoundingClientRect();
+      if (rect.width <= 1 || rect.height <= 1) return;
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.45;
+      const rawNx = Math.max(-1, Math.min(1, (e.clientX - cx) / (rect.width * 0.65)));
+      const rawNy = Math.max(-1, Math.min(1, (e.clientY - cy) / (rect.height * 0.65)));
+      const canvasNx = mirroredRef.current ? -rawNx : rawNx;
+      physicsControllerRef.current.setPointerNormalized(canvasNx, rawNy);
+    };
+    const onWinLeave = () => {
+      physicsControllerRef.current.releasePointer();
+    };
+    window.addEventListener('pointermove', onWinPointerMove, { passive: true });
+    document.addEventListener('mouseleave', onWinLeave);
+    return () => {
+      window.removeEventListener('pointermove', onWinPointerMove);
+      document.removeEventListener('mouseleave', onWinLeave);
+    };
+  }, []);
+
+  const handleStagePointerLeave = useCallback(() => {
+    // Window-level pointer tracker continues smoothly across side rails
   }, []);
 
   const handleStagePointerUp = useCallback((e: PointerEvent<HTMLDivElement>) => {
@@ -1237,33 +1238,54 @@ function App() {
       ctx.setTransform(scaleFactor, 0, 0, scaleFactor, 0, 0);
 
       const nowMs = performance.now();
+      const prevMs = lastRenderMsRef.current ?? nowMs - 16.67;
+      lastRenderMsRef.current = nowMs;
+      const dtSec = Math.min(Math.max((nowMs - prevMs) / 1000, 1 / 240), 0.05);
+
       const tuning = trackingTuningRef.current;
       const audioMouth = audioLipSync.levelRef.current;
-      const rawPose = vtuber.trackingRef.current ? vtuber.poseRef.current : null;
-      const calibratedPose = applyTrackingPipeline(
-        rawPose,
-        calibrationRef.current,
-        tuning,
-        audioMouth,
-        nowMs,
-        blinkStateRef.current,
-      );
-      smoothedPoseRef.current = smoothPoseWithFactor(
-        calibratedPose,
-        smoothedPoseRef.current,
-        tuning.smoothing,
-      );
-      const currentPose = smoothedPoseRef.current;
-      const currentOverlays = vtuber.overlaysRef.current;
       const isTracking = vtuber.trackingRef.current;
+      const webcamActive = Boolean(isTracking && isLoadedRef.current && vtuber.poseRef.current);
+
+      if (webcamActive) {
+        const calibratedPose = applyTrackingPipeline(
+          vtuber.poseRef.current,
+          calibrationRef.current,
+          tuning,
+          audioMouth,
+          nowMs,
+          blinkStateRef.current,
+        );
+        smoothedPoseRef.current = smoothPoseWithFactor(
+          calibratedPose,
+          smoothedPoseRef.current,
+          tuning.smoothing,
+        );
+      } else {
+        const autoBlinkVal = tuning.autoBlink ? sampleAutoBlink(nowMs, blinkStateRef.current) : 0;
+        const standbyTarget = physicsControllerRef.current.synthesizeStandbyPose(
+          tuning,
+          audioMouth,
+          autoBlinkVal,
+        );
+        smoothedPoseRef.current = smoothPoseWithFactor(
+          standbyTarget,
+          smoothedPoseRef.current,
+          Math.min(0.6, tuning.smoothing * 0.75),
+        );
+      }
+
+      const currentPose = smoothedPoseRef.current;
+      const physicsFrame = physicsControllerRef.current.step(dtSec, {
+        pose: currentPose,
+        webcamActive,
+        audioMouth,
+        tuning,
+      });
+
+      const currentOverlays = vtuber.overlaysRef.current;
       const expression = vtuber.expressionRef.current;
       const cam = cameraConfigRef.current;
-
-      const yawNow = currentPose?.yAngle ?? 0;
-      const yawVel = yawNow - prevHeadYawRef.current;
-      prevHeadYawRef.current = yawNow;
-      const targetSway = Math.max(-1, Math.min(1, -yawVel * 9 - (currentPose?.zAngle ?? 0) * 0.65));
-      hairSwayRef.current = hairSwayRef.current * 0.84 + targetSway * 0.16;
 
       ctx.save();
       if (mirroredRef.current) {
@@ -1276,10 +1298,12 @@ function App() {
       const vrmDrawn =
         mode === 'vrm' && vrmRenderer?.isReady()
           ? vrmRenderer.render(
-              isTracking ? vtuber.landmarksRef.current : null,
+              webcamActive ? vtuber.landmarksRef.current : null,
               expression,
               tuning,
               audioMouth,
+              currentPose,
+              physicsFrame,
             )
           : false;
 
@@ -1306,11 +1330,19 @@ function App() {
                 pngRenderStateRef.current,
                 nowMs,
                 activeAccentRef.current,
+                physicsFrame,
               )
             : false;
 
         if (!pngDrawn && mode === 'studio') {
-          drawCharacter(ctx, currentPose, expression, appearanceRef.current, hairSwayRef.current);
+          drawCharacter(
+            ctx,
+            currentPose,
+            expression,
+            appearanceRef.current,
+            physicsFrame.hairMid,
+            physicsFrame,
+          );
         }
         ctx.restore();
       }
@@ -1704,12 +1736,14 @@ function App() {
                   vrmLoadingLabel={vrmLoadingLabel}
                   linkAvatarAndVoice={linkAvatarAndVoice}
                   pngConfig={pngConfig}
+                  trackingTuning={trackingTuning}
                   onSelectAvatarMode={handleSelectAvatarMode}
                   onToggleVrmStyle={handleToggleVrmStyle}
                   onToggleLink={setLinkAvatarAndVoice}
                   onSelectPersona={handleSelectPersona}
-                  vrmLoadingLabel={vrmLoadingLabel}
                   onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
+                  onChangeTuning={handleUpdateTuning}
+                  onTriggerMotion={handleTriggerMotion}
                   onBrowseVrm={() => vrmInputRef.current?.click()}
                   onBrowsePng={() => {
                     pngTargetSlotRef.current = 'idle';
@@ -1738,8 +1772,6 @@ function App() {
                     onChangeAppearance={handleChangeAppearance}
                     activeVrmId={activeVrmId}
                     vrmModelName={vrmModelName}
-                    vrmLoadingLabel={vrmLoadingLabel}
-                    activeVrmId={activeVrmId}
                     vrmError={vrmError}
                     vrmPersisted={vrmPersisted}
                     vrmStyleEnabled={vrmStyleEnabled}
@@ -1764,6 +1796,9 @@ function App() {
                       void activatePersonaPortrait(p, true);
                       if (linkAvatarAndVoice) voice.applyPersonaVoice(p);
                     }}
+                    trackingTuning={trackingTuning}
+                    onChangeTuning={handleUpdateTuning}
+                    onTriggerMotion={handleTriggerMotion}
                   />
 
                   <div className="kv-section">
@@ -2379,6 +2414,7 @@ function App() {
 
           <div className={`kv-stage-stack ${viewMode === 'voice' && !cleanMode ? 'pip-mode' : ''}`}>
             <div
+              ref={stageFrameRef}
               className={`kv-canvas-frame ${showTransparentGrid ? 'checker-surface' : ''} ${
                 isDraggingAsset ? 'dragging' : ''
               }`}
@@ -2395,6 +2431,7 @@ function App() {
               onPointerMove={handleStagePointerMove}
               onPointerUp={handleStagePointerUp}
               onPointerCancel={handleStagePointerUp}
+              onPointerLeave={handleStagePointerLeave}
               onDoubleClick={() => setCameraConfig(DEFAULT_STAGE_CAMERA)}
             >
               {isImageBg && (
@@ -2548,6 +2585,46 @@ function App() {
                   {audioLipSync.enabled ? <MicIcon size={14} /> : <MicOffIcon size={14} />}
                   <span>Mic</span>
                 </button>
+
+                <button
+                  type="button"
+                  className={`kv-dock-btn ${
+                    voice.telemetry.running && voice.source === 'sample' ? 'active' : ''
+                  }`}
+                  onClick={() => {
+                    physicsControllerRef.current.triggerMotion('nod');
+                    void voice.handleQuickTestVoice();
+                  }}
+                  title="Zero-Mic Live Demo: Play character voice + real-time lip-sync & physics"
+                >
+                  <WaveIcon size={14} />
+                  <span>
+                    {voice.telemetry.running && voice.source === 'sample' ? 'Stop' : 'Demo'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className="kv-dock-btn"
+                  onClick={() => physicsControllerRef.current.triggerMotion('wave')}
+                  title="Trigger Live Greeting Wave & Hair Physics (7)"
+                >
+                  <SparklesIcon size={13} />
+                  <span>Wave</span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`kv-dock-btn ${trackingTuning.grooveMode ? 'active' : ''}`}
+                  onClick={() =>
+                    setTrackingTuning((prev) => ({ ...prev, grooveMode: !prev.grooveMode }))
+                  }
+                  title="Toggle Continuous Idol Groove Physics (G)"
+                >
+                  <span>Groove</span>
+                </button>
+
+                <span className="kv-dock-sep" aria-hidden="true" />
 
                 <button
                   type="button"
