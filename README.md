@@ -11,12 +11,12 @@
 
 Running a live VTuber avatar and an AI voice changer used to mean juggling two separate apps, duplicate microphone captures, mismatched character setups, and tangled OBS audio/video routing. **KageVox** fuses both projects into a single studio with deep integration:
 
-- **Paired Anime Personas (Avatar + Voice Sync):** Switching a persona updates your **VTuber Avatar** (Studio 2D rig or bundled 768×768 transparent illustrated PNGTuber portrait) **and** your **Voice Changer preset** (in-browser Neural ONNX model, recommended pitch tune, AudioWorklet DSP fallback, and RVC catalog match) in one click. Toggle **Link Avatar & Voice** off anytime to mix and match freely.
-- **Converted-Voice Lip-Sync & HD Recording:** Your converted voice output (Live AudioWorklet DSP, Local AI Server Bridge, or Browser Neural ONNX playback) automatically feeds the VTuber mouth lip-sync envelope across **all three avatar renderers** (`Studio 2D HD`, `PNGTuber HD`, and `VRM 3D HD`) and muxes directly into `1024×1024` `.webm` stage recordings—with zero double-microphone contention.
+- **Paired Anime Personas (3D VRM Avatar + Voice Sync):** Switching a persona updates your **real 3D rigged VRM VTuber model** (live blinking, eye gaze, MediaPipe + Kalidokit 3D head/neck/spine tracking, SpringBone hair physics, emotions, and real-time hair/eye/outfit cosplay styling — plus optional 2.5D portraits) **and** your **Voice Changer preset** (custom Live DSP AudioWorklet profile, verified Hugging Face Neural ONNX model, and exact Local AI Server RVC checkpoint) in one click. Toggle **Voice Linked** off anytime to mix and match freely.
+- **Converted-Voice Lip-Sync & HD Recording:** Your converted voice output (Live AudioWorklet DSP, Browser Neural ONNX playback, or Local AI Server Bridge) automatically drives the 3D VTuber's viseme lip-sync (`aa`/`ih`/`ou`/`ee`/`oh`) across **all three avatar renderers** (`VRM 3D`, `2.5D Art`, and `Vector`) and muxes directly into `1024×1024` `.webm` stage recordings—with zero double-microphone contention.
 - **Unified Web Studio (`web/` -> `docs/`):**
-  - **Studio View:** 3-column VTuber broadcast stage (`1024×1024` HD), 8-tab control dock (`Personas`, `Voice`, `Avatar`, `Face`, `Stage`, `Layers`, `Scenes`, `Setup`), and Live Inspector with a real-time Dry/Wet Voice Oscilloscope.
-  - **Voice Deck View:** Full-width Voice Changer rack (14 in-browser ONNX models, 8 DSP presets + 8 sliders, local AI Server Bridge, Soundboard, RVC `.zip` slot installer, and server-to-browser `.onnx` export) paired with a live floating **Mini Avatar PiP**.
-  - **OBS Ready:** Frameless **Pop-Out OBS Stage** (`KageVox — OBS Stage`), clean Browser Source URLs (`?clean=1&bg=green&avatar=yae-miko`), Chroma Key backdrops, drag-and-drop `.vrm`/`.png` loading, and unified Avatar+Voice Scene Profiles.
+  - **Studio View:** Clean 3-zone obsidian studio with Left Rail (`Cast` / `Look` / `Stage` / `Setup`), Center `1024×1024` 3D VRM stage + zero-overflow bottom dock, and Right Rail Live Voice Changer Rack with real-time Dry/Wet Oscilloscope and 1-click **Test** voice preview.
+  - **Voice Lab View:** Full-width Voice Changer rack (17 Live DSP presets including all 9 anime profiles, 9 verified zero-install Hugging Face Neural ONNX RVC v2 models, local AI Server Bridge, Soundboard, RVC `.zip` slot installer, and server-to-browser `.onnx` export) paired with a live floating **Mini Avatar PiP**.
+  - **OBS Ready:** Frameless **Pop-Out OBS Stage** (`KageVox — OBS Stage`), clean Browser Source URLs (`?clean=1&bg=green&avatar=yae-miko`), Chroma Key backdrops, 11 built-in CC0/VRoid 3D `.vrm` rigs, drag-and-drop `.vrm`/`.png` loading, and unified Avatar+Voice Scene Profiles.
 - **Unified Desktop & Local GPU Suite (`server/` + `desktop/`):**
   - **Local AI Voice Server (`server/`):** Full PyTorch/ONNX/DirectML/CUDA real-time voice conversion (RVC v1/v2, MMVC, so-vits-svc, DDSP-SVC, Beatrice, LLVC) on `http://127.0.0.1:18888`, now also serving the unified **KageVox Web Studio directly at `http://127.0.0.1:18888/studio/`** (zero CORS flags required!).
   - **EasyVtuber Desktop Engine (`desktop/`):** Local Talking Head Anime 3/4 + `ezvtuber-rt` (TensorRT / ONNX DirectML / OpenVINO / CUDA) with wxPython Studio Launcher GUI, VMC/iFacialMocap/OpenSeeFace/Webcam tracking, OBS Virtual Camera, Spout2, and MJPEG Live Receiver (`http://127.0.0.1:8000/`).
@@ -25,19 +25,19 @@ Running a live VTuber avatar and an AI voice changer used to mean juggling two s
 
 ## Curated Paired Anime Personas
 
-| Persona | Series | Avatar Rig | Illustrated PNG Portrait | In-Browser ONNX & Server RVC Voice | Rec. Pitch |
-| :--- | :--- | :--- | :---: | :--- | :---: |
-| **Yae Miko** | Genshin Impact | Anime 2.5D + Studio 2D (`yae-miko`) | `yae-miko.webp` | `YaeMiko_RVC` (40 kHz) | `+10 st` |
-| **Makima** | Chainsaw Man | Anime 2.5D + Studio 2D (`makima`) | `makima.webp` | `Makima_RVC` (40 kHz) | `+8 st` |
-| **Power** | Chainsaw Man | Anime 2.5D + Studio 2D (`power`) | `power.webp` | `Power_RVC` (40 kHz) | `+10 st` |
-| **Hinata Hyuga** | Naruto | Anime 2.5D + Studio 2D (`hinata`) | `hinata.webp` | `HinataHyuga_RVC` (48 kHz) | `+12 st` |
-| **Mikasa Ackerman** | Attack on Titan | Anime 2.5D + Studio 2D (`mikasa`) | `mikasa.webp` | `MikasaAckerman_RVC` (48 kHz) | `+8 st` |
-| **Misa Amane** | Death Note | Anime 2.5D + Studio 2D (`misa`) | `misa.webp` | `MisaAmane_RVC` (48 kHz) | `+12 st` |
-| **Raiden Shogun** | Genshin Impact | Anime 2.5D + Studio 2D (`raiden`) | `raiden.webp` | `RaidenShogun_RVC` (40 kHz) | `+8 st` |
-| **Zenin Maki** | Jujutsu Kaisen | Anime 2.5D + Studio 2D (`maki`) | `maki.webp` | `ZeninMaki_RVC` (48 kHz) | `+8 st` |
-| **Gojo Satoru** | Jujutsu Kaisen | Anime 2.5D + Studio 2D (`gojo`) | `gojo.webp` | `GojoSatoru_RVC` (40 kHz) | `0 st` |
+| Persona | Series | Default 3D VRM Rig | Live DSP Voice | Browser Neural ONNX (HF) | Local Server RVC |
+| :--- | :--- | :--- | :---: | :--- | :--- |
+| **Yae Miko** | Genshin Impact | `Sendagaya Shino` (3D VRM + Fox Ears) | `+4.5 st` | `TokinaShigure_o` (40 kHz) | `YaeMiko_RVC` |
+| **Makima** | Chainsaw Man | `Sendagaya Shino` (3D VRM) | `+3.0 st` | `JVNV_F2_o` (40 kHz) | `Makima_RVC` |
+| **Power** | Chainsaw Man | `Sendagaya Shino` (3D VRM + Horns) | `+6.0 st` | `KikotoMahiro_o` (40 kHz) | `Power_RVC` |
+| **Hinata Hyuga** | Naruto | `Sendagaya Shino` (3D VRM) | `+5.0 st` | `Tsukuyomi-chan_o` (40 kHz) | `HinataHyuga_RVC` |
+| **Mikasa Ackerman** | Attack on Titan | `Sendagaya Shibu` (3D Bob VRM) | `+2.5 st` | `TokinaShigure_o` (40 kHz) | `MikasaAckerman_RVC` |
+| **Misa Amane** | Death Note | `Victoria Rubin` (3D Idol VRM) | `+6.5 st` | `Amitaro_o` (40 kHz) | `MisaAmane_RVC` |
+| **Raiden Shogun** | Genshin Impact | `Sendagaya Shino` (3D VRM) | `+2.0 st` | `JVNV_F2_o` (40 kHz) | `RaidenShogun_RVC` |
+| **Zenin Maki** | Jujutsu Kaisen | `Victoria Rubin` (3D VRM + Glasses) | `+3.5 st` | `KikotoMahiro_o` (40 kHz) | `ZeninMaki_RVC` |
+| **Gojo Satoru** | Jujutsu Kaisen | `VRoid Sample C` (3D Male VRM) | `-1.5 st` | `JVNV_M1_o` (40 kHz) | `GojoSatoru_RVC` |
 
-Plus **5 KageVox Studio Originals** (`Sakura`, `Kitsune`, `Neko`, `Cyber`, `Midnight`) paired with official Hugging Face ONNX models (`Tsukuyomi-chan`, `Kikoto Mahiro`, `Amitaro`, `Kikoto Kurage`, `Tokina Shigure`), plus full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
+Plus **11 built-in CC0 / VRoid / VRM 1.0 3D avatar rigs**, **5 KageVox Studio Originals** (`Sakura`, `Kitsune`, `Neko`, `Cyber`, `Midnight`), and full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
 
 ---
 

@@ -24,147 +24,102 @@ export type PitchMethod = "yin" | "crepe";
 export const CONTENTVEC_ONNX_URL =
   "https://huggingface.co/wok000/weights_gpl/resolve/main/content-vec/contentvec-f.onnx";
 export const CREPE_TINY_ONNX_URL = "https://huggingface.co/wok000/weights/resolve/main/crepe/onnx/tiny.onnx";
-const MODEL_CACHE_NAME = "vc-onnx-models-v1";
-const ONNX_MODELS_CDN_BASE =
-  "https://raw.githubusercontent.com/NimuthuGanegoda/kagevox/onnx-models";
+const MODEL_CACHE_NAME = "vc-onnx-models-v2";
 
-const partedOnnxUrls = (id: string, partCount = 2): { modelUrl: string; modelUrls: string[] } => {
-  const urls = Array.from({ length: partCount }, (_, idx) => `${ONNX_MODELS_CDN_BASE}/${id}.onnx.part${idx}`);
-  return { modelUrl: urls[0]!, modelUrls: urls };
-};
-
-/** Verified CORS-enabled ONNX RVC v2 voice models downloadable directly by Chrome/Edge. */
+/**
+ * Verified HTTP-200 CORS-enabled HuggingFace RVC v2 ONNX voice models
+ * downloadable directly by Chrome, Edge, and Firefox with zero Python server.
+ */
 export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
   {
-    id: "ZeninMaki_RVC",
-    name: "Zenin Maki (Jujutsu Kaisen)",
-    sampleRate: 48000,
-    credit: "Kuma6",
-    description: "48 kHz RVC v2 neural ONNX voice (600 epochs · works directly in browser)",
-    ...partedOnnxUrls("ZeninMaki_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "MisaAmane_RVC",
-    name: "Misa Amane (Death Note)",
-    sampleRate: 48000,
-    credit: "Kuma6",
-    description: "48 kHz RVC v2 neural ONNX voice (350 epochs · works directly in browser)",
-    ...partedOnnxUrls("MisaAmane_RVC"),
-    recommendedTune: 12,
-  },
-  {
-    id: "MikasaAckerman_RVC",
-    name: "Mikasa Ackerman (Attack on Titan)",
-    sampleRate: 48000,
-    credit: "Kuma6",
-    description: "48 kHz RVC v2 neural ONNX voice (600 epochs · works directly in browser)",
-    ...partedOnnxUrls("MikasaAckerman_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "HinataHyuga_RVC",
-    name: "Hinata Hyuga (Naruto)",
-    sampleRate: 48000,
-    credit: "Tsuinzues",
-    description: "48 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("HinataHyuga_RVC"),
-    recommendedTune: 12,
-  },
-  {
-    id: "Power_RVC",
-    name: "Power (Chainsaw Man)",
+    id: "TokinaShigure_o",
+    name: "Tokina Shigure — Velvety Alto (ONNX)",
     sampleRate: 40000,
-    credit: "Tre2003",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("Power_RVC"),
+    credit: "Tokina Shigure / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX cool alto (Yae Miko / Raiden / Makima / Mikasa)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tokina_shigure/tokina_shigure_v2_40k_e100_simple.onnx",
     recommendedTune: 10,
-  },
-  {
-    id: "Makima_RVC",
-    name: "Makima (Chainsaw Man)",
-    sampleRate: 40000,
-    credit: "gorogorogorochan",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("Makima_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "RaidenShogun_RVC",
-    name: "Raiden Shogun (Genshin Impact)",
-    sampleRate: 40000,
-    credit: "Kamsaka",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("RaidenShogun_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "YaeMiko_RVC",
-    name: "Yae Miko (Genshin Impact)",
-    sampleRate: 40000,
-    credit: "liilliliiiliil",
-    description: "40 kHz RVC v2 neural ONNX voice (500 epochs · works directly in browser)",
-    ...partedOnnxUrls("YaeMiko_RVC"),
-    recommendedTune: 10,
-  },
-  {
-    id: "GojoSatoru_RVC",
-    name: "Gojo Satoru (Jujutsu Kaisen)",
-    sampleRate: 40000,
-    credit: "mikasa3939",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("GojoSatoru_RVC"),
-    recommendedTune: 0,
   },
   {
     id: "Tsukuyomi-chan_o",
-    name: "Tsukuyomi-chan (ONNX)",
+    name: "Tsukuyomi-chan — Gentle Anime (ONNX)",
     sampleRate: 40000,
-    credit: "Tsukuyomi-chan Project",
-    description: "Official 40 kHz RVC v2 ONNX voice (works standalone in browser)",
+    credit: "Tsukuyomi-chan Project / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX refined anime voice (Hinata / Sakura)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tsukuyomi-chan/tsukuyomi_v2_40k_e100_simple.onnx",
-    recommendedTune: 10,
-  },
-  {
-    id: "KikotoKurage_o",
-    name: "Kikoto Kurage (ONNX)",
-    sampleRate: 40000,
-    credit: "Kikoto Kurage",
-    description: "Official 40 kHz RVC v2 ONNX feminine character voice",
-    modelUrl:
-      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_kurage/kikoto_kurage_v2_40k_e100_simple.onnx",
     recommendedTune: 12,
   },
   {
-    id: "KikotoMahiro_o",
-    name: "Kikoto Mahiro (ONNX)",
+    id: "KikotoKurage_o",
+    name: "Kikoto Kurage — Clear Feminine (ONNX)",
     sampleRate: 40000,
-    credit: "Kikoto Mahiro",
-    description: "Official 40 kHz RVC v2 ONNX bright character voice",
+    credit: "Kikoto Kurage / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX expressive anime voice",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_kurage/kikoto_kurage_v2_40k_e100_simple.onnx",
+    recommendedTune: 10,
+  },
+  {
+    id: "KikotoMahiro_o",
+    name: "Kikoto Mahiro — Sharp Energetic (ONNX)",
+    sampleRate: 40000,
+    credit: "Kikoto Mahiro / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX crisp energetic anime voice (Power / Maki)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_mahiro/kikoto_mahiro_v2_40k_simple.onnx",
     recommendedTune: 10,
   },
   {
-    id: "TokinaShigure_o",
-    name: "Tokina Shigure (ONNX)",
-    sampleRate: 40000,
-    credit: "Tokina Shigure",
-    description: "Official 40 kHz RVC v2 ONNX alto character voice",
-    modelUrl:
-      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tokina_shigure/tokina_shigure_v2_40k_e100_simple.onnx",
-    recommendedTune: 8,
-  },
-  {
     id: "Amitaro_o",
-    name: "Amitaro (ONNX)",
+    name: "Amitaro — Bright Idol Soprano (ONNX)",
     sampleRate: 40000,
-    credit: "Amitaro's Voice Studio",
-    description: "Official 40 kHz RVC v2 ONNX cute anime voice",
+    credit: "Amitaro's Voice Studio / wok000",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX cute high soprano (Misa / Neko)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/amitaro/amitaro_v2_40k_e100_simple.onnx",
     recommendedTune: 12,
+  },
+  {
+    id: "JVNV_F1_o",
+    name: "JVNV Female 1 — Expressive (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX expressive Japanese female",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F1/JVNV_F1_20e_920s_best_epoch.onnx",
+    recommendedTune: 10,
+  },
+  {
+    id: "JVNV_F2_o",
+    name: "JVNV Female 2 — Calm Mature (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX calm commanding female (Makima / Raiden)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F2/JVNV_F2_20e_1040s_best_epoch.onnx",
+    recommendedTune: 8,
+  },
+  {
+    id: "JVNV_M1_o",
+    name: "JVNV Male 1 — Natural Tenor (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX anime male tenor (Gojo Satoru)",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M1/JVNV_M1_100e_4600s.onnx",
+    recommendedTune: 0,
+  },
+  {
+    id: "JVNV_M2_o",
+    name: "JVNV Male 2 — Deep Baritone (ONNX)",
+    sampleRate: 40000,
+    credit: "JVNV Corpus / wok000",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX deep baritone male",
+    modelUrl:
+      "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M2/JVNV_M2_100e_4900s.onnx",
+    recommendedTune: -3,
   },
 ];
 
@@ -684,16 +639,28 @@ export class BrowserOnnxRvcEngine {
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: synthesizing neural RVC voice...`);
       const feeds: Record<string, ort.Tensor> = {};
+      const featsName = rvc.inputNames.includes("feats")
+        ? "feats"
+        : rvc.inputNames.includes("phone")
+          ? "phone"
+          : (rvc.inputNames[0] ?? "feats");
       if (this.rvcIsHalf) {
         const half = new Uint16Array(upsampled.length);
         for (let i = 0; i < upsampled.length; i++) {
           half[i] = float32ToFloat16Bits(upsampled[i] ?? 0);
         }
-        feeds["feats"] = new ort.Tensor("float16", half, [1, tFrames, cvCh]);
+        feeds[featsName] = new ort.Tensor("float16", half, [1, tFrames, cvCh]);
       } else {
-        feeds["feats"] = new ort.Tensor("float32", upsampled, [1, tFrames, cvCh]);
+        feeds[featsName] = new ort.Tensor("float32", upsampled, [1, tFrames, cvCh]);
       }
-      feeds["p_len"] = new ort.Tensor("int64", BigInt64Array.from([BigInt(tFrames)]), [1]);
+      const lenName = rvc.inputNames.includes("p_len")
+        ? "p_len"
+        : rvc.inputNames.includes("phone_lengths")
+          ? "phone_lengths"
+          : null;
+      if (lenName) {
+        feeds[lenName] = new ort.Tensor("int64", BigInt64Array.from([BigInt(tFrames)]), [1]);
+      }
       if (rvc.inputNames.includes("pitch")) {
         feeds["pitch"] = new ort.Tensor("int64", pitch, [1, tFrames]);
       }
@@ -702,6 +669,8 @@ export class BrowserOnnxRvcEngine {
       }
       if (rvc.inputNames.includes("sid")) {
         feeds["sid"] = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
+      } else if (rvc.inputNames.includes("ds")) {
+        feeds["ds"] = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
       }
       if (rvc.inputNames.includes("rnd")) {
         const rndData = createGaussianNoise(192 * tFrames);

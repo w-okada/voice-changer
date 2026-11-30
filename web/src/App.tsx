@@ -31,7 +31,7 @@ import type {
   StudioProfileData,
   TrackingTuning,
 } from './types';
-import { VRMCharacterRenderer } from './utils/vrmRenderer';
+import { VRMCharacterRenderer, type VrmCharacterStyle } from './utils/vrmRenderer';
 import {
   DEFAULT_TRACKING_TUNING,
   applyTrackingPipeline,
@@ -66,6 +66,11 @@ import {
   getPersonaById,
   type CharacterPersona,
 } from './studio/characterPersonas';
+import {
+  fetchCachedVrmBlobUrl,
+  getBuiltInVrmById,
+  type BuiltInVrmModel,
+} from './studio/vrmCatalog';
 import { PerformanceMonitor } from './components/PerformanceMonitor';
 import { WebcamPreview } from './components/WebcamPreview';
 import { AvatarPanel } from './components/AvatarPanel';
@@ -111,7 +116,6 @@ import {
 import { drawCharacter, drawHUD, drawOverlays } from './character/canvas2d';
 import { CANVAS_SIZE } from './character/spec';
 
-const VRM_MODEL_URL = './models/character.vrm';
 const STAGE_RENDER_SIZE = CANVAS_SIZE * 2;
 const DEFAULT_PERSONA = CHARACTER_PERSONAS[0]!; // Yae Miko
 
@@ -276,15 +280,25 @@ function App() {
   const [theme, setTheme] = useState<Theme>('dark');
   const [viewMode, setViewMode] = useState<ViewMode>('studio');
   const [leftTab, setLeftTab] = useState<LeftTabId>('cast');
-  const [avatarMode, setAvatarMode] = useState<AvatarMode>('png');
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>('vrm');
   const [appearance, setAppearance] = useState<AvatarAppearance>(
     () => AVATAR_PRESETS[initialPersona.avatarPresetId],
   );
   const [linkAvatarAndVoice, setLinkAvatarAndVoice] = useState<boolean>(true);
   const [activePersonaId, setActivePersonaId] = useState<string | null>(initialPersona.id);
-  const [vrmModelName, setVrmModelName] = useState<string | null>(null);
+  const [activeVrmId, setActiveVrmId] = useState<string | null>(initialPersona.vrmModelId);
+  const [vrmModelName, setVrmModelName] = useState<string | null>(initialPersona.name);
   const [vrmError, setVrmError] = useState<string | null>(null);
   const [vrmPersisted, setVrmPersisted] = useState(false);
+  const [vrmStyleEnabled, setVrmStyleEnabled] = useState<boolean>(true);
+  const [vrmLoadingLabel, setVrmLoadingLabel] = useState<string | null>(null);
+
+  const vrmLoadSeqRef = useRef(0);
+  const vrmAbortRef = useRef<AbortController | null>(null);
+  const vrmStyleEnabledRef = useRef(vrmStyleEnabled);
+  useEffect(() => {
+    vrmStyleEnabledRef.current = vrmStyleEnabled;
+  }, [vrmStyleEnabled]);
 
   const [pngConfig, setPngConfig] = useState<PngAvatarConfig>({
     ...DEFAULT_PNG_AVATAR_CONFIG,
@@ -326,7 +340,7 @@ function App() {
   }, [theme]);
 
   const stopStandaloneMicRef = useRef<() => void>(() => {});
-  const activatePersonaPortraitRef = useRef<(persona: CharacterPersona) => Promise<void>>(
+  const activatePersonaAvatarRef = useRef<(persona: CharacterPersona) => Promise<void>>(
     async () => {},
   );
 
@@ -342,9 +356,7 @@ function App() {
         setActivePersonaId(persona.id);
         setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
         activeAccentRef.current = persona.accentHex;
-        if (persona.portraitUrl) {
-          void activatePersonaPortraitRef.current(persona);
-        }
+        void activatePersonaAvatarRef.current(persona);
       }
     },
   });
@@ -493,33 +505,149 @@ function App() {
     [settings.delegate, settings.deviceId, updateSettings, vtuber.isLoaded, loadModels],
   );
 
-  // Instant cached portrait loader for all 9 illustrated anime VTuber characters
-  const activatePersonaPortrait = useCallback(async (persona: CharacterPersona) => {
-    if (!persona.portraitUrl) return;
-    setPngError(null);
-    try {
-      let img = portraitCacheRef.current.get(persona.portraitUrl);
-      if (!img) {
-        img = await loadImageElement(persona.portraitUrl);
-        portraitCacheRef.current.set(persona.portraitUrl, img);
+  // Instant cached portrait loader for 2.5D mode & graceful loading preview
+  const activatePersonaPortrait = useCallback(
+    async (persona: CharacterPersona, switchToPng = false) => {
+      if (!persona.portraitUrl) return;
+      setPngError(null);
+      try {
+        let img = portraitCacheRef.current.get(persona.portraitUrl);
+        if (!img) {
+          img = await loadImageElement(persona.portraitUrl);
+          portraitCacheRef.current.set(persona.portraitUrl, img);
+        }
+        pngSpritesRef.current = { idle: img, talking: null, blinking: null };
+        pngBlobsRef.current = { name: persona.name, idle: null, talking: null, blinking: null };
+        activeAccentRef.current = persona.accentHex;
+        setPngHasIdle(true);
+        setPngHasTalking(false);
+        setPngHasBlinking(false);
+        setPngConfig((prev) => ({ ...prev, name: persona.name }));
+        if (switchToPng) setAvatarMode('png');
+      } catch (err) {
+        setPngError(err instanceof Error ? err.message : String(err));
       }
-      // Clear any custom talking/blinking sprite overrides when switching characters
-      pngSpritesRef.current = { idle: img, talking: null, blinking: null };
-      pngBlobsRef.current = { name: persona.name, idle: null, talking: null, blinking: null };
-      activeAccentRef.current = persona.accentHex;
-      setPngHasIdle(true);
-      setPngHasTalking(false);
-      setPngHasBlinking(false);
-      setPngConfig((prev) => ({ ...prev, name: persona.name }));
-      setAvatarMode('png');
-    } catch (err) {
-      setPngError(err instanceof Error ? err.message : String(err));
-    }
-  }, []);
+    },
+    [],
+  );
+
+  // Load any verified built-in 3D VRM model (with browser Cache API + instant style reuse)
+  const activateBuiltInVrm = useCallback(
+    async (
+      vrmModelId: string,
+      style: VrmCharacterStyle | null,
+      displayName: string,
+    ): Promise<boolean> => {
+      const renderer = vrmRendererRef.current;
+      const entry = getBuiltInVrmById(vrmModelId);
+      if (!renderer || !entry) return false;
+      if (!renderer.hasWebGL()) {
+        setVrmError('WebGL 3D context is unavailable in this browser — using 2.5D mode.');
+        setVrmLoadingLabel(null);
+        return false;
+      }
+
+      // Fast path: base 3D rig is already loaded in WebGL — just swap cosplay styling in <20ms!
+      if (renderer.isReady() && renderer.getLoadedModelKey() === vrmModelId) {
+        renderer.applyCharacterStyle(style);
+        setActiveVrmId(vrmModelId);
+        setVrmModelName(displayName);
+        setVrmPersisted(false);
+        setVrmError(null);
+        setVrmLoadingLabel(null);
+        setAvatarMode('vrm');
+        return true;
+      }
+
+      const seq = ++vrmLoadSeqRef.current;
+      vrmAbortRef.current?.abort();
+      const abort = new AbortController();
+      vrmAbortRef.current = abort;
+
+      setVrmError(null);
+      setVrmLoadingLabel(`Loading 3D VRM (${displayName})...`);
+
+      try {
+        const blobUrl = await fetchCachedVrmBlobUrl(
+          entry.url,
+          (loaded, total) => {
+            if (seq !== vrmLoadSeqRef.current) return;
+            if (total && total > 0) {
+              const pct = Math.min(100, Math.round((loaded / total) * 100));
+              setVrmLoadingLabel(`Loading 3D VRM (${displayName}) · ${pct}%`);
+            } else {
+              const mb = (loaded / (1024 * 1024)).toFixed(1);
+              setVrmLoadingLabel(`Loading 3D VRM (${displayName}) · ${mb} MB`);
+            }
+          },
+          abort.signal,
+          entry.fallbackUrl,
+        );
+
+        if (seq !== vrmLoadSeqRef.current) {
+          URL.revokeObjectURL(blobUrl);
+          return false;
+        }
+
+        setVrmLoadingLabel(`Initializing 3D Rig (${displayName})...`);
+        const ok = await renderer.loadModel(blobUrl, vrmModelId);
+        if (seq !== vrmLoadSeqRef.current) {
+          URL.revokeObjectURL(blobUrl);
+          return false;
+        }
+
+        if (ok) {
+          if (vrmObjectUrlRef.current) URL.revokeObjectURL(vrmObjectUrlRef.current);
+          vrmObjectUrlRef.current = blobUrl;
+          renderer.setCameraConfig(cameraConfigRef.current);
+          renderer.applyCharacterStyle(style);
+          setActiveVrmId(vrmModelId);
+          setVrmModelName(displayName);
+          setVrmPersisted(false);
+          setVrmLoadingLabel(null);
+          setAvatarMode('vrm');
+          return true;
+        }
+        URL.revokeObjectURL(blobUrl);
+        const detail = renderer.getLastError();
+        setVrmError(`3D VRM failed${detail ? `: ${detail}` : ''}`);
+        setVrmLoadingLabel(null);
+        return false;
+      } catch (err) {
+        if (abort.signal.aborted || seq !== vrmLoadSeqRef.current) return false;
+        setVrmError(err instanceof Error ? err.message : String(err));
+        setVrmLoadingLabel(null);
+        return false;
+      }
+    },
+    [],
+  );
+
+  const activatePersonaAvatar = useCallback(
+    async (persona: CharacterPersona, forceMode?: AvatarMode) => {
+      const targetMode = forceMode ?? avatarModeRef.current;
+      if (persona.portraitUrl) {
+        void activatePersonaPortrait(persona, targetMode === 'png');
+      }
+      if (targetMode === 'vrm') {
+        const ok = await activateBuiltInVrm(
+          persona.vrmModelId,
+          vrmStyleEnabledRef.current ? persona.vrmStyle : null,
+          persona.name,
+        );
+        if (!ok && persona.portraitUrl) {
+          setAvatarMode('png');
+        }
+      } else if (targetMode === 'studio') {
+        setAvatarMode('studio');
+      }
+    },
+    [activateBuiltInVrm, activatePersonaPortrait],
+  );
 
   useEffect(() => {
-    activatePersonaPortraitRef.current = activatePersonaPortrait;
-  }, [activatePersonaPortrait]);
+    activatePersonaAvatarRef.current = activatePersonaAvatar;
+  }, [activatePersonaAvatar]);
 
   const loadPngSpriteBlob = useCallback(
     async (slot: 'idle' | 'talking' | 'blinking', blob: Blob): Promise<boolean> => {
@@ -543,22 +671,54 @@ function App() {
     [],
   );
 
-  // Clicking ANY anime character loads their real illustrated VTuber model + paired voice!
+  // Clicking ANY anime character loads their real 3D VRM model (or active mode) + paired voice!
   const handleSelectPersona = useCallback(
     (persona: CharacterPersona) => {
       setActivePersonaId(persona.id);
       setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
       activeAccentRef.current = persona.accentHex;
-      if (persona.portraitUrl) {
-        void activatePersonaPortrait(persona);
-      } else {
-        setAvatarMode('studio');
-      }
+      void activatePersonaAvatar(persona);
       if (linkAvatarAndVoice) {
         voice.applyPersonaVoice(persona);
       }
     },
-    [activatePersonaPortrait, linkAvatarAndVoice, voice],
+    [activatePersonaAvatar, linkAvatarAndVoice, voice],
+  );
+
+  const handleToggleVrmStyle = useCallback(
+    (enabled: boolean) => {
+      setVrmStyleEnabled(enabled);
+      vrmStyleEnabledRef.current = enabled;
+      const persona = getPersonaById(activePersonaId ?? '') ?? DEFAULT_PERSONA;
+      vrmRendererRef.current?.applyCharacterStyle(enabled ? persona.vrmStyle : null);
+    },
+    [activePersonaId],
+  );
+
+  const handleSelectBuiltInVrm = useCallback(
+    (model: BuiltInVrmModel) => {
+      setVrmStyleEnabled(false);
+      vrmStyleEnabledRef.current = false;
+      void activateBuiltInVrm(model.id, null, model.name);
+    },
+    [activateBuiltInVrm],
+  );
+
+  const handleSelectAvatarMode = useCallback(
+    (nextMode: AvatarMode) => {
+      setAvatarMode(nextMode);
+      const persona = getPersonaById(activePersonaId ?? '') ?? DEFAULT_PERSONA;
+      if (nextMode === 'vrm' && !vrmRendererRef.current?.isReady()) {
+        void activateBuiltInVrm(
+          persona.vrmModelId,
+          vrmStyleEnabledRef.current ? persona.vrmStyle : null,
+          persona.name,
+        );
+      } else if (nextMode === 'png' && !pngSpritesRef.current.idle && persona.portraitUrl) {
+        void activatePersonaPortrait(persona, true);
+      }
+    },
+    [activateBuiltInVrm, activatePersonaPortrait, activePersonaId],
   );
 
   const handleChangeAppearance = useCallback(
@@ -576,7 +736,7 @@ function App() {
     [linkAvatarAndVoice, voice],
   );
 
-  // Initialize VRM renderer + auto-load Yae Miko (or saved custom VRM/PNG) immediately on mount
+  // Initialize VRM 3D renderer + auto-load real 3D VRM VTuber (or user's saved custom VRM) on mount
   useEffect(() => {
     const vrmCanvas = vrmCanvasRef.current;
     if (!vrmCanvas) return;
@@ -590,13 +750,35 @@ function App() {
     renderer.setLighting(LIGHTING_PRESETS.studio);
 
     void (async () => {
-      // Always preload initial illustrated anime portrait right away so the stage NEVER shows a blank/egg blob
+      // Preload character preview portrait silently so stage is never blank while VRM downloads
       if (initialPersona.portraitUrl) {
-        await activatePersonaPortrait(initialPersona);
+        await activatePersonaPortrait(initialPersona, false);
       }
 
-      // Restore user's explicitly saved custom PNG sprites (if any, and no ?avatar= override)
+      // Restore user's explicitly saved custom .vrm model if present
       if (!urlConfig.avatarPreset) {
+        const savedVrm = await loadVrmAsset();
+        if (!cancelled && savedVrm) {
+          const blobUrl = URL.createObjectURL(savedVrm.blob);
+          const ok = await renderer.loadModel(blobUrl, `custom:${savedVrm.name}`);
+          if (cancelled) {
+            URL.revokeObjectURL(blobUrl);
+            return;
+          }
+          if (ok) {
+            vrmObjectUrlRef.current = blobUrl;
+            renderer.setCameraConfig(cameraConfigRef.current);
+            setActiveVrmId(null);
+            setVrmModelName(savedVrm.name);
+            setVrmPersisted(true);
+            setVrmStyleEnabled(false);
+            setAvatarMode('vrm');
+            return;
+          }
+          URL.revokeObjectURL(blobUrl);
+        }
+
+        // Restore custom PNG slots in background for 2.5D mode
         const savedPng = await loadPngAsset();
         if (!cancelled && savedPng) {
           const idleOk = await loadPngSpriteBlob('idle', savedPng.idle);
@@ -605,42 +787,26 @@ function App() {
             setPngConfig((prev) => ({ ...prev, name: savedPng.name }));
             if (savedPng.talking) await loadPngSpriteBlob('talking', savedPng.talking);
             if (savedPng.blinking) await loadPngSpriteBlob('blinking', savedPng.blinking);
-            setAvatarMode('png');
           }
-        }
-
-        // Restore user's explicitly saved .vrm model
-        const savedVrm = await loadVrmAsset();
-        if (!cancelled && savedVrm) {
-          const blobUrl = URL.createObjectURL(savedVrm.blob);
-          const ok = await renderer.loadModel(blobUrl);
-          if (cancelled) {
-            URL.revokeObjectURL(blobUrl);
-            return;
-          }
-          if (ok) {
-            vrmObjectUrlRef.current = blobUrl;
-            renderer.setCameraConfig(cameraConfigRef.current);
-            setVrmModelName(savedVrm.name);
-            setVrmPersisted(true);
-            setAvatarMode('vrm');
-            return;
-          }
-          URL.revokeObjectURL(blobUrl);
         }
       }
 
-      // Probe optional bundled ./models/character.vrm silently without overriding our anime cast
+      // Load real 3D VRM anime rig for the initial character (cached permanently in Cache API)
       if (!cancelled) {
-        const ok = await renderer.loadModel(VRM_MODEL_URL);
-        if (!cancelled && ok) {
-          setVrmModelName('character.vrm');
+        const ok = await activateBuiltInVrm(
+          initialPersona.vrmModelId,
+          vrmStyleEnabledRef.current ? initialPersona.vrmStyle : null,
+          initialPersona.name,
+        );
+        if (!cancelled && !ok) {
+          setAvatarMode(pngSpritesRef.current.idle ? 'png' : 'studio');
         }
       }
     })();
 
     return () => {
       cancelled = true;
+      vrmAbortRef.current?.abort();
       if (vrmObjectUrlRef.current) {
         URL.revokeObjectURL(vrmObjectUrlRef.current);
         vrmObjectUrlRef.current = null;
@@ -651,7 +817,7 @@ function App() {
       vrmRendererRef.current?.destroy();
       vrmRendererRef.current = null;
     };
-  }, [activatePersonaPortrait, initialPersona, loadPngSpriteBlob, urlConfig.avatarPreset]);
+  }, [activateBuiltInVrm, activatePersonaPortrait, initialPersona, loadPngSpriteBlob, urlConfig.avatarPreset]);
 
   const handleVrmUpload = useCallback(async (file: File | undefined) => {
     if (!file) return;
@@ -670,12 +836,14 @@ function App() {
     }
     setVrmError(null);
     const nextUrl = URL.createObjectURL(file);
-    const ok = await renderer.loadModel(nextUrl);
+    const ok = await renderer.loadModel(nextUrl, `custom:${file.name}`);
     if (ok) {
       if (vrmObjectUrlRef.current) URL.revokeObjectURL(vrmObjectUrlRef.current);
       vrmObjectUrlRef.current = nextUrl;
       renderer.setCameraConfig(cameraConfigRef.current);
+      setActiveVrmId(null);
       setVrmModelName(file.name);
+      setVrmStyleEnabled(false);
       setAvatarMode('vrm');
       const persisted = await saveVrmAsset(file.name, file);
       setVrmPersisted(persisted);
@@ -692,12 +860,16 @@ function App() {
       vrmObjectUrlRef.current = null;
     }
     vrmRendererRef.current?.unloadModel();
+    setActiveVrmId(null);
     setVrmModelName(null);
     setVrmError(null);
     setVrmPersisted(false);
     void clearVrmAsset();
-    setAvatarMode(pngSpritesRef.current.idle ? 'png' : 'studio');
-  }, []);
+    const persona = getPersonaById(activePersonaId ?? '') ?? DEFAULT_PERSONA;
+    setVrmStyleEnabled(true);
+    vrmStyleEnabledRef.current = true;
+    void activateBuiltInVrm(persona.vrmModelId, persona.vrmStyle, persona.name);
+  }, [activateBuiltInVrm, activePersonaId]);
 
   const handlePngUpload = useCallback(
     async (slot: 'idle' | 'talking' | 'blinking', file: File | undefined) => {
@@ -1041,7 +1213,7 @@ function App() {
         ctx.translate(-CANVAS_SIZE / 2, -CANVAS_SIZE / 2);
 
         const pngDrawn =
-          mode === 'png'
+          mode === 'png' || (mode === 'vrm' && !vrmDrawn)
             ? drawPngAvatar(
                 ctx,
                 pngSpritesRef.current,
@@ -1125,11 +1297,11 @@ function App() {
         const p = data.voice.personaId ? getPersonaById(data.voice.personaId) : undefined;
         if (p) {
           setActivePersonaId(p.id);
-          if (p.portraitUrl) void activatePersonaPortrait(p);
+          void activatePersonaAvatar(p);
         }
       }
     },
-    [activatePersonaPortrait, setBackground, setExpression, setOverlays, voice],
+    [activatePersonaAvatar, setBackground, setExpression, setOverlays, voice],
   );
 
   const handleSaveProfile = useCallback(() => {
@@ -1446,8 +1618,12 @@ function App() {
                 <PersonasPanel
                   activePersonaId={activePersonaId}
                   avatarMode={avatarMode}
+                  vrmStyleEnabled={vrmStyleEnabled}
+                  vrmLoadingLabel={vrmLoadingLabel}
                   linkAvatarAndVoice={linkAvatarAndVoice}
                   pngConfig={pngConfig}
+                  onSelectAvatarMode={handleSelectAvatarMode}
+                  onToggleVrmStyle={handleToggleVrmStyle}
                   onToggleLink={setLinkAvatarAndVoice}
                   onSelectPersona={handleSelectPersona}
                   onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
@@ -1463,12 +1639,17 @@ function App() {
                 <div className="kv-panel">
                   <AvatarPanel
                     avatarMode={avatarMode}
-                    onSelectMode={setAvatarMode}
+                    onSelectMode={handleSelectAvatarMode}
                     appearance={appearance}
                     onChangeAppearance={handleChangeAppearance}
+                    activeVrmId={activeVrmId}
                     vrmModelName={vrmModelName}
                     vrmError={vrmError}
                     vrmPersisted={vrmPersisted}
+                    vrmStyleEnabled={vrmStyleEnabled}
+                    vrmLoadingLabel={vrmLoadingLabel}
+                    onToggleVrmStyle={handleToggleVrmStyle}
+                    onSelectBuiltInVrm={handleSelectBuiltInVrm}
                     onBrowseVrm={() => vrmInputRef.current?.click()}
                     onResetVrm={handleVrmReset}
                     pngConfig={pngConfig}
@@ -1482,7 +1663,11 @@ function App() {
                     }}
                     onClearPngSlot={handleClearPngSlot}
                     onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
-                    onLoadBuiltInPortrait={handleSelectPersona}
+                    onLoadBuiltInPortrait={(p) => {
+                      setActivePersonaId(p.id);
+                      void activatePersonaPortrait(p, true);
+                      if (linkAvatarAndVoice) voice.applyPersonaVoice(p);
+                    }}
                   />
 
                   <div className="kv-section">
@@ -2135,7 +2320,13 @@ function App() {
                 </div>
               )}
 
-              {!cleanMode && viewMode === 'studio' && cameraBooting && (
+              {!cleanMode && viewMode === 'studio' && vrmLoadingLabel && (
+                <div className="kv-stage-toast" role="status">
+                  <span>{vrmLoadingLabel}</span>
+                </div>
+              )}
+
+              {!cleanMode && viewMode === 'studio' && !vrmLoadingLabel && cameraBooting && (
                 <div className="kv-stage-toast" role="status">
                   <span>{vtuber.status}</span>
                   <button type="button" className="kv-chip-btn" onClick={stopCamera}>

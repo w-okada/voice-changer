@@ -1519,6 +1519,11 @@ a:focus-visible {
   gap: 6px;
 }
 
+.kv-model-top .kv-tag {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
 .kv-model-name {
   font-size: 11px;
   font-weight: 700;
