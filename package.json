@@ -18,7 +18,11 @@
     "lint": "npm run lint --workspaces --if-present",
     "test:client": "npm run build:worklet:prod -w client/lib && npm run test -w client/lib",
     "test:extension": "node --test extension/tests/*.test.cjs",
-    "test:server": "node scripts/run-python.cjs -m pytest server/tests"
+    "test:server": "node scripts/run-python.cjs -m pytest server/tests",
+    "fetch:models": "node scripts/fetch_models.mjs --list",
+    "fetch:models:check": "node scripts/fetch_models.mjs --check",
+    "fetch:models:hololive": "node scripts/fetch_models.mjs --hololive-class",
+    "fetch:models:vrm": "node scripts/fetch_models.mjs --kind avatar"
   },
   "repository": {
     "type": "git",

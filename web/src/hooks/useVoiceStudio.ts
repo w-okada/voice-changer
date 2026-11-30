@@ -827,6 +827,26 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     [serverInfo, targetSlot, useIndexOnInstall],
   );
 
+  /**
+   * Ensure a live VCServerClient exists for the given URL (reusing the current
+   * connection when possible) and return it — used by the Model Hub installer.
+   */
+  const getServerClient = useCallback(async (url?: string): Promise<VCServerClient | null> => {
+    const target = (url ?? serverUrl).trim();
+    if (!target) return null;
+    if (serverClientRef.current && serverClientRef.current.baseUrl === normalizeServerUrl(target)) {
+      return serverClientRef.current;
+    }
+    try {
+      const client = new VCServerClient(target, accessToken);
+      await client.getHealth();
+      serverClientRef.current = client;
+      return client;
+    } catch {
+      return null;
+    }
+  }, [accessToken, serverUrl]);
+
   const corsOriginCommand = useMemo(() => {
     const origin =
       typeof window !== 'undefined' && window.location.origin.startsWith('http')
@@ -974,6 +994,8 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     validServerHref,
     activeSlots,
     aiCatalog,
+    /** Connect (or reuse) the local AI server and return the live client for model installs. */
+    getServerClient,
     // Browser ONNX
     selectedOnnxId,
     selectOnnxModel,

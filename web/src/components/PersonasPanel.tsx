@@ -1,4 +1,5 @@
 import { BROWSER_ONNX_MODELS } from '../audio/onnxRvcEngine';
+import { getBuiltInVrmById } from '../studio/vrmCatalog';
 import { CHARACTER_PERSONAS, type CharacterPersona } from '../studio/characterPersonas';
 import type { AvatarMode, PngAvatarConfig } from '../types';
 import { CubeIcon, LinkIcon, UnlinkIcon, UploadIcon } from './Icons';
@@ -8,6 +9,7 @@ interface PersonasPanelProps {
   avatarMode: AvatarMode;
   linkAvatarAndVoice: boolean;
   pngConfig: PngAvatarConfig;
+  vrmLoadingLabel?: string | null;
   onToggleLink: (linked: boolean) => void;
   onSelectPersona: (persona: CharacterPersona) => void;
   onChangePngConfig: (patch: Partial<PngAvatarConfig>) => void;
@@ -20,6 +22,7 @@ export function PersonasPanel({
   avatarMode,
   linkAvatarAndVoice,
   pngConfig,
+  vrmLoadingLabel,
   onToggleLink,
   onSelectPersona,
   onChangePngConfig,
@@ -29,6 +32,7 @@ export function PersonasPanel({
   const animePersonas = CHARACTER_PERSONAS.filter((p) => p.group === 'anime');
   const activePersona = CHARACTER_PERSONAS.find((p) => p.id === activePersonaId) ?? animePersonas[0]!;
   const activeOnnx = BROWSER_ONNX_MODELS.find((m) => m.id === activePersona.onnxModelId);
+  const activeVrm = getBuiltInVrmById(activePersona.vrmModelId);
 
   return (
     <div className="kv-panel">
@@ -96,7 +100,15 @@ export function PersonasPanel({
             st
           </span>
         </div>
-        <p className="kv-active-tagline">{activePersona.tagline}</p>
+        <p className="kv-active-tagline">{vrmLoadingLabel ?? activePersona.tagline}</p>
+        {activeVrm && (
+          <div className="kv-active-row">
+            <span className="kv-active-sub">
+              <CubeIcon size={11} /> 3D rig: {activeVrm.name} · {activeVrm.license}
+            </span>
+            <span className="kv-tag mono">{activeVrm.sizeLabel}</span>
+          </div>
+        )}
       </div>
 
       {/* 2.5D Live Motion Tuning (when viewing illustrated portrait) */}

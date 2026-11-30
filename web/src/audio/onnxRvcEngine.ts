@@ -5,6 +5,7 @@
  * and standard RVC v2 ONNX voice synthesis weights completely inside the browser.
  */
 import * as ort from "onnxruntime-web/wasm";
+import { queryFetchJobs } from "../studio/modelCatalog";
 import { clamp, resampleFloat32 } from "./dspCore";
 
 export type OnnxVoiceModel = {
@@ -24,149 +25,30 @@ export type PitchMethod = "yin" | "crepe";
 export const CONTENTVEC_ONNX_URL =
   "https://huggingface.co/wok000/weights_gpl/resolve/main/content-vec/contentvec-f.onnx";
 export const CREPE_TINY_ONNX_URL = "https://huggingface.co/wok000/weights/resolve/main/crepe/onnx/tiny.onnx";
-const MODEL_CACHE_NAME = "vc-onnx-models-v1";
-const ONNX_MODELS_CDN_BASE =
-  "https://raw.githubusercontent.com/NimuthuGanegoda/kagevox/onnx-models";
+const MODEL_CACHE_NAME = "vc-onnx-models-v2";
 
-const partedOnnxUrls = (id: string, partCount = 2): { modelUrl: string; modelUrls: string[] } => {
-  const urls = Array.from({ length: partCount }, (_, idx) => `${ONNX_MODELS_CDN_BASE}/${id}.onnx.part${idx}`);
-  return { modelUrl: urls[0]!, modelUrls: urls };
-};
-
-/** Verified CORS-enabled ONNX RVC v2 voice models downloadable directly by Chrome/Edge. */
-export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
-  {
-    id: "ZeninMaki_RVC",
-    name: "Zenin Maki (Jujutsu Kaisen)",
-    sampleRate: 48000,
-    credit: "Kuma6",
-    description: "48 kHz RVC v2 neural ONNX voice (600 epochs · works directly in browser)",
-    ...partedOnnxUrls("ZeninMaki_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "MisaAmane_RVC",
-    name: "Misa Amane (Death Note)",
-    sampleRate: 48000,
-    credit: "Kuma6",
-    description: "48 kHz RVC v2 neural ONNX voice (350 epochs · works directly in browser)",
-    ...partedOnnxUrls("MisaAmane_RVC"),
-    recommendedTune: 12,
-  },
-  {
-    id: "MikasaAckerman_RVC",
-    name: "Mikasa Ackerman (Attack on Titan)",
-    sampleRate: 48000,
-    credit: "Kuma6",
-    description: "48 kHz RVC v2 neural ONNX voice (600 epochs · works directly in browser)",
-    ...partedOnnxUrls("MikasaAckerman_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "HinataHyuga_RVC",
-    name: "Hinata Hyuga (Naruto)",
-    sampleRate: 48000,
-    credit: "Tsuinzues",
-    description: "48 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("HinataHyuga_RVC"),
-    recommendedTune: 12,
-  },
-  {
-    id: "Power_RVC",
-    name: "Power (Chainsaw Man)",
-    sampleRate: 40000,
-    credit: "Tre2003",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("Power_RVC"),
-    recommendedTune: 10,
-  },
-  {
-    id: "Makima_RVC",
-    name: "Makima (Chainsaw Man)",
-    sampleRate: 40000,
-    credit: "gorogorogorochan",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("Makima_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "RaidenShogun_RVC",
-    name: "Raiden Shogun (Genshin Impact)",
-    sampleRate: 40000,
-    credit: "Kamsaka",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("RaidenShogun_RVC"),
-    recommendedTune: 8,
-  },
-  {
-    id: "YaeMiko_RVC",
-    name: "Yae Miko (Genshin Impact)",
-    sampleRate: 40000,
-    credit: "liilliliiiliil",
-    description: "40 kHz RVC v2 neural ONNX voice (500 epochs · works directly in browser)",
-    ...partedOnnxUrls("YaeMiko_RVC"),
-    recommendedTune: 10,
-  },
-  {
-    id: "GojoSatoru_RVC",
-    name: "Gojo Satoru (Jujutsu Kaisen)",
-    sampleRate: 40000,
-    credit: "mikasa3939",
-    description: "40 kHz RVC v2 neural ONNX voice (works directly in browser)",
-    ...partedOnnxUrls("GojoSatoru_RVC"),
-    recommendedTune: 0,
-  },
-  {
-    id: "Tsukuyomi-chan_o",
-    name: "Tsukuyomi-chan (ONNX)",
-    sampleRate: 40000,
-    credit: "Tsukuyomi-chan Project",
-    description: "Official 40 kHz RVC v2 ONNX voice (works standalone in browser)",
-    modelUrl:
-      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tsukuyomi-chan/tsukuyomi_v2_40k_e100_simple.onnx",
-    recommendedTune: 10,
-  },
-  {
-    id: "KikotoKurage_o",
-    name: "Kikoto Kurage (ONNX)",
-    sampleRate: 40000,
-    credit: "Kikoto Kurage",
-    description: "Official 40 kHz RVC v2 ONNX feminine character voice",
-    modelUrl:
-      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_kurage/kikoto_kurage_v2_40k_e100_simple.onnx",
-    recommendedTune: 12,
-  },
-  {
-    id: "KikotoMahiro_o",
-    name: "Kikoto Mahiro (ONNX)",
-    sampleRate: 40000,
-    credit: "Kikoto Mahiro",
-    description: "Official 40 kHz RVC v2 ONNX bright character voice",
-    modelUrl:
-      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_mahiro/kikoto_mahiro_v2_40k_simple.onnx",
-    recommendedTune: 10,
-  },
-  {
-    id: "TokinaShigure_o",
-    name: "Tokina Shigure (ONNX)",
-    sampleRate: 40000,
-    credit: "Tokina Shigure",
-    description: "Official 40 kHz RVC v2 ONNX alto character voice",
-    modelUrl:
-      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tokina_shigure/tokina_shigure_v2_40k_e100_simple.onnx",
-    recommendedTune: 8,
-  },
-  {
-    id: "Amitaro_o",
-    name: "Amitaro (ONNX)",
-    sampleRate: 40000,
-    credit: "Amitaro's Voice Studio",
-    description: "Official 40 kHz RVC v2 ONNX cute anime voice",
-    modelUrl:
-      "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/amitaro/amitaro_v2_40k_e100_simple.onnx",
-    recommendedTune: 12,
-  },
-];
+/**
+ * Verified CORS-enabled ONNX RVC v2 voice models downloadable directly by Chrome/Edge/Firefox.
+ * Sourced from the central fetch catalog (web/src/studio/modelCatalog.ts) so the Model Hub,
+ * Voice Deck and persona registry can never drift apart.
+ */
+export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = queryFetchJobs({
+  kind: "voice",
+  target: "browser",
+})
+  .filter((job) => job.id.endsWith("_o"))
+  .map((job) => ({
+    id: job.id,
+    name: job.name,
+    sampleRate: job.sampleRate ?? 40000,
+    credit: job.credit,
+    description: `${job.sizeLabel} · ${job.description}`,
+    modelUrl: job.url,
+    ...(job.companions && job.companions.length > 0
+      ? { modelUrls: [job.url, ...job.companions.map((c) => c.url)] }
+      : {}),
+    recommendedTune: job.recommendedTune ?? 0,
+  }));
 
 let ortConfigured = false;
 export const ensureOrtEnv = (): void => {

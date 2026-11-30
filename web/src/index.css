@@ -1941,3 +1941,88 @@ a:focus-visible {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   Model Hub (Models + Voice Models fetch catalog)
+   ========================================================================== */
+
+.kv-hub .kv-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+
+.kv-hub-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kv-hub-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 9px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.kv-hub-row[data-kind='avatar'] {
+  border-left: 2px solid var(--accent-border);
+}
+
+.kv-hub-main {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
+
+.kv-hub-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 5px;
+}
+
+.kv-hub-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 9.5px;
+  color: var(--text-muted);
+}
+
+.kv-hub-meta .ok {
+  color: var(--ok);
+}
+
+.kv-hub-meta .warn {
+  color: var(--warn);
+}
+
+.kv-hub-msg {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: var(--text-2);
+}
+
+.kv-hub-msg.warn {
+  color: var(--warn);
+}
+
+.kv-hub-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  align-items: stretch;
+}
+
+.kv-hub-actions .kv-chip-btn {
+  justify-content: center;
+}

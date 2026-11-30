@@ -23,21 +23,79 @@ Running a live VTuber avatar and an AI voice changer used to mean juggling two s
 
 ---
 
+## Model Hub — Fetch 3D Avatar Models & Neural Voice Models
+
+KageVox ships a one-stop **Model Hub** (left rail → **Models**) that downloads both
+halves of a stream-ready stack — rigged 3D avatars and neural voice models — with
+licences and credits attached to every entry.
+
+| Family | What you get | Targets |
+| :--- | :--- | :--- |
+| **3D Avatar Models** (`.vrm`) | 11 VRoid Studio / VRM 1.0 stream rigs (Sendagaya Shino & Shibu, Victoria Rubin, Vivi, Vita, Darkness Shibu, Sakurada Fumiriya, VRoid samples A/B/C, Seed-san). One click **Wear** swaps the live Three.js rig. | In-browser (Cache API) |
+| **Browser Neural Voices** (ONNX) | 9 RVC v2 voices that run fully offline in `onnxruntime-web` (Tokina Shigure, Tsukuyomi-chan, Kikoto Kurage, Kikoto Mahiro, Amitaro, JVNV F1/F2/M1/M2). | In-browser (Cache API) |
+| **Server RVC Voices** (`.zip` / `.pth` + `.index`) | 9 anime-character packs **plus Hololive-class talent voices** (Gawr Gura, Ceres Fauna) installed straight into the local Python AI server. | Local AI server |
+| **Neural TTS** (Piper) | 3 Piper voices (en_US `hfc_female`, `lessac`; en_GB `jenny_dioco`) with their JSON phoneme configs. | In-browser |
+| **Helper graphs** | ContentVec feature extractor + CREPE-tiny pitch tracker used by the in-browser RVC pipeline. | In-browser |
+
+Every row shows its size, sample rate, recommended pitch shift, licence, credit,
+and a live link-health check. The **Voice Models** tab adds search, category
+chips (Hololive-class / anime RVC / official character / TTS / helper) and a
+Hololive-only toggle.
+
+### Fetch from the command line (no browser)
+
+`scripts/fetch_models.mjs` reads the *same* catalog (`web/src/studio/modelCatalog.ts`)
+so the CLI and the UI can never drift apart.
+
+```bash
+# See everything in the catalog (id · kind · size · name)
+node scripts/fetch_models.mjs --list
+
+# Grab only the Hololive-class voices, straight into models/
+node scripts/fetch_models.mjs --hololive-class
+
+# Pick specific models / a folder / just verify links
+node scripts/fetch_models.mjs --id GawrGura_RVC --id CeresFauna_RVC
+node scripts/fetch_models.mjs --kind avatar --out models/vrm
+node scripts/fetch_models.mjs --check          # HTTP probe only, downloads nothing
+```
+
+Or through npm shortcuts at the repo root: `npm run fetch:models`,
+`npm run fetch:models:check`, `npm run fetch:models:hololive`, `npm run fetch:models:vrm`.
+
+Files land in `models/<kind>/` (git-ignored). If your network blocks a CDN, the
+script transparently retries GitHub-hosted assets through `api.github.com`. On
+Linux/macOS where Node cannot see the system CA store, run with
+`NODE_EXTRA_CA_CERTS=/etc/ssl/certs/ca-certificates.crt`.
+
+---
+
 ## Curated Paired Anime Personas
 
-| Persona | Series | Avatar Rig | Illustrated PNG Portrait | In-Browser ONNX & Server RVC Voice | Rec. Pitch |
-| :--- | :--- | :--- | :---: | :--- | :---: |
-| **Yae Miko** | Genshin Impact | Anime 2.5D + Studio 2D (`yae-miko`) | `yae-miko.webp` | `YaeMiko_RVC` (40 kHz) | `+10 st` |
-| **Makima** | Chainsaw Man | Anime 2.5D + Studio 2D (`makima`) | `makima.webp` | `Makima_RVC` (40 kHz) | `+8 st` |
-| **Power** | Chainsaw Man | Anime 2.5D + Studio 2D (`power`) | `power.webp` | `Power_RVC` (40 kHz) | `+10 st` |
-| **Hinata Hyuga** | Naruto | Anime 2.5D + Studio 2D (`hinata`) | `hinata.webp` | `HinataHyuga_RVC` (48 kHz) | `+12 st` |
-| **Mikasa Ackerman** | Attack on Titan | Anime 2.5D + Studio 2D (`mikasa`) | `mikasa.webp` | `MikasaAckerman_RVC` (48 kHz) | `+8 st` |
-| **Misa Amane** | Death Note | Anime 2.5D + Studio 2D (`misa`) | `misa.webp` | `MisaAmane_RVC` (48 kHz) | `+12 st` |
-| **Raiden Shogun** | Genshin Impact | Anime 2.5D + Studio 2D (`raiden`) | `raiden.webp` | `RaidenShogun_RVC` (40 kHz) | `+8 st` |
-| **Zenin Maki** | Jujutsu Kaisen | Anime 2.5D + Studio 2D (`maki`) | `maki.webp` | `ZeninMaki_RVC` (48 kHz) | `+8 st` |
-| **Gojo Satoru** | Jujutsu Kaisen | Anime 2.5D + Studio 2D (`gojo`) | `gojo.webp` | `GojoSatoru_RVC` (40 kHz) | `0 st` |
+Every persona is a complete stack: a 3D VRM rig, an illustrated PNG portrait, an
+in-browser ONNX voice, a 20-preset DSP fallback, and a local-server RVC pack.
 
-Plus **5 KageVox Studio Originals** (`Sakura`, `Kitsune`, `Neko`, `Cyber`, `Midnight`) paired with official Hugging Face ONNX models (`Tsukuyomi-chan`, `Kikoto Mahiro`, `Amitaro`, `Kikoto Kurage`, `Tokina Shigure`), plus full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
+| Persona | Series | 3D VRM Rig | PNG Portrait | Browser ONNX | Server RVC | Rec. Pitch |
+| :--- | :--- | :--- | :---: | :--- | :--- | :---: |
+| **Yae Miko** | Genshin Impact | `sendagaya-shino` | `yae-miko.webp` | `TokinaShigure_o` | `YaeMiko_RVC` (40 kHz) | `+10 st` |
+| **Makima** | Chainsaw Man | `sendagaya-shino` | `makima.webp` | `JVNV_F2_o` | `Makima_RVC` (40 kHz) | `+8 st` |
+| **Power** | Chainsaw Man | `sendagaya-shino` | `power.webp` | `KikotoMahiro_o` | `Power_RVC` (40 kHz) | `+10 st` |
+| **Hinata Hyuga** | Naruto | `sendagaya-shino` | `hinata.webp` | `Tsukuyomi-chan_o` | `HinataHyuga_RVC` (48 kHz) | `+12 st` |
+| **Mikasa Ackerman** | Attack on Titan | `sendagaya-shibu` | `mikasa.webp` | `TokinaShigure_o` | `MikasaAckerman_RVC` (48 kHz) | `+8 st` |
+| **Misa Amane** | Death Note | `victoria-rubin` | `misa.webp` | `Amitaro_o` | `MisaAmane_RVC` (48 kHz) | `+12 st` |
+| **Raiden Shogun** | Genshin Impact | `sendagaya-shino` | `raiden.webp` | `JVNV_F2_o` | `RaidenShogun_RVC` (40 kHz) | `+8 st` |
+| **Zenin Maki** | Jujutsu Kaisen | `victoria-rubin` | `maki.webp` | `KikotoMahiro_o` | `ZeninMaki_RVC` (48 kHz) | `+8 st` |
+| **Gojo Satoru** | Jujutsu Kaisen | `avatar-sample-c` | `gojo.webp` | `JVNV_M1_o` | `GojoSatoru_RVC` (40 kHz) | `0 st` |
+
+Plus **5 KageVox Studio Originals** — `Sakura` (`vivi`), `Kitsune` (`vita`),
+`Neko` (`vivi`), `Cyber` (`avatar-sample-b`), `Midnight` (`darkness-shibu`) — each
+paired with a catalog-backed ONNX voice and a Hololive-idol-flavoured DSP preset,
+plus full custom `.vrm`, `.png/.webp`, `.onnx`, and RVC `.zip/.pth` support.
+
+**Hololive-class coverage:** Gawr Gura and Ceres Fauna RVC packs are installable
+into the local AI server, and four DSP presets (`hololive-idol-bright`,
+`hololive-healer-soft`, `hololive-genki-host`, `hololive-cool-diva`) plus the
+idol-tuned Originals give a stream-ready agency-talent sound with no downloads.
 
 ---
 
@@ -53,6 +111,7 @@ Plus **5 KageVox Studio Originals** (`Sakura`, `Kitsune`, `Neko`, `Cyber`, `Midn
 | `start_kagevox.sh` / `start_kagevox.bat` | **Unified KageVox Launchers** (`--both`, `--voice`, `--vtuber`, `--vtuber-web`) |
 | `start_local.sh` / `start_local.bat` / `install_windows.bat` | Voice server launchers & Windows zero-Python bootstrapper |
 | `setup_virtual_mic_linux.sh` / `setup_virtual_mic_windows.ps1` | One-command Linux PipeWire/PulseAudio & Windows VB-Cable virtual mic setup |
+| `scripts/fetch_models.mjs` / `models/` | Catalog-driven CLI downloader for VRM avatars + voice models (writes to git-ignored `models/`) |
 | `VoiceChanger.spec` / `installer/VoiceChanger.nsi` | PyInstaller Windows EXE & NSIS installer specs |
 
 ---

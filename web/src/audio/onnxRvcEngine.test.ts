@@ -11,19 +11,19 @@ import {
 } from "./onnxRvcEngine";
 
 describe("onnxRvcEngine pitch & tensor utilities", () => {
-  it("lists verified HTTPS ONNX RVC models including anime characters", () => {
-    expect(BROWSER_ONNX_MODELS.length).toBeGreaterThanOrEqual(14);
+  it("lists verified HTTPS ONNX RVC models including anime & Hololive-class voices", () => {
+    expect(BROWSER_ONNX_MODELS.length).toBeGreaterThanOrEqual(9);
     const ids = BROWSER_ONNX_MODELS.map((m) => m.id);
     for (const expectedId of [
-      "ZeninMaki_RVC",
-      "MisaAmane_RVC",
-      "MikasaAckerman_RVC",
-      "HinataHyuga_RVC",
-      "Power_RVC",
-      "Makima_RVC",
-      "RaidenShogun_RVC",
-      "YaeMiko_RVC",
-      "GojoSatoru_RVC",
+      "TokinaShigure_o",
+      "Tsukuyomi-chan_o",
+      "KikotoKurage_o",
+      "KikotoMahiro_o",
+      "Amitaro_o",
+      "JVNV_F1_o",
+      "JVNV_F2_o",
+      "JVNV_M1_o",
+      "JVNV_M2_o",
     ]) {
       expect(ids).toContain(expectedId);
     }

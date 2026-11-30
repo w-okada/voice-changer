@@ -18,6 +18,8 @@ interface AvatarPanelProps {
   appearance: AvatarAppearance;
   onChangeAppearance: (next: AvatarAppearance) => void;
   vrmModelName: string | null;
+  vrmLoadingLabel?: string | null;
+  activeVrmId?: string | null;
   vrmError: string | null;
   vrmPersisted: boolean;
   onBrowseVrm: () => void;
@@ -88,6 +90,8 @@ export function AvatarPanel({
   appearance,
   onChangeAppearance,
   vrmModelName,
+  vrmLoadingLabel,
+  activeVrmId,
   vrmError,
   vrmPersisted,
   onBrowseVrm,
@@ -254,13 +258,20 @@ export function AvatarPanel({
         <div className="kv-card">
           <div className="kv-section-head">
             <span className="kv-label">VRM 3D Model (0.x &amp; 1.0)</span>
-            <span className={`kv-tag ${vrmModelName ? 'ok' : ''}`}>
-              {vrmModelName ? (vrmPersisted ? 'Saved' : 'Loaded') : 'None'}
+            <span className={`kv-tag ${vrmLoadingLabel ? 'accent' : vrmModelName ? 'ok' : ''}`}>
+              {vrmLoadingLabel ? 'Fetching' : vrmModelName ? (vrmPersisted ? 'Saved' : 'Loaded') : 'None'}
             </span>
           </div>
           <p className="kv-hint">
-            {vrmModelName ?? 'Drop any .vrm model onto the stage or upload below (VRoid Studio compatible).'}
+            {vrmLoadingLabel ??
+              vrmModelName ??
+              'Drop any .vrm model onto the stage or upload below (VRoid Studio compatible).'}
           </p>
+          {activeVrmId && (
+            <p className="kv-hint mono">
+              Model Hub rig: {activeVrmId} · cached locally (Cache API)
+            </p>
+          )}
           <div className="kv-btn-row">
             <button type="button" className="kv-btn primary flex-1" onClick={onBrowseVrm}>
               <UploadIcon size={13} />
