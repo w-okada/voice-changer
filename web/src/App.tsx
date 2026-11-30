@@ -302,17 +302,17 @@ function App() {
   const [theme, setTheme] = useState<Theme>('dark');
   const [viewMode, setViewMode] = useState<ViewMode>('studio');
   const [leftTab, setLeftTab] = useState<LeftTabId>('cast');
-  const [avatarMode, setAvatarMode] = useState<AvatarMode>('vrm');
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>('png');
   const [appearance, setAppearance] = useState<AvatarAppearance>(
     () => AVATAR_PRESETS[initialPersona.avatarPresetId],
   );
   const [linkAvatarAndVoice, setLinkAvatarAndVoice] = useState<boolean>(true);
   const [activePersonaId, setActivePersonaId] = useState<string | null>(initialPersona.id);
-  const [activeVrmId, setActiveVrmId] = useState<string | null>(initialPersona.vrmModelId);
-  const [vrmModelName, setVrmModelName] = useState<string | null>(initialPersona.name);
+  const [activeVrmId, setActiveVrmId] = useState<string | null>(null);
+  const [vrmModelName, setVrmModelName] = useState<string | null>(null);
   const [vrmError, setVrmError] = useState<string | null>(null);
   const [vrmPersisted, setVrmPersisted] = useState(false);
-  const [vrmStyleEnabled, setVrmStyleEnabled] = useState<boolean>(true);
+  const [vrmStyleEnabled, setVrmStyleEnabled] = useState<boolean>(false);
   const [vrmLoadingLabel, setVrmLoadingLabel] = useState<string | null>(null);
 
   const [activeLive2dId, setActiveLive2dId] = useState<string | null>(null);
@@ -793,19 +793,23 @@ function App() {
     [],
   );
 
-  // Clicking ANY anime character loads their real 3D VRM model (or active mode) + paired voice!
+  // Clicking ANY Anime Cast character displays their authentic illustrated 2.5D character rig + paired voice!
   const handleSelectPersona = useCallback(
     (persona: CharacterPersona) => {
       setActivePersonaId(persona.id);
       setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
       activeAccentRef.current = persona.accentHex;
       physicsControllerRef.current.addImpulse(2.1, 2.8);
-      void activatePersonaAvatar(persona);
+      if (persona.portraitUrl) {
+        void activatePersonaPortrait(persona, true);
+      } else {
+        void activatePersonaAvatar(persona);
+      }
       if (linkAvatarAndVoice) {
         voice.applyPersonaVoice(persona);
       }
     },
-    [activatePersonaAvatar, linkAvatarAndVoice, voice],
+    [activatePersonaAvatar, activatePersonaPortrait, linkAvatarAndVoice, voice],
   );
 
   const handleTriggerMotion = useCallback((preset: MotionPresetId) => {
@@ -856,10 +860,11 @@ function App() {
       if (nextMode === 'live2d' && !live2dRendererRef.current?.isReady()) {
         void activateBuiltInLive2d(persona.live2dModelId);
       } else if (nextMode === 'vrm' && !vrmRendererRef.current?.isReady()) {
+        const entry = getBuiltInVrmById(persona.vrmModelId);
         void activateBuiltInVrm(
           persona.vrmModelId,
           vrmStyleEnabledRef.current ? persona.vrmStyle : null,
-          persona.name,
+          entry?.name ?? persona.name,
         );
       } else if (nextMode === 'png' && !pngSpritesRef.current.idle && persona.portraitUrl) {
         void activatePersonaPortrait(persona, true);
@@ -898,16 +903,7 @@ function App() {
     live2dRendererRef.current = l2dRenderer;
 
     void (async () => {
-      // Preload 2.5D portrait in parallel (no await) so stage animates at t=0ms while 3D VRM streams
-      if (initialPersona.portraitUrl) {
-        void activatePersonaPortrait(initialPersona, false).then(() => {
-          if (!cancelled) {
-            physicsControllerRef.current.triggerMotion('wave');
-          }
-        });
-      }
-
-      // Restore user's explicitly saved custom VTube Studio (.zip) or .vrm model if present
+      // Restore user's explicitly saved custom VTube Studio (.zip), .vrm, or .png model if present
       if (!urlConfig.avatarPreset) {
         const savedLive2d = await loadLive2dAsset();
         if (!cancelled && savedLive2d) {
@@ -928,7 +924,7 @@ function App() {
               return;
             }
           } catch {
-            // Saved archive corrupt — continue to VRM check
+            // Saved archive corrupt — continue to VRM / PNG check
           }
         }
 
@@ -954,7 +950,6 @@ function App() {
           URL.revokeObjectURL(blobUrl);
         }
 
-        // Restore custom PNG slots in background for 2.5D mode
         const savedPng = await loadPngAsset();
         if (!cancelled && savedPng) {
           const idleOk = await loadPngSpriteBlob('idle', savedPng.idle);
@@ -963,20 +958,21 @@ function App() {
             setPngConfig((prev) => ({ ...prev, name: savedPng.name }));
             if (savedPng.talking) await loadPngSpriteBlob('talking', savedPng.talking);
             if (savedPng.blinking) await loadPngSpriteBlob('blinking', savedPng.blinking);
+            setAvatarMode('png');
+            physicsControllerRef.current.triggerMotion('wave');
+            return;
           }
         }
       }
 
-      // Load real 3D VRM anime rig for the initial character (cached permanently in Cache API)
-      if (!cancelled) {
-        const ok = await activateBuiltInVrm(
-          initialPersona.vrmModelId,
-          vrmStyleEnabledRef.current ? initialPersona.vrmStyle : null,
-          initialPersona.name,
-        );
-        if (!cancelled && !ok) {
-          setAvatarMode(pngSpritesRef.current.idle ? 'png' : 'studio');
+      // Default boot: display the authentic illustrated 2.5D Anime Character Rig (e.g. Yae Miko) immediately!
+      if (!cancelled && initialPersona.portraitUrl) {
+        await activatePersonaPortrait(initialPersona, true);
+        if (!cancelled) {
+          physicsControllerRef.current.triggerMotion('wave');
         }
+      } else if (!cancelled) {
+        setAvatarMode('studio');
       }
     })();
 
@@ -2101,21 +2097,26 @@ function App() {
               {leftTab === 'cast' && (
                 <PersonasPanel
                   activePersonaId={activePersonaId}
+                  activeLive2dId={activeLive2dId}
+                  live2dModelName={live2dModelName}
+                  live2dExpressions={live2dExpressions}
+                  activeLive2dExpressionId={activeLive2dExpressionId}
                   avatarMode={avatarMode}
-                  vrmStyleEnabled={vrmStyleEnabled}
                   vrmLoadingLabel={vrmLoadingLabel}
                   live2dLoadingLabel={live2dLoadingLabel}
                   linkAvatarAndVoice={linkAvatarAndVoice}
                   pngConfig={pngConfig}
                   trackingTuning={trackingTuning}
                   onSelectAvatarMode={handleSelectAvatarMode}
-                  onToggleVrmStyle={handleToggleVrmStyle}
                   onToggleLink={setLinkAvatarAndVoice}
                   onSelectPersona={handleSelectPersona}
+                  onSelectBuiltInLive2d={handleSelectBuiltInLive2d}
+                  onSelectLive2dExpression={handleSelectLive2dExpression}
                   onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
                   onChangeTuning={handleUpdateTuning}
                   onTriggerMotion={handleTriggerMotion}
                   onBrowseLive2dZip={() => live2dZipInputRef.current?.click()}
+                  onBrowseLive2dFolder={() => live2dFolderInputRef.current?.click()}
                   onBrowseVrm={() => vrmInputRef.current?.click()}
                   onBrowsePng={() => {
                     pngTargetSlotRef.current = 'idle';

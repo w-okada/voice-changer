@@ -59,7 +59,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 10,
     accentHex: '#f598b6',
     secondaryHex: '#a855f7',
-    tagline: '3D VRM kitsune shrine maiden · sakura hair, fox ears & teasing alto voice',
+    tagline: '2.5D kitsune shrine maiden rig · sakura fox ears, gold earrings & teasing alto voice',
   },
   {
     id: 'makima',
@@ -85,7 +85,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 8,
     accentHex: '#d9655b',
     secondaryHex: '#e8a832',
-    tagline: '3D VRM coral-red rig · golden gaze & calm commanding alto voice',
+    tagline: '2.5D Public Safety suit rig · ringed golden gaze, coral braid & commanding alto voice',
   },
   {
     id: 'power',
@@ -111,7 +111,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 10,
     accentHex: '#f4c4ba',
     secondaryHex: '#dc2626',
-    tagline: '3D VRM blood-fiend rig · crimson horns & chaotic bright soprano voice',
+    tagline: '2.5D blood-fiend rig · crimson horns, cross-pupil eyes & chaotic soprano voice',
   },
   {
     id: 'hinata',
@@ -137,7 +137,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 12,
     accentHex: '#4c5887',
     secondaryHex: '#dcd2f4',
-    tagline: '3D VRM hime-cut indigo rig · pearl lavender eyes & gentle voice',
+    tagline: '2.5D hime-cut indigo rig · pearl lavender eyes & gentle soft-spoken voice',
   },
   {
     id: 'mikasa',
@@ -163,7 +163,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 8,
     accentHex: '#b91c1c',
     secondaryHex: '#64748b',
-    tagline: '3D VRM sleek jet-black bob · crimson accent & composed alto voice',
+    tagline: '2.5D sleek jet-black bob · crimson scarf & composed alto voice',
   },
   {
     id: 'misa',
@@ -189,7 +189,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 12,
     accentHex: '#f3cf68',
     secondaryHex: '#e11d48',
-    tagline: '3D VRM gothic blonde idol rig · bright soprano voice',
+    tagline: '2.5D gothic blonde twin-tail idol rig · bright energetic soprano voice',
   },
   {
     id: 'raiden',
@@ -215,7 +215,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 8,
     accentHex: '#8b5cf6',
     secondaryHex: '#c084fc',
-    tagline: '3D VRM electro-violet rig · regal composed alto voice',
+    tagline: '2.5D electro-violet braided rig · regal composed alto voice',
   },
   {
     id: 'maki',
@@ -241,7 +241,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 8,
     accentHex: '#3a755b',
     secondaryHex: '#d97706',
-    tagline: '3D VRM emerald ponytail rig · glasses & sharp assertive voice',
+    tagline: '2.5D emerald ponytail rig · tinted glasses & sharp assertive voice',
   },
   {
     id: 'gojo',
@@ -267,7 +267,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     recommendedPitch: 0,
     accentHex: '#38bdf8',
     secondaryHex: '#e8eef7',
-    tagline: '3D VRM high-collar sorcerer rig · snow-white hair, Six Eyes cyan & tenor voice',
+    tagline: '2.5D high-collar sorcerer rig · snow-white hair, Six Eyes cyan & tenor voice',
   },
   {
     id: 'sakura',

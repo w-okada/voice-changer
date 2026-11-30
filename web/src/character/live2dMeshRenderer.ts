@@ -136,16 +136,16 @@ void main() {
   float bounceDy = -u_bounce * 0.022 * (1.0 - smoothstep(0.35, 0.98, y));
 
   // 6. Subtle Live2D Eyelid Blink / Smile Squint & Voice Jaw Articulation
-  // Eye band sits near y ≈ 0.43; upper lid gently descends toward 0.445 during blink
-  float eyeHoriz = smoothstep(0.03, 0.08, abs(x)) * (1.0 - smoothstep(0.20, 0.27, abs(x)));
-  float upperLidBand = exp(-sq((y - 0.405) / 0.032)) * eyeHoriz;
-  float lowerLidBand = exp(-sq((y - 0.455) / 0.028)) * eyeHoriz;
+  // Eye band sits near y ≈ 0.445; upper lid gently descends during blink
+  float eyeHoriz = smoothstep(0.03, 0.08, abs(x)) * (1.0 - smoothstep(0.21, 0.28, abs(x)));
+  float upperLidBand = exp(-sq((y - 0.425) / 0.034)) * eyeHoriz;
+  float lowerLidBand = exp(-sq((y - 0.475) / 0.030)) * eyeHoriz;
   float lidClose = clamp(max(u_blink, u_smile * 0.55), 0.0, 1.0);
-  float blinkDy = upperLidBand * lidClose * 0.016 - lowerLidBand * u_smile * 0.008;
+  float blinkDy = upperLidBand * lidClose * 0.018 - lowerLidBand * u_smile * 0.009;
 
   // Lower jaw & chin subtly drop when speaking / testing Voice Changer
-  float jawMask = exp(-sq(x / 0.14)) * smoothstep(0.49, 0.55, y) * (1.0 - smoothstep(0.62, 0.72, y));
-  float jawDy = jawMask * u_mouth * 0.016;
+  float jawMask = exp(-sq(x / 0.14)) * smoothstep(0.51, 0.57, y) * (1.0 - smoothstep(0.64, 0.74, y));
+  float jawDy = jawMask * u_mouth * 0.018;
 
   float finalX =
     x +
@@ -164,13 +164,12 @@ void main() {
     blinkDy +
     jawDy;
 
-  // Map portrait aspect cleanly inside [-0.96 .. 0.96] clip quad anchored near bottom
-  float scaleX = u_aspect <= 1.0 ? 0.95 * u_aspect : 0.95;
-  float scaleY = u_aspect <= 1.0 ? 0.95 : 0.95 / u_aspect;
+  // Map portrait aspect cleanly across full stage height, flush with bottom edge (-1.0)
+  float scaleX = u_aspect <= 1.0 ? u_aspect : 1.0;
+  float scaleY = u_aspect <= 1.0 ? 1.0 : 1.0 / u_aspect;
 
   float clipX = finalX * 2.0 * scaleX;
-  // Anchor bottom near -0.98 so bust sits naturally at the bottom of the stage
-  float clipY = -0.98 + (1.0 - finalY) * 2.0 * scaleY;
+  float clipY = -1.0 + (1.0 - finalY) * 2.0 * scaleY;
 
   gl_Position = vec4(clipX, clipY, 0.0, 1.0);
 }

@@ -26,7 +26,7 @@ export const DEFAULT_SETTINGS: Settings = {
   deviceId: null,
   maxFps: 30,
   showDebug: true,
-  autoStart: true,
+  autoStart: false,
 };
 
 export function isMaxFps(value: unknown): value is MaxFps {
