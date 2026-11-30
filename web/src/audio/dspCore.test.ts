@@ -142,4 +142,34 @@ describe("VoiceProcessor DSP pitch & noise gate", () => {
       expect(output.every(Number.isFinite)).toBe(true);
     }
   });
+
+  it("holds noise gate open across brief inter-syllable gaps so speech does not chop", () => {
+    const proc = new VoiceProcessor(sr);
+    const total = Math.floor(sr * 0.25); // 250ms
+    const input = new Float32Array(total);
+    // 0..80ms loud speech, 80..120ms 40ms brief pause, 120..200ms soft consonant tail
+    for (let i = 0; i < total; i++) {
+      const t = i / sr;
+      if (t < 0.08) {
+        input[i] = 0.4 * Math.sin(2 * Math.PI * 220 * t);
+      } else if (t >= 0.12 && t < 0.2) {
+        input[i] = 0.008 * Math.sin(2 * Math.PI * 220 * t);
+      }
+    }
+    const output = new Float32Array(total);
+    proc.processBlock(input, output, {
+      ...DEFAULT_DSP_PARAMS,
+      semitones: 0,
+      gateThresholdDb: -36, // threshold ~0.0158 > 0.008 soft tail
+    });
+    // Because the 140ms hold timer keeps the gate open across the 40ms gap,
+    // the soft consonant tail at 120..160ms should pass cleanly without chopping to 0.03x.
+    let tailPeak = 0;
+    const startIdx = Math.floor(sr * 0.125);
+    const endIdx = Math.floor(sr * 0.16);
+    for (let i = startIdx; i < endIdx; i++) {
+      tailPeak = Math.max(tailPeak, Math.abs(output[i] ?? 0));
+    }
+    expect(tailPeak).toBeGreaterThan(0.005);
+  });
 });

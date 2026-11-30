@@ -22,6 +22,10 @@ import type {
   StageCameraConfig,
   TrackingTuning,
 } from '../types';
+import {
+  solveUpperBody,
+  type BodyTrackingFrame,
+} from '../utils/bodyTracking';
 import type { Landmark, PoseData } from '../utils/poseExtractor';
 import type { VtuberPhysicsFrame } from '../utils/vtuberPhysics';
 
@@ -1064,6 +1068,7 @@ export class Live2DCubismRenderer {
     audioMouth: number,
     standbyPose?: PoseData,
     physicsFrame?: VtuberPhysicsFrame,
+    bodyFrame?: BodyTrackingFrame | null,
   ): boolean {
     if (!this.isReady() || !this.gl || !this.model || !this.core || !this.drawProg || !this.maskProg) {
       return false;
@@ -1208,7 +1213,19 @@ export class Live2DCubismRenderer {
     this.setParam(s.cheek, 'ParamCheek', 'PARAM_CHEEK');
     this.setParam(breath01, 'ParamBreath', 'PARAM_BREATH');
 
-    // Wave arm support on Live2D rigs with arm parameters (e.g. Hiyori, Haru, Mao)
+    // Wave arm & live MediaPipe Pose/Hand arm raise support on Live2D rigs
+    const solvedBody =
+      tuning.bodyTracking !== false && bodyFrame && nowMs - bodyFrame.timestampMs < 650
+        ? solveUpperBody(bodyFrame)
+        : null;
+    if (solvedBody) {
+      if (solvedBody.leftArmRaise01 > 0.08) {
+        this.setParam(solvedBody.leftArmRaise01 * 10, 'ParamArmLA', 'ParamArmL', 'PARAM_ARM_L');
+      }
+      if (solvedBody.rightArmRaise01 > 0.08) {
+        this.setParam(solvedBody.rightArmRaise01 * 10, 'ParamArmRA', 'ParamArmR', 'PARAM_ARM_R');
+      }
+    }
     if (physicsFrame && physicsFrame.motion.waveAmount > 0.02) {
       const waveVal = physicsFrame.motion.waveAmount * 6 + physicsFrame.motion.waveSwing * 3;
       this.setParam(waveVal, 'ParamArmRA', 'ParamArmR', 'PARAM_ARM_R');
@@ -1250,6 +1267,12 @@ export class Live2DCubismRenderer {
         BrowLeftY: (s.browY + 1) * 0.5,
         BrowRightY: (s.browY + 1) * 0.5,
         CheekPuff: s.cheek,
+        HandLeftFound: solvedBody && solvedBody.leftArm.confidence > 0.3 ? 1 : 0,
+        HandRightFound: solvedBody && solvedBody.rightArm.confidence > 0.3 ? 1 : 0,
+        HandLeftPositionY: solvedBody ? solvedBody.leftArmRaise01 * 10 - 5 : -5,
+        HandRightPositionY: solvedBody ? solvedBody.rightArmRaise01 * 10 - 5 : -5,
+        HandLeftOpen: solvedBody ? solvedBody.leftHandOpen01 : 0,
+        HandRightOpen: solvedBody ? solvedBody.rightHandOpen01 : 0,
       };
 
       for (const m of this.vtubeMappings) {
