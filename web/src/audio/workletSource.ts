@@ -5,7 +5,7 @@ export const createWorkletModuleUrl = (): string => {
 class VoiceChangerDspWorklet extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
-      { name: "semitones", defaultValue: 3.5, minValue: -12, maxValue: 12, automationRate: "k-rate" },
+      { name: "semitones", defaultValue: 3.5, minValue: -16, maxValue: 16, automationRate: "k-rate" },
       { name: "gateThresholdDb", defaultValue: -54, minValue: -80, maxValue: -10, automationRate: "k-rate" },
       { name: "robotMix", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
       { name: "echoMix", defaultValue: 0, minValue: 0, maxValue: 1, automationRate: "k-rate" },
@@ -25,6 +25,9 @@ class VoiceChangerDspWorklet extends AudioWorkletProcessor {
     this.writeIdx = 0;
     this.echoIdx = 0;
     this.phase = 0;
+    this.offsetA = 0;
+    this.offsetB = 0;
+    this.prevHalf = 0;
     this.robotPhase = 0;
     this.gateEnv = 0.03;
     this.rmsEnv = 0;
@@ -39,6 +42,9 @@ class VoiceChangerDspWorklet extends AudioWorkletProcessor {
         this.buffer.fill(0);
         this.echoBuf.fill(0);
         this.phase = 0;
+        this.offsetA = 0;
+        this.offsetB = 0;
+        this.prevHalf = 0;
       }
     };
   }
@@ -53,6 +59,27 @@ class VoiceChangerDspWorklet extends AudioWorkletProcessor {
     return this.buffer[i0] + (this.buffer[i1] - this.buffer[i0]) * frac;
   }
 
+  findBestPhaseOffset(refDelay, nominalNewDelay, maxSeek) {
+    let bestOffset = 0;
+    let bestScore = -1e9;
+    const corrPoints = 24;
+    const corrStride = 3;
+    for (let off = -maxSeek; off <= maxSeek; off += 4) {
+      const candDelay = nominalNewDelay + off;
+      if (candDelay < 4 || candDelay + corrPoints * corrStride >= this.bufferSize - 4) continue;
+      let score = 0;
+      for (let k = 0; k < corrPoints; k++) {
+        const d = k * corrStride;
+        score += this.readFrac(refDelay + d) * this.readFrac(candDelay + d);
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestOffset = off;
+      }
+    }
+    return bestOffset;
+  }
+
   process(inputs, outputs, parameters) {
     const inCh = inputs[0] && inputs[0][0];
     const outCh = outputs[0] && outputs[0][0];
@@ -63,7 +90,7 @@ class VoiceChangerDspWorklet extends AudioWorkletProcessor {
       return true;
     }
 
-    const semitones = Math.max(-12, Math.min(12, parameters.semitones[0]));
+    const semitones = Math.max(-16, Math.min(16, parameters.semitones[0]));
     const bypass = parameters.bypass[0] >= 0.5;
     const gateDb = parameters.gateThresholdDb[0];
     const gateThresh = gateDb <= -79 ? 0 : Math.pow(10, gateDb / 20);
@@ -73,7 +100,9 @@ class VoiceChangerDspWorklet extends AudioWorkletProcessor {
     const inGain = Math.max(0, Math.min(3, parameters.inputGain[0]));
     const outGain = Math.max(0, Math.min(3, parameters.outputGain[0]));
 
-    const grainSamples = Math.min(Math.floor(sampleRate * 0.042), Math.floor(this.bufferSize * 0.45));
+    const grainSamples = Math.min(Math.floor(sampleRate * 0.036), Math.floor(this.bufferSize * 0.35));
+    const maxSeek = Math.min(280, Math.floor(sampleRate / 170));
+    const baseDelay = maxSeek + 8;
     const pitchRatio = Math.pow(2, semitones / 12);
     const phaseStep = (1 - pitchRatio) / grainSamples;
     const robotStep = (2 * Math.PI * 115) / sampleRate;
@@ -97,11 +126,28 @@ class VoiceChangerDspWorklet extends AudioWorkletProcessor {
       } else {
         const phaseA = this.phase;
         const phaseB = (phaseA + 0.5) % 1;
+        const curHalf = phaseA < 0.5 ? 0 : 1;
+
+        if (curHalf !== this.prevHalf) {
+          if (curHalf === 0) {
+            const refDelay = baseDelay + 0.5 * grainSamples + this.offsetB;
+            const nomDelay = baseDelay + phaseA * grainSamples;
+            this.offsetA = this.findBestPhaseOffset(refDelay, nomDelay, maxSeek);
+          } else {
+            const refDelay = baseDelay + 0.5 * grainSamples + this.offsetA;
+            const nomDelay = baseDelay + phaseB * grainSamples;
+            this.offsetB = this.findBestPhaseOffset(refDelay, nomDelay, maxSeek);
+          }
+          this.prevHalf = curHalf;
+        }
+
         const winA = Math.sin(Math.PI * phaseA);
         const wA = winA * winA;
         const wB = 1 - wA;
-        const sA = this.readFrac(2 + phaseA * grainSamples);
-        const sB = this.readFrac(2 + phaseB * grainSamples);
+        const delayA = Math.max(2, Math.min(this.bufferSize - 4, baseDelay + phaseA * grainSamples + this.offsetA));
+        const delayB = Math.max(2, Math.min(this.bufferSize - 4, baseDelay + phaseB * grainSamples + this.offsetB));
+        const sA = this.readFrac(delayA);
+        const sB = this.readFrac(delayB);
         pitched = sA * wA + sB * wB;
       }
 
