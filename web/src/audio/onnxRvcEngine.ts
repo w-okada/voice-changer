@@ -4,7 +4,8 @@
  * Uses ContentVec (unit12 768-ch or units9 256-ch), CREPE-tiny ONNX or YIN pitch extraction,
  * and standard RVC v2 ONNX voice synthesis weights completely inside the browser.
  */
-import * as ort from "onnxruntime-web/wasm";
+import * as ort from "onnxruntime-web/webgpu";
+import { createBrowserSession } from "./onnxSession";
 import { clamp, computeAutoPitchSemitones, resampleFloat32, type InputVoiceProfile } from "./dspCore";
 
 export type OnnxVoiceModel = {
@@ -544,13 +545,12 @@ export class BrowserOnnxRvcEngine {
     this.lowMemoryMode = enabled;
   }
 
-  private sessionOptions(): ort.InferenceSession.SessionOptions {
-    return {
-      executionProviders: ["wasm"],
+  private async createSession(bytes: ArrayBuffer): Promise<ort.InferenceSession> {
+    return createBrowserSession(bytes, {
       graphOptimizationLevel: "all",
       enableCpuMemArena: !this.lowMemoryMode,
       enableMemPattern: !this.lowMemoryMode,
-    };
+    });
   }
 
   async ensureContentVec(
@@ -560,7 +560,7 @@ export class BrowserOnnxRvcEngine {
     if (this.contentvecSession && typeof source === "string") return;
     ensureOrtEnv();
     const bytes = typeof source === "string" ? await fetchCachedModelBuffer(source, onProgress) : source;
-    this.contentvecSession = await ort.InferenceSession.create(bytes, this.sessionOptions());
+    this.contentvecSession = await this.createSession(bytes);
   }
 
   async ensureCrepe(
@@ -570,7 +570,7 @@ export class BrowserOnnxRvcEngine {
     if (this.crepeSession && typeof source === "string") return;
     ensureOrtEnv();
     const bytes = typeof source === "string" ? await fetchCachedModelBuffer(source, onProgress) : source;
-    this.crepeSession = await ort.InferenceSession.create(bytes, this.sessionOptions());
+    this.crepeSession = await this.createSession(bytes);
   }
 
   async ensureRvcModel(
@@ -588,7 +588,7 @@ export class BrowserOnnxRvcEngine {
     }
     ensureOrtEnv();
     const bytes = source instanceof ArrayBuffer ? source : await fetchCachedModelBuffer(source, onProgress);
-    const session = await ort.InferenceSession.create(bytes, this.sessionOptions());
+    const session = await this.createSession(bytes);
     const meta = (session as unknown as { metadata?: { customMetadataMap?: Record<string, string> } }).metadata
       ?.customMetadataMap;
     const metaInputType = session.inputMetadata?.[0];

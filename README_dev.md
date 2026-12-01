@@ -117,3 +117,44 @@ Origin checks are CSRF protection, not authentication.
 `client/demo/dist`, `client/lib/dist`, and worklet bundles are generated and are
 not tracked. The Windows workflow builds the local library before the demo and
 then packages the server. Run `npm run build:client` before PyInstaller locally.
+
+## WebGPU demo on Oracle Always Free
+
+The Web Studio's Browser Neural ONNX mode runs ContentVec, optional CREPE, and
+RVC on the visitor's device. It automatically tries WebGPU in a secure context
+and falls back to WebAssembly when no GPU adapter is available or a model cannot
+initialize on the GPU. Individual unsupported operators may also run on CPU.
+Actual speed depends on the visitor's GPU, browser, and model; WebGPU availability
+does not guarantee real-time conversion. Use a current Chrome or Edge browser.
+
+An Oracle CPU instance can serve this demo as static files; it does not need
+Python, CUDA, a GPU, or the voice server. Build on a development machine:
+
+```bash
+cd web
+npm ci
+npm run build -- --outDir /workspace/builds/kagevox-web
+```
+
+Serve the **contents** of that output directory using your existing HTTPS web
+server (for example Nginx). Keep the JavaScript, `.mjs`, and `.wasm` assets intact
+and serve WASM as `application/wasm`. HTTPS is required for remote microphone,
+camera, and WebGPU access; localhost is only a development exception. No backend
+API proxy is required for Browser Neural ONNX or Live DSP mode. Do not select
+Local AI Server mode for this static deployment.
+
+Models currently download directly from their HTTPS catalog URLs and are cached
+in the browser. Initial ContentVec and voice downloads are large; allow them to
+finish before converting a short microphone recording or audio file. Hosting the
+website on Oracle does not relocate the model files there or eliminate the
+visitor's download/compute requirements.
+
+The Windows `KageVox.exe` build includes the same Web Studio at `/studio/`, so
+its browser neural mode uses this provider selection too. The separate Python
+voice engine and EasyVtuber desktop renderer retain their own runtimes; this
+change does not give those native engines WebGPU support.
+
+Manual acceptance on a GPU-equipped client: open the HTTPS demo, select Browser
+Neural ONNX, load a voice, convert a short recording and verify audible output.
+Repeat with WebGPU unavailable to check CPU operation. Windows packaging and
+real-GPU latency must be validated on their respective machines.
