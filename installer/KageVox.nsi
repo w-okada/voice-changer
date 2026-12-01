@@ -73,8 +73,9 @@ Section "KageVox Studio & AI Voice Engine (required)" SEC_MAIN
   ; Install packaged Windows KageVox runtime
   File "/oname=KageVox.exe" "${SOURCE_EXE}"
 
-  ; Install launcher helper, virtual mic script, and complete MIT + Nullsoft (NSIS) license files
+  ; Install launcher helpers, virtual mic script, and complete MIT + Nullsoft (NSIS) license files
   File "KageVox-Studio.cmd"
+  File "KageVox-LowEnd.cmd"
   File "..\setup_virtual_mic_windows.ps1"
   File "..\LICENSE"
   File "..\LICENSE-NOTICE"
@@ -91,6 +92,7 @@ Section "KageVox Studio & AI Voice Engine (required)" SEC_MAIN
 
   CreateDirectory "$SMPROGRAMS\KageVox"
   CreateShortcut "$SMPROGRAMS\KageVox\KageVox.lnk" "$INSTDIR\KageVox.exe" "" "$INSTDIR\KageVox.exe" 0 SW_SHOWNORMAL "" "Launch KageVox AI Voice & VTuber Studio" "$INSTDIR"
+  CreateShortcut "$SMPROGRAMS\KageVox\KageVox (Low-End PC Mode).lnk" "$INSTDIR\KageVox-LowEnd.cmd" "" "$INSTDIR\KageVox.exe" 0 SW_SHOWNORMAL "" "Launch KageVox optimized for Low-End CPUs, 4 GB RAM & Integrated Graphics" "$INSTDIR"
   CreateShortcut "$SMPROGRAMS\KageVox\Nullsoft & Open-Source Licenses.lnk" "notepad.exe" "$\"$INSTDIR\LICENSE-NULLSOFT.txt$\"" "" 0 SW_SHOWNORMAL "" "View Nullsoft (NSIS) and Open-Source License Notices" "$INSTDIR"
   CreateShortcut "$SMPROGRAMS\KageVox\Uninstall KageVox.lnk" "$INSTDIR\Uninstall.exe"
 
@@ -123,6 +125,7 @@ Section "Uninstall"
   Delete "$INSTDIR\KageVox.exe"
   Delete "$INSTDIR\KageVoxVtuberClient.exe"
   Delete "$INSTDIR\KageVox-Studio.cmd"
+  Delete "$INSTDIR\KageVox-LowEnd.cmd"
   Delete "$INSTDIR\setup_virtual_mic_windows.ps1"
   Delete "$INSTDIR\LICENSE"
   Delete "$INSTDIR\LICENSE-NOTICE"
@@ -134,6 +137,7 @@ Section "Uninstall"
   RMDir "$INSTDIR"
 
   Delete "$SMPROGRAMS\KageVox\KageVox.lnk"
+  Delete "$SMPROGRAMS\KageVox\KageVox (Low-End PC Mode).lnk"
   Delete "$SMPROGRAMS\KageVox\Setup Virtual Microphone (VB-Cable).lnk"
   Delete "$SMPROGRAMS\KageVox\Nullsoft & Open-Source Licenses.lnk"
   Delete "$SMPROGRAMS\KageVox\Uninstall KageVox.lnk"

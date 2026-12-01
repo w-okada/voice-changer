@@ -137,7 +137,9 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
 let ortConfigured = false;
 export const ensureOrtEnv = (): void => {
   if (ortConfigured) return;
-  ort.env.wasm.numThreads = 1;
+  const canThread = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated;
+  const cores = typeof navigator !== "undefined" ? (navigator.hardwareConcurrency || 2) : 2;
+  ort.env.wasm.numThreads = canThread ? Math.min(4, Math.max(1, cores - 1)) : 1;
   ort.env.wasm.simd = true;
   ortConfigured = true;
 };
@@ -509,6 +511,20 @@ export class BrowserOnnxRvcEngine {
   private rvcChannels = 768;
   private rvcIsHalf = false;
   private rvcSampleRate = 40000;
+  private lowMemoryMode = false;
+
+  setLowMemoryMode(enabled: boolean): void {
+    this.lowMemoryMode = enabled;
+  }
+
+  private sessionOptions(): ort.InferenceSession.SessionOptions {
+    return {
+      executionProviders: ["wasm"],
+      graphOptimizationLevel: "all",
+      enableCpuMemArena: !this.lowMemoryMode,
+      enableMemPattern: !this.lowMemoryMode,
+    };
+  }
 
   async ensureContentVec(
     source: string | ArrayBuffer,
@@ -517,7 +533,7 @@ export class BrowserOnnxRvcEngine {
     if (this.contentvecSession && typeof source === "string") return;
     ensureOrtEnv();
     const bytes = typeof source === "string" ? await fetchCachedModelBuffer(source, onProgress) : source;
-    this.contentvecSession = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+    this.contentvecSession = await ort.InferenceSession.create(bytes, this.sessionOptions());
   }
 
   async ensureCrepe(
@@ -527,7 +543,7 @@ export class BrowserOnnxRvcEngine {
     if (this.crepeSession && typeof source === "string") return;
     ensureOrtEnv();
     const bytes = typeof source === "string" ? await fetchCachedModelBuffer(source, onProgress) : source;
-    this.crepeSession = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+    this.crepeSession = await ort.InferenceSession.create(bytes, this.sessionOptions());
   }
 
   async ensureRvcModel(
@@ -545,7 +561,7 @@ export class BrowserOnnxRvcEngine {
     }
     ensureOrtEnv();
     const bytes = source instanceof ArrayBuffer ? source : await fetchCachedModelBuffer(source, onProgress);
-    const session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+    const session = await ort.InferenceSession.create(bytes, this.sessionOptions());
     const meta = (session as unknown as { metadata?: { customMetadataMap?: Record<string, string> } }).metadata
       ?.customMetadataMap;
     const embChannels = extractMetadataNumber(meta, "embChannels", 768);
@@ -658,6 +674,12 @@ export class BrowserOnnxRvcEngine {
       for (let i = 0; i < rawSeg.length; i++) {
         const a = Math.abs(rawSeg[i] ?? 0);
         if (a > segPeak) segPeak = a;
+      }
+      // Fast-path near-silent segments on multi-segment files so low-end CPUs skip neural inference on pauses
+      if (totalSegments > 1 && segPeak < 0.004) {
+        const silentLen = Math.max(1, Math.round((rawSeg.length / 16000) * resolvedOutRate));
+        outSegments.push(new Float32Array(silentLen));
+        continue;
       }
       const inScale = segPeak > 0.006 ? clamp(0.68 / segPeak, 0.85, 14.0) : 1.0;
 

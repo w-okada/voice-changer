@@ -76,4 +76,20 @@ describe('KageVox Windows Port, Rename & Nullsoft (NSIS) license bundle', () => 
       );
     }
   });
+
+  it('includes Low-End PC launcher & --low-spec server mode for weak hardware', () => {
+    const lowEndCmd = fs.readFileSync(
+      path.join(REPO_ROOT, 'installer', 'KageVox-LowEnd.cmd'),
+      'utf8',
+    );
+    expect(lowEndCmd).toContain('--low-spec');
+    expect(lowEndCmd).toContain('KAGEVOX_LOW_SPEC=1');
+
+    const serverPy = fs.readFileSync(
+      path.join(REPO_ROOT, 'server', 'MMVCServerSIO.py'),
+      'utf8',
+    );
+    expect(serverPy).toContain('"--low-spec"');
+    expect(serverPy).toContain('KAGEVOX_LOW_SPEC');
+  });
 });

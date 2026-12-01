@@ -57,6 +57,9 @@ export interface LoadModelOptions {
   delegate?: InferenceDelegate;
   /** Exact deviceId from `cameras`. Omit for the system default. */
   deviceId?: string;
+  cameraWidth?: number;
+  cameraHeight?: number;
+  cameraFps?: number;
 }
 
 const DEFAULT_EXPRESSION: ExpressionState = {
@@ -410,9 +413,9 @@ export function useVtuber() {
         try {
           stream = await navigator.mediaDevices.getUserMedia({
             video: {
-              width: { ideal: 640 },
-              height: { ideal: 480 },
-              frameRate: { ideal: 30 },
+              width: { ideal: options.cameraWidth ?? 640 },
+              height: { ideal: options.cameraHeight ?? 480 },
+              frameRate: { ideal: options.cameraFps ?? 30 },
               ...(options.deviceId ? { deviceId: { exact: options.deviceId } } : {}),
             },
           });
@@ -483,6 +486,7 @@ export function useVtuber() {
     lastDetectRef.current = now;
 
     if (!trackingRef.current) return;
+    if (typeof document !== 'undefined' && document.hidden) return;
 
     try {
       const detectStart = performance.now();

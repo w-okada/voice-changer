@@ -53,13 +53,21 @@ export interface UseVoiceStudioOptions {
   initialOnnxTune?: number;
   initialDspPresetId?: string;
   initialServerSampleId?: string;
-  /** Called right before VoiceChanger opens the microphone so standalone mic lip-sync can yield cleanly. */
+  /** Whether Low-End PC / Eco hardware budget is active. */
+  lowSpecMode?: boolean;
+  onnxLowMemory?: boolean;
+  onnxLiveHop16k?: number;
+  /** Called right before KageVox opens the microphone so standalone mic lip-sync can yield cleanly. */
   onBeforeMicStart?: () => void;
   /** Called when the user explicitly chooses an ONNX voice model (so linked Avatar can follow). */
   onOnnxModelSelected?: (modelId: string) => void;
 }
 
 export function useVoiceStudio(options?: UseVoiceStudioOptions) {
+  const lowSpecMode = Boolean(options?.lowSpecMode);
+  const onnxLowMemory = Boolean(options?.onnxLowMemory ?? lowSpecMode);
+  const onnxLiveHop16k = options?.onnxLiveHop16k ?? (lowSpecMode ? 14400 : 11520);
+
   const onBeforeMicStartRef = useRef(options?.onBeforeMicStart);
   const onOnnxModelSelectedRef = useRef(options?.onOnnxModelSelected);
   useEffect(() => {
@@ -72,7 +80,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     VOICE_PRESETS.find((p) => p.id === 'yae-miko-dsp') ??
     VOICE_PRESETS[0];
 
-  const [mode, setModeState] = useState<EngineMode>('onnx');
+  const [mode, setModeState] = useState<EngineMode>(lowSpecMode ? 'browser' : 'onnx');
   const [source, setSource] = useState<AudioSourceKind>('mic');
   const [params, setParams] = useState<DSPParams>(initialPreset?.params ?? DEFAULT_DSP_PARAMS);
   const [activePresetId, setActivePresetId] = useState<string>(
@@ -530,6 +538,36 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     }
   }, [onnxMicRecording]);
 
+  useEffect(() => {
+    onnxEngineRef.current?.setLowMemoryMode(onnxLowMemory);
+  }, [onnxLowMemory]);
+
+  const handleApplyLowEndVoiceMode = useCallback(async () => {
+    setErrorMsg(null);
+    setOnnxPitchMethod('yin');
+    onnxEngineRef.current?.setLowMemoryMode(true);
+    const client = serverClientRef.current;
+    if (client && serverInfo) {
+      const hasDiscreteGpu = (serverInfo.gpus?.length ?? 0) > 0;
+      const fastF0 = hasDiscreteGpu ? 'rmvpe_onnx' : 'dio';
+      setServerNote('Applying Low-End PC RVC optimizations (EXTRA=1024, Index=0, fast F0)...');
+      try {
+        await client.updateSetting('extraConvertSize', 1024);
+        await client.updateSetting('indexRatio', 0);
+        await client.updateSetting('silentThreshold', 0.0001);
+        const updated = await client.updateSetting('f0Detector', fastF0);
+        setServerInfo(updated);
+        setServerNote(
+          `Low-End PC Server Mode active (EXTRA=1024, FAISS Index=0, F0=${fastF0})!`,
+        );
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      }
+      return;
+    }
+    setModeState('browser');
+  }, [serverInfo]);
+
   const playOnnxOutput = useCallback(async () => {
     const engine = engineRef.current;
     const clip = onnxLastAudioRef.current;
@@ -802,6 +840,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
           fineOffsetSt: finePitchOffsetSt,
         },
         onnxLiveConvert,
+        onnxLiveHop16k,
         serverConvert,
         monitorEnabled,
         monitorVolume,
@@ -825,6 +864,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     monitorEnabled,
     monitorVolume,
     noiseSuppression,
+    onnxLiveHop16k,
     onnxMicRecording,
     params,
     personaVoiceName,
@@ -1538,6 +1578,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   return {
     mode,
     setMode,
+    lowSpecMode,
     source,
     handleSourceSwitch,
     params,
@@ -1631,6 +1672,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     hasOnnxClip,
     // Actions
     applyPersonaVoice,
+    handleApplyLowEndVoiceMode,
     handleActivatePersonaOnServer,
     handleQuickTestVoice,
     handleToggleStart,

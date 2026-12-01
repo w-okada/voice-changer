@@ -206,6 +206,7 @@ export class BrowserVoiceEngine {
   private onnxNextPlayTime = 0;
   private onnxPrevTail: Float32Array | null = null;
   private onnxLiveConvertFn: OnnxLiveConvertFn | null = null;
+  private onnxLiveHop16k = 11520;
 
   private pitchTrackerTimer: number | null = null;
   private pitchFrameBuf: Float32Array<ArrayBuffer> | null = null;
@@ -485,6 +486,7 @@ export class BrowserVoiceEngine {
     noiseSuppression?: boolean;
     autoPitch?: AutoPitchConfig;
     onnxLiveConvert?: OnnxLiveConvertFn;
+    onnxLiveHop16k?: number;
     serverConvert?: ServerConvertFn;
     monitorEnabled: boolean;
     monitorVolume: number;
@@ -496,6 +498,7 @@ export class BrowserVoiceEngine {
     this.monitorEnabled = opts.monitorEnabled;
     this.monitorVolume = clamp(opts.monitorVolume, 0, 1.5);
     this.onnxLiveConvertFn = opts.onnxLiveConvert ?? null;
+    this.onnxLiveHop16k = opts.onnxLiveHop16k ?? 11520;
     this.serverConvertFn = opts.serverConvert ?? null;
     if (opts.autoPitch) {
       this.autoPitch = { ...opts.autoPitch };
@@ -773,7 +776,7 @@ export class BrowserVoiceEngine {
     }
 
     const CONTEXT_16K = 2560; // 160 ms left context (8 ContentVec frames)
-    const HOP_16K = 11520; // 720 ms live hop (36 ContentVec frames)
+    const HOP_16K = clamp(Math.round(this.onnxLiveHop16k / 320) * 320, 6400, 19200);
     const contextRing = new Float32Array(CONTEXT_16K);
     let pending16k = new Float32Array(0);
 

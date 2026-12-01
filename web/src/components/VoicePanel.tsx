@@ -104,6 +104,7 @@ export function VoicePanel({
             outputAnalyser={voice.analysers.output}
             running={voice.telemetry.running || voice.clipPlaying}
             bypass={voice.params.bypass}
+            lowSpec={voice.lowSpecMode}
           />
           <div className="kv-meters">
             <div className="kv-meter">
@@ -468,6 +469,14 @@ export function VoicePanel({
           >
             NSIS License
           </a>
+          <button
+            type="button"
+            className={`kv-chip-btn ${voice.lowSpecMode ? 'on' : ''}`}
+            onClick={() => void voice.handleApplyLowEndVoiceMode()}
+            title="Tune KageVox voice engine for low-end CPUs / 4 GB RAM laptops (Live DSP or fast DIO + zero-FAISS server RVC)"
+          >
+            Low-End PC Tune
+          </button>
         </div>
       </div>
 

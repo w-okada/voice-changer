@@ -84,6 +84,7 @@ def setupArgParser():
     parser.add_argument("--allowed-origins", action='append', default=[], help="List of URLs to allow connection from, i.e. https://example.com. Allows http(s)://127.0.0.1:{port} and http(s)://localhost:{port} by default.")
     parser.add_argument("--access-token", default=os.getenv("VCCLIENT_ACCESS_TOKEN"), help="API token (or VCCLIENT_ACCESS_TOKEN). Required for non-loopback hosts; use at least 16 random characters.")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically open the web UI in the default browser when running as a packaged executable.")
+    parser.add_argument("--low-spec", action="store_true", help="Optimize CPU threads, RVC context size (EXTRA=1024), and F0 detector for low-end PCs and integrated graphics.")
 
     return parser
 
@@ -113,6 +114,13 @@ def printMessage(message, level=0):
 
 parser = setupArgParser()
 args, unknown = parser.parse_known_args()
+if args.low_spec:
+    os.environ["KAGEVOX_LOW_SPEC"] = "1"
+    try:
+        import torch as _torch
+        _torch.set_num_threads(max(1, min(4, (os.cpu_count() or 2) - 1)))
+    except Exception:
+        pass
 voiceChangerParams = VoiceChangerParams(
     model_dir=args.model_dir,
     content_vec_500=args.content_vec_500,

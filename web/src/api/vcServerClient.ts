@@ -55,6 +55,8 @@ export type ServerInfo = {
   modelSlotIndex?: number | string;
   modelSlots?: ServerModelSlot[];
   sampleModels?: SampleModelEntry[];
+  gpus?: Array<{ id: number; name?: string; memory?: number }>;
+  extraConvertSize?: number;
   tran?: number;
   indexRatio?: number;
   protect?: number;
