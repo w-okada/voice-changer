@@ -12,16 +12,24 @@
     "lint": "eslint src",
     "lint:fix": "eslint src --fix",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "build:engines": "tsc -p vendor/web-rvc/tsconfig.json",
+    "predev": "npm run build:engines",
+    "prebuild": "npm run build:engines",
+    "pretypecheck": "npm run build:engines",
+    "pretest": "npm run build:engines"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.3",
     "@pixiv/three-vrm": "^3.5.5",
+    "comlink": "4.4.2",
     "fflate": "^0.8.3",
+    "fft.js": "4.0.4",
     "kalidokit": "^1.1.5",
     "onnxruntime-web": "^1.31.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "rvc-web-runtime": "1.0.5",
     "three": "^0.187.0"
   },
   "devDependencies": {

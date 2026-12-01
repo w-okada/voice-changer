@@ -1,3 +1,4 @@
+import { CommunityRvcPanel } from './CommunityRvcPanel';
 import { VOICE_PRESETS, type InputVoiceProfile } from '../audio/dspCore';
 import { BROWSER_ONNX_MODELS, type PitchMethod } from '../audio/onnxRvcEngine';
 import type { CompanionEmotion } from '../audio/vtuberCompanion';
@@ -45,6 +46,7 @@ export function VoicePanel({
 
   return (
     <div className={`kv-voice-rack ${isExpanded ? 'expanded' : 'compact'}`}>
+      {voice.mode === 'onnx' && <CommunityRvcPanel />}
       {voice.errorMsg && (
         <div className="kv-alert" role="alert">
           <span>{voice.errorMsg}</span>

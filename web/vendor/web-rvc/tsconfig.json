@@ -1,0 +1,8 @@
+{
+  "compilerOptions": {
+    "target": "ES2022", "lib": ["ESNext", "DOM", "DOM.Iterable", "WebWorker"],
+    "module": "ESNext", "moduleResolution": "bundler", "strict": true,
+    "skipLibCheck": true, "declaration": true, "outDir": "dist", "types": ["vite/client"]
+  },
+  "include": ["src"]
+}
