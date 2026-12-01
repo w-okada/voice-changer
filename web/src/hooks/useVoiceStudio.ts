@@ -33,7 +33,7 @@ import {
   convertBufferViaServer,
   extractMonoFloat32,
 } from '../audio/voiceEngine';
-import { encodeWav, renderOfflineDsp } from '../audio/wavEncoder';
+import { concatFloat32, encodeWav, renderOfflineDsp } from '../audio/wavEncoder';
 import type { CharacterPersona } from '../studio/characterPersonas';
 
 export const formatDb = (peak: number): string => {
@@ -186,12 +186,27 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const [onnxBusy, setOnnxBusy] = useState<boolean>(false);
   const [onnxResultUrl, setOnnxResultUrl] = useState<string | null>(null);
   const [onnxMicRecording, setOnnxMicRecording] = useState<boolean>(false);
+  const [onnxLiveStreaming, setOnnxLiveStreaming] = useState<boolean>(false);
   const [hasOnnxClip, setHasOnnxClip] = useState<boolean>(false);
 
   const engineRef = useRef<BrowserVoiceEngine | null>(null);
   const onnxEngineRef = useRef<BrowserOnnxRvcEngine | null>(null);
   const onnxLastAudioRef = useRef<{ samples: Float32Array; sampleRate: number } | null>(null);
   const onnxResultUrlRef = useRef<string | null>(null);
+  const onnxLiveActiveRef = useRef<boolean>(false);
+  const onnxLiveStreamRef = useRef<MediaStream | null>(null);
+  const onnxLiveCtxRef = useRef<AudioContext | null>(null);
+  const onnxLiveProcRef = useRef<ScriptProcessorNode | null>(null);
+  const onnxLiveQueueRef = useRef<Array<{ pcm: Float32Array; sampleRate: number }>>([]);
+  const onnxLiveProcessingRef = useRef<boolean>(false);
+  const onnxTuneRef = useRef<number>(onnxTune);
+  const onnxPitchMethodRef = useRef<PitchMethod>(onnxPitchMethod);
+  const monitorVolumeRef = useRef<number>(monitorVolume);
+  useEffect(() => {
+    onnxTuneRef.current = onnxTune;
+    onnxPitchMethodRef.current = onnxPitchMethod;
+    monitorVolumeRef.current = monitorVolume;
+  }, [onnxTune, onnxPitchMethod, monitorVolume]);
   const mediaRecRef = useRef<MediaRecorder | null>(null);
   const mediaChunksRef = useRef<BlobPart[]>([]);
   const mediaStreamRef = useRef<MediaStream | null>(null);
@@ -225,6 +240,18 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       if (onnxResultUrlRef.current) URL.revokeObjectURL(onnxResultUrlRef.current);
       if (mediaStreamRef.current) {
         for (const t of mediaStreamRef.current.getTracks()) t.stop();
+      }
+      onnxLiveActiveRef.current = false;
+      onnxLiveQueueRef.current = [];
+      onnxLiveProcRef.current?.disconnect();
+      onnxLiveProcRef.current = null;
+      if (onnxLiveStreamRef.current) {
+        for (const t of onnxLiveStreamRef.current.getTracks()) t.stop();
+        onnxLiveStreamRef.current = null;
+      }
+      if (onnxLiveCtxRef.current && onnxLiveCtxRef.current.state !== 'closed') {
+        void onnxLiveCtxRef.current.close();
+        onnxLiveCtxRef.current = null;
       }
       void engine.dispose();
     };
@@ -263,8 +290,29 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     };
   }, []);
 
+  const stopOnnxLiveStream = useCallback(() => {
+    onnxLiveActiveRef.current = false;
+    onnxLiveQueueRef.current = [];
+    onnxLiveProcessingRef.current = false;
+    onnxLiveProcRef.current?.disconnect();
+    onnxLiveProcRef.current = null;
+    if (onnxLiveStreamRef.current) {
+      for (const t of onnxLiveStreamRef.current.getTracks()) t.stop();
+      onnxLiveStreamRef.current = null;
+    }
+    if (onnxLiveCtxRef.current && onnxLiveCtxRef.current.state !== 'closed') {
+      void onnxLiveCtxRef.current.close();
+      onnxLiveCtxRef.current = null;
+    }
+    setOnnxLiveStreaming(false);
+    setTelemetry((prev) => ({ ...prev, inPeak: 0 }));
+  }, []);
+
   const setMode = useCallback(
     (nextMode: EngineMode) => {
+      if (onnxLiveActiveRef.current) {
+        stopOnnxLiveStream();
+      }
       if (telemetry.running) {
         void engineRef.current?.stop();
         setAnalysers({ input: null, output: null });
@@ -272,7 +320,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       }
       setModeState(nextMode);
     },
-    [telemetry.running],
+    [stopOnnxLiveStream, telemetry.running],
   );
 
   const updateParams = useCallback((patch: Partial<DSPParams>, clearPreset = true) => {
@@ -596,6 +644,15 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
         const mb = (loaded / (1024 * 1024)).toFixed(1);
         const tot = total ? `${(total / (1024 * 1024)).toFixed(0)} MB` : '~378 MB';
         setOnnxStatus(`Downloading ContentVec encoder: ${mb} / ${tot} (cached once)...`);
+  const ensureOnnxModelsLoaded = useCallback(async () => {
+    const onnxEngine = onnxEngineRef.current;
+    if (!onnxEngine) throw new Error('Neural ONNX engine is not initialized.');
+    if (!onnxEngine.hasContentVec()) {
+      setOnnxStatus('Downloading & caching ContentVec ONNX (~378 MB, one-time)...');
+      await onnxEngine.ensureContentVec(CONTENTVEC_ONNX_URL, (loaded, total) => {
+        const mb = (loaded / (1024 * 1024)).toFixed(1);
+        const tot = total ? `${(total / (1024 * 1024)).toFixed(0)} MB` : '? MB';
+        setOnnxStatus(`Downloading ContentVec ONNX: ${mb} / ${tot} (cached once)...`);
       });
       setContentVecReady(true);
     }
@@ -610,6 +667,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       const chosen: OnnxVoiceModel =
         BROWSER_ONNX_MODELS.find((m) => m.id === selectedOnnxId) ?? BROWSER_ONNX_MODELS[0]!;
       setOnnxStatus(`Loading neural RVC character voice ${chosen.name}...`);
+      setOnnxStatus(`Loading neural RVC voice ${chosen.name}...`);
       await onnxEngine.ensureRvcModel(
         chosen.id,
         chosen.modelUrls ?? chosen.modelUrl,
@@ -625,6 +683,169 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     return onnxEngine;
   }, [crepeReady, onnxCustomName, onnxPitchMethod, selectedOnnxId]);
 
+  const handleOnnxLiveToggle = useCallback(async () => {
+    if (onnxLiveActiveRef.current) {
+      stopOnnxLiveStream();
+      setOnnxStatus('Live Neural ONNX stopped.');
+      return;
+    }
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setErrorMsg('Microphone API unavailable (requires HTTPS or localhost).');
+      return;
+    }
+    setErrorMsg(null);
+    setOnnxBusy(true);
+    onBeforeMicStartRef.current?.();
+    try {
+      const onnxEngine = await ensureOnnxModelsLoaded();
+      const audioConstraints: MediaTrackConstraints = {
+        echoCancellation,
+        noiseSuppression,
+        autoGainControl: false,
+      };
+      if (selectedMicId) {
+        audioConstraints.deviceId = { exact: selectedMicId };
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints, video: false });
+      const ctx = new AudioContext({ latencyHint: 'interactive' });
+      if (ctx.state === 'suspended') {
+        await ctx.resume();
+      }
+      const src = ctx.createMediaStreamSource(stream);
+      const proc = ctx.createScriptProcessor(2048, 1, 1);
+      const silentGain = ctx.createGain();
+      silentGain.gain.value = 0;
+
+      onnxLiveStreamRef.current = stream;
+      onnxLiveCtxRef.current = ctx;
+      onnxLiveProcRef.current = proc;
+      onnxLiveActiveRef.current = true;
+      onnxLiveQueueRef.current = [];
+      onnxLiveProcessingRef.current = false;
+      setOnnxLiveStreaming(true);
+      setOnnxBusy(false);
+      setOnnxStatus('Live Neural ONNX listening — speak naturally; each phrase converts automatically.');
+
+      const sr = ctx.sampleRate;
+      const preRollMax = 4; // ~170ms pre-roll
+      const preRoll: Float32Array[] = [];
+      let phraseChunks: Float32Array[] = [];
+      let speechSamples = 0;
+      let silenceSamples = 0;
+      let speaking = false;
+      const speechRmsThresh = 0.015;
+      const minSpeechSamples = Math.floor(sr * 0.28);
+      const endSilenceSamples = Math.floor(sr * 0.36);
+      const maxPhraseSamples = Math.floor(sr * 3.0);
+
+      const drainQueue = () => {
+        if (!onnxLiveActiveRef.current || onnxLiveProcessingRef.current) return;
+        const item = onnxLiveQueueRef.current.shift();
+        if (!item) return;
+        onnxLiveProcessingRef.current = true;
+        setOnnxStatus('Synthesizing live phrase with Neural ONNX...');
+        void onnxEngine
+          .convertMonoAudio(item.pcm, item.sampleRate, {
+            transposeSemitones: onnxTuneRef.current,
+            pitchMethod: onnxPitchMethodRef.current,
+          })
+          .then(async ({ audio, sampleRate }) => {
+            if (!onnxLiveActiveRef.current) return;
+            onnxLastAudioRef.current = { samples: audio, sampleRate };
+            setHasOnnxClip(true);
+            if (engineRef.current) {
+              setMonitorEnabled(true);
+              engineRef.current.setMonitor(true, monitorVolumeRef.current);
+              await engineRef.current.playConvertedClip(audio, sampleRate);
+            }
+            setOnnxStatus('Live Neural ONNX listening — speak naturally...');
+          })
+          .catch((err) => {
+            if (onnxLiveActiveRef.current) {
+              setErrorMsg(err instanceof Error ? err.message : String(err));
+            }
+          })
+          .finally(() => {
+            onnxLiveProcessingRef.current = false;
+            if (onnxLiveActiveRef.current && onnxLiveQueueRef.current.length > 0) {
+              drainQueue();
+            }
+          });
+      };
+
+      const flushPhrase = () => {
+        if (speechSamples >= minSpeechSamples && phraseChunks.length > 0) {
+          const merged = concatFloat32(phraseChunks);
+          onnxLiveQueueRef.current.push({ pcm: merged, sampleRate: sr });
+          if (onnxLiveQueueRef.current.length > 2) {
+            onnxLiveQueueRef.current.shift();
+          }
+          drainQueue();
+        }
+        phraseChunks = [];
+        speechSamples = 0;
+        silenceSamples = 0;
+        speaking = false;
+      };
+
+      proc.onaudioprocess = (ev) => {
+        if (!onnxLiveActiveRef.current) return;
+        const inp = ev.inputBuffer.getChannelData(0);
+        let sumSq = 0;
+        let peak = 0;
+        for (let i = 0; i < inp.length; i++) {
+          const v = inp[i] ?? 0;
+          sumSq += v * v;
+          const a = v < 0 ? -v : v;
+          if (a > peak) peak = a;
+        }
+        const rms = Math.sqrt(sumSq / Math.max(1, inp.length));
+        setTelemetry((prev) => ({ ...prev, inPeak: peak }));
+
+        const copy = new Float32Array(inp);
+        if (!speaking) {
+          preRoll.push(copy);
+          if (preRoll.length > preRollMax) preRoll.shift();
+          if (rms >= speechRmsThresh) {
+            speaking = true;
+            phraseChunks = [...preRoll];
+            speechSamples = copy.length;
+            silenceSamples = 0;
+          }
+        } else {
+          phraseChunks.push(copy);
+          if (rms >= speechRmsThresh * 0.72) {
+            speechSamples += copy.length;
+            silenceSamples = 0;
+          } else {
+            silenceSamples += copy.length;
+          }
+          const totalSamples = phraseChunks.length * copy.length;
+          if (silenceSamples >= endSilenceSamples || totalSamples >= maxPhraseSamples) {
+            flushPhrase();
+          }
+        }
+      };
+
+      src.connect(proc);
+      proc.connect(silentGain);
+      silentGain.connect(ctx.destination);
+      await refreshMics();
+    } catch (err) {
+      stopOnnxLiveStream();
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+    } finally {
+      setOnnxBusy(false);
+    }
+  }, [
+    echoCancellation,
+    ensureOnnxModelsLoaded,
+    noiseSuppression,
+    refreshMics,
+    selectedMicId,
+    stopOnnxLiveStream,
+  ]);
+
   const handleRunOnnxConvert = useCallback(
     async (overrideBuffer?: AudioBuffer, autoPlayOnAvatar = true) => {
       const buf =
@@ -633,6 +854,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
           ? engineRef.current?.getOrCreateSampleBuffer(48000)
           : (engineRef.current?.getUploadedBuffer() ??
             engineRef.current?.getOrCreateSampleBuffer(48000)));
+      if (!onnxEngineRef.current) return;
       if (!buf) {
         setErrorMsg('Record your mic or upload a voice audio file (.wav/.mp3/.m4a) first.');
         return;
@@ -641,6 +863,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       setErrorMsg(null);
       try {
         const onnxEngine = await ensureOnnxModelsReady();
+        const onnxEngine = await ensureOnnxModelsLoaded();
         const mono = extractMonoFloat32(buf);
         const { audio, sampleRate, detectedMedianHz, appliedSemitones } =
           await onnxEngine.convertMonoAudio(mono, buf.sampleRate, {
@@ -693,6 +916,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       onnxTune,
       source,
     ],
+    [ensureOnnxModelsLoaded, monitorVolume, onnxPitchMethod, onnxTune, source],
   );
 
   useEffect(() => {
@@ -786,6 +1010,12 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     // In Neural ONNX mode: File source runs full-file conversion; Mic / Sample runs continuous LIVE Neural RVC streaming!
     if (mode === 'onnx' && source === 'file') {
       await handleRunOnnxConvert();
+    if (mode === 'onnx') {
+      if (source === 'mic') {
+        await handleOnnxLiveToggle();
+      } else {
+        await handleRunOnnxConvert();
+      }
       return;
     }
 
@@ -858,6 +1088,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     ensureOnnxModelsReady,
     finePitchOffsetSt,
     handleConnectServer,
+    handleOnnxLiveToggle,
     handleRunOnnxConvert,
     inputVoiceProfile,
     mode,
@@ -1561,6 +1792,16 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
           ? 'Converted Voice (AI Server)'
           : 'Converted Voice (DSP)'
       : 'Voice Idle';
+  const lipSyncActive = telemetry.running || clipPlaying || onnxLiveStreaming;
+  const lipSyncLabel = clipPlaying
+    ? 'Converted Voice (Neural ONNX)'
+    : onnxLiveStreaming
+      ? 'Live Neural ONNX (Listening)'
+      : telemetry.running
+        ? mode === 'server'
+          ? 'Converted Voice (AI Server)'
+          : 'Converted Voice (DSP)'
+        : 'Voice Idle';
 
   const activeVoiceLabel = useMemo(() => {
     if (mode === 'onnx') {
@@ -1669,6 +1910,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     onnxBusy,
     onnxResultUrl,
     onnxMicRecording,
+    onnxLiveStreaming,
     hasOnnxClip,
     // Actions
     applyPersonaVoice,
@@ -1684,6 +1926,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     handleLoadLocalOnnxEncoder,
     handleLoadLocalOnnxVoice,
     handleOnnxMicToggle,
+    handleOnnxLiveToggle,
     handleRunOnnxConvert,
     playOnnxOutput,
     stopOnnxOutput,

@@ -11,8 +11,11 @@ import {
   MToonMaterial,
   VRM,
   VRMLoaderPlugin,
+  VRMSpringBoneCollider,
+  VRMSpringBoneColliderShapeSphere,
   VRMSpringBoneJoint,
   VRMUtils,
+  type VRMSpringBoneColliderGroup,
 } from '@pixiv/three-vrm';
 import { Face } from 'kalidokit';
 import type {
@@ -21,6 +24,12 @@ import type {
   StageLightingConfig,
   TrackingTuning,
 } from '../types';
+import {
+  FINGER_BONE_SUFFIXES,
+  solveUpperBody,
+  type BodyTrackingFrame,
+  type Euler3,
+} from './bodyTracking';
 import type { Landmark, PoseData } from './poseExtractor';
 import { DEFAULT_TRACKING_TUNING, sampleAutoBlink, type AutoBlinkState } from './trackingFilters';
 import type { VtuberPhysicsFrame } from './vtuberPhysics';
@@ -458,10 +467,30 @@ export class VRMCharacterRenderer {
 
   private materialSnapshots: MaterialSnapshot[] = [];
   private springBoneSnapshots: SpringBoneSnapshot[] = [];
+  private installedColliders: Array<{ parent: THREE.Object3D; collider: VRMSpringBoneCollider }> =
+    [];
   private generatedTextures: THREE.Texture[] = [];
   private accessoryGroup: THREE.Group | null = null;
   private accessoryParent: THREE.Object3D | null = null;
   private accessoryEars: DynamicAccessoryEar[] = [];
+
+  // Smooth upper-body arm & finger tracking state (blends seamlessly with idle posture)
+  private leftArmWeight = 0;
+  private rightArmWeight = 0;
+  private leftFingersWeight = 0;
+  private rightFingersWeight = 0;
+  private smoothedArm = {
+    leftShoulder: { x: 0, y: 0, z: 0 },
+    leftUpperArm: { x: 0, y: 0, z: 1.16 },
+    leftLowerArm: { x: 0, y: 0, z: 0 },
+    leftHand: { x: 0, y: 0, z: 0 },
+    rightShoulder: { x: 0, y: 0, z: 0 },
+    rightUpperArm: { x: 0, y: 0, z: -1.16 },
+    rightLowerArm: { x: 0, y: 0, z: 0 },
+    rightHand: { x: 0, y: 0, z: 0 },
+    spine: { x: 0, y: 0, z: 0 },
+  };
+  private smoothedFingers = new Map<string, Euler3>();
 
   private restHipsPos = new THREE.Vector3(0, 1, 0);
   private landmarkScratch: Landmark[] = [];
@@ -619,6 +648,92 @@ export class VRMCharacterRenderer {
       tex.dispose();
     }
     this.generatedTextures = [];
+  }
+
+  private clearAntiClipColliders(): void {
+    for (const item of this.installedColliders) {
+      item.parent.remove(item.collider);
+    }
+    this.installedColliders = [];
+  }
+
+  /**
+   * Attach anatomical chest/neck/shoulder sphere colliders to hair SpringBone chains
+   * so long bangs and side locks glide naturally over the shoulders instead of clipping
+   * through the torso on deep head rolls.
+   */
+  private installAntiClipColliders(vrm: VRM): void {
+    this.clearAntiClipColliders();
+    const joints = vrm.springBoneManager?.joints;
+    const humanoid = vrm.humanoid;
+    if (!joints || !humanoid || joints.size === 0) return;
+
+    vrm.scene.updateMatrixWorld(true);
+    const headRaw = humanoid.getRawBoneNode('head');
+    const neckRaw = humanoid.getRawBoneNode('neck');
+    const chestRaw = humanoid.getRawBoneNode('upperChest') ?? humanoid.getRawBoneNode('chest');
+    const leftArmRaw = humanoid.getRawBoneNode('leftUpperArm');
+    const rightArmRaw = humanoid.getRawBoneNode('rightUpperArm');
+
+    let shoulderSpan = 0.28;
+    if (leftArmRaw && rightArmRaw) {
+      const pL = new THREE.Vector3();
+      const pR = new THREE.Vector3();
+      leftArmRaw.getWorldPosition(pL);
+      rightArmRaw.getWorldPosition(pR);
+      const dist = pL.distanceTo(pR);
+      if (Number.isFinite(dist) && dist > 0.1 && dist < 1.2) {
+        shoulderSpan = dist;
+      }
+    }
+
+    const forwardSign = this.isVrm0 ? -1 : 1;
+    const colliders: VRMSpringBoneCollider[] = [];
+    const addSphere = (
+      parent: THREE.Object3D | null,
+      radius: number,
+      offset: THREE.Vector3,
+    ): void => {
+      if (!parent) return;
+      const shape = new VRMSpringBoneColliderShapeSphere({ radius, offset });
+      const collider = new VRMSpringBoneCollider(shape);
+      parent.add(collider);
+      colliders.push(collider);
+      this.installedColliders.push({ parent, collider });
+    };
+
+    addSphere(chestRaw, shoulderSpan * 0.42, new THREE.Vector3(0, shoulderSpan * 0.1, forwardSign * shoulderSpan * 0.08));
+    addSphere(neckRaw, shoulderSpan * 0.22, new THREE.Vector3(0, shoulderSpan * 0.05, 0));
+    addSphere(leftArmRaw, shoulderSpan * 0.24, new THREE.Vector3(0, 0, 0));
+    addSphere(rightArmRaw, shoulderSpan * 0.24, new THREE.Vector3(0, 0, 0));
+
+    if (colliders.length === 0) return;
+
+    const colliderGroup: VRMSpringBoneColliderGroup = {
+      name: 'kagevox-body-anti-clip',
+      colliders,
+    };
+
+    const isDescendantOf = (node: THREE.Object3D | null, ancestor: THREE.Object3D | null): boolean => {
+      if (!node || !ancestor) return false;
+      let cur: THREE.Object3D | null = node;
+      while (cur) {
+        if (cur === ancestor) return true;
+        cur = cur.parent;
+      }
+      return false;
+    };
+
+    for (const joint of joints) {
+      const boneName = joint.bone?.name ?? '';
+      const isHairBone =
+        /hair|bang|tail|braid|ponytail|side|back|front|ahoge|ribbon/i.test(boneName) ||
+        isDescendantOf(joint.bone, headRaw);
+      if (!isHairBone) continue;
+      if (!joint.colliderGroups.includes(colliderGroup)) {
+        joint.colliderGroups.push(colliderGroup);
+      }
+    }
   }
 
   private captureSpringBoneSnapshots(vrm: VRM): void {
@@ -808,9 +923,15 @@ export class VRMCharacterRenderer {
 
   unloadModel(): void {
     this.clearAccessory();
+    this.clearAntiClipColliders();
     this.clearGeneratedTextures();
     this.materialSnapshots = [];
     this.springBoneSnapshots = [];
+    this.leftArmWeight = 0;
+    this.rightArmWeight = 0;
+    this.leftFingersWeight = 0;
+    this.rightFingersWeight = 0;
+    this.smoothedFingers.clear();
     if (this.vrm) {
       this.scene.remove(this.vrm.scene);
       VRMUtils.deepDispose(this.vrm.scene);
@@ -882,6 +1003,7 @@ export class VRMCharacterRenderer {
 
       this.captureMaterialSnapshots(vrm);
       this.captureSpringBoneSnapshots(vrm);
+      this.installAntiClipColliders(vrm);
       this.applyNaturalPosture(0, undefined);
       vrm.scene.updateMatrixWorld(true);
       vrm.springBoneManager?.reset();
@@ -1198,6 +1320,150 @@ export class VRMCharacterRenderer {
     });
   }
 
+  /**
+   * Blend live MediaPipe Pose + Hand tracking (arms, shoulders, wrists, fingers, and
+   * subtle spine lean) cleanly over the idle breathing posture.
+   */
+  private applyUpperBodyTracking(
+    bodyFrame: BodyTrackingFrame | null | undefined,
+    tuning: TrackingTuning,
+    physicsFrame?: VtuberPhysicsFrame,
+    nowPerf = 0,
+  ): void {
+    const humanoid = this.vrm?.humanoid;
+    if (!humanoid) return;
+
+    const enabled = tuning.bodyTracking !== false;
+    const fresh = Boolean(
+      enabled && bodyFrame && nowPerf - bodyFrame.timestampMs < 650,
+    );
+    const solved = fresh && bodyFrame ? solveUpperBody(bodyFrame) : null;
+
+    const smoothFactor = clamp(tuning.smoothing, 0, 0.92);
+    const armAlpha = clamp(1 - smoothFactor * 0.68, 0.16, 0.55);
+    const fingerAlpha = clamp(1 - smoothFactor * 0.5, 0.25, 0.65);
+
+    const targetLeftW = solved && solved.leftArm.confidence > 0.3 ? 1 : 0;
+    const targetRightW = solved && solved.rightArm.confidence > 0.3 ? 1 : 0;
+    const targetLeftFingerW = solved?.leftFingers ? 1 : 0;
+    const targetRightFingerW = solved?.rightFingers ? 1 : 0;
+
+    this.leftArmWeight = lerp(this.leftArmWeight, targetLeftW, targetLeftW > this.leftArmWeight ? 0.28 : 0.12);
+    this.rightArmWeight = lerp(this.rightArmWeight, targetRightW, targetRightW > this.rightArmWeight ? 0.28 : 0.12);
+    this.leftFingersWeight = lerp(
+      this.leftFingersWeight,
+      targetLeftFingerW,
+      targetLeftFingerW > this.leftFingersWeight ? 0.32 : 0.14,
+    );
+    this.rightFingersWeight = lerp(
+      this.rightFingersWeight,
+      targetRightFingerW,
+      targetRightFingerW > this.rightFingersWeight ? 0.32 : 0.14,
+    );
+
+    if (
+      this.leftArmWeight < 0.005 &&
+      this.rightArmWeight < 0.005 &&
+      this.leftFingersWeight < 0.005 &&
+      this.rightFingersWeight < 0.005
+    ) {
+      return;
+    }
+
+    const armSign = this.isVrm0 ? 1 : -1;
+    const lerpEuler = (dst: Euler3, src: Euler3, alpha: number) => {
+      dst.x = lerp(dst.x, src.x, alpha);
+      dst.y = lerp(dst.y, src.y, alpha);
+      dst.z = lerp(dst.z, src.z, alpha);
+    };
+
+    if (solved) {
+      if (solved.leftArm.confidence > 0.3) {
+        lerpEuler(this.smoothedArm.leftShoulder, solved.leftArm.shoulder, armAlpha);
+        lerpEuler(this.smoothedArm.leftUpperArm, solved.leftArm.upperArm, armAlpha);
+        lerpEuler(this.smoothedArm.leftLowerArm, solved.leftArm.lowerArm, armAlpha);
+        lerpEuler(this.smoothedArm.leftHand, solved.leftArm.hand, armAlpha);
+      }
+      if (solved.rightArm.confidence > 0.3) {
+        lerpEuler(this.smoothedArm.rightShoulder, solved.rightArm.shoulder, armAlpha);
+        lerpEuler(this.smoothedArm.rightUpperArm, solved.rightArm.upperArm, armAlpha);
+        lerpEuler(this.smoothedArm.rightLowerArm, solved.rightArm.lowerArm, armAlpha);
+        lerpEuler(this.smoothedArm.rightHand, solved.rightArm.hand, armAlpha);
+      }
+      if (solved.spine) {
+        lerpEuler(this.smoothedArm.spine, solved.spine, armAlpha * 0.5);
+      }
+    }
+
+    const blendBone = (
+      boneName: Parameters<typeof humanoid.getNormalizedBoneNode>[0],
+      rot: Euler3,
+      weight: number,
+    ) => {
+      if (weight < 0.005) return;
+      const bone = humanoid.getNormalizedBoneNode(boneName);
+      if (!bone) return;
+      bone.rotation.x = lerp(bone.rotation.x, rot.x * armSign, weight);
+      bone.rotation.y = lerp(bone.rotation.y, rot.y * armSign, weight);
+      bone.rotation.z = lerp(bone.rotation.z, rot.z * armSign, weight);
+    };
+
+    // Avatar Left Arm
+    if (this.leftArmWeight >= 0.005) {
+      blendBone('leftShoulder', this.smoothedArm.leftShoulder, this.leftArmWeight);
+      blendBone('leftUpperArm', this.smoothedArm.leftUpperArm, this.leftArmWeight);
+      blendBone('leftLowerArm', this.smoothedArm.leftLowerArm, this.leftArmWeight);
+      blendBone('leftHand', this.smoothedArm.leftHand, this.leftArmWeight);
+    }
+
+    // Avatar Right Arm (yield smoothly to explicit manual [7] Wave emote if triggered)
+    const waveAmt = physicsFrame?.motion.waveAmount ?? 0;
+    const effectiveRightW = this.rightArmWeight * (1 - waveAmt);
+    if (effectiveRightW >= 0.005) {
+      blendBone('rightShoulder', this.smoothedArm.rightShoulder, effectiveRightW);
+      blendBone('rightUpperArm', this.smoothedArm.rightUpperArm, effectiveRightW);
+      blendBone('rightLowerArm', this.smoothedArm.rightLowerArm, effectiveRightW);
+      blendBone('rightHand', this.smoothedArm.rightHand, effectiveRightW);
+    }
+
+    // Subtle upper-spine counter-lean when reaching with arms
+    const spineW = Math.max(this.leftArmWeight, effectiveRightW) * 0.35;
+    if (spineW >= 0.01) {
+      const spine = humanoid.getNormalizedBoneNode('spine');
+      if (spine) {
+        spine.rotation.y = lerp(spine.rotation.y, this.smoothedArm.spine.y, spineW);
+        spine.rotation.z = lerp(spine.rotation.z, this.smoothedArm.spine.z * armSign, spineW);
+      }
+    }
+
+    // Live 5-finger articulation from MediaPipe HandLandmarker + Kalidokit.Hand
+    const applySideFingers = (
+      sidePrefix: 'left' | 'right',
+      fingerRig: NonNullable<ReturnType<typeof solveUpperBody>>['leftFingers'],
+      weight: number,
+    ) => {
+      if (weight < 0.005) return;
+      for (const suffix of FINGER_BONE_SUFFIXES) {
+        const boneKey = `${sidePrefix}${suffix}` as Parameters<
+          typeof humanoid.getNormalizedBoneNode
+        >[0];
+        const target = fingerRig?.[suffix];
+        let prev = this.smoothedFingers.get(boneKey);
+        if (!prev) {
+          prev = { x: 0, y: 0, z: 0 };
+          this.smoothedFingers.set(boneKey, prev);
+        }
+        if (target) {
+          lerpEuler(prev, target, fingerAlpha);
+        }
+        blendBone(boneKey, prev, weight);
+      }
+    };
+
+    applySideFingers('left', solved?.leftFingers ?? null, this.leftFingersWeight);
+    applySideFingers('right', solved?.rightFingers ?? null, this.rightFingersWeight * (1 - waveAmt));
+  }
+
   render(
     landmarks: Landmark[] | null,
     expression?: ExpressionState,
@@ -1205,6 +1471,7 @@ export class VRMCharacterRenderer {
     audioMouth = 0,
     standbyPose?: PoseData | null,
     physicsFrame?: VtuberPhysicsFrame,
+    bodyFrame?: BodyTrackingFrame | null,
   ): boolean {
     if (!this.ready || !this.vrm || !this.renderer) return false;
     const nowPerf =
@@ -1260,6 +1527,10 @@ export class VRMCharacterRenderer {
       this.vrm.humanoid?.update();
       this.vrm.lookAt?.update(delta);
     }
+    this.applyUpperBodyTracking(bodyFrame, tuning, physicsFrame, nowPerf);
+    this.updateSpringBonePhysics(tuning, physicsFrame);
+    this.updateAccessoryPhysics(physicsFrame);
+    this.vrm.update(delta);
     this.renderer.render(this.scene, this.camera);
     return true;
   }

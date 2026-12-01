@@ -29,6 +29,7 @@ export const DEFAULT_TRACKING_TUNING: TrackingTuning = {
   cursorFollow: true,
   idleMotion: 1.0,
   grooveMode: false,
+  bodyTracking: true,
 };
 
 /** Capture the user's current neutral resting pose as the zero reference. */

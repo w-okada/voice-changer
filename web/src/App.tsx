@@ -423,6 +423,7 @@ function App() {
     loadModels,
     stopCamera,
     setMaxFps,
+    setBodyTrackingEnabled,
     poseRef,
     setExpression,
     setBackground,
@@ -490,7 +491,8 @@ function App() {
   const trackingTuningRef = useRef(trackingTuning);
   useEffect(() => {
     trackingTuningRef.current = trackingTuning;
-  }, [trackingTuning]);
+    setBodyTrackingEnabled(trackingTuning.bodyTracking ?? true);
+  }, [trackingTuning, setBodyTrackingEnabled]);
 
   const backgroundRef = useRef(vtuber.background);
   const backgroundValueRef = useRef(vtuber.backgroundValue);
@@ -1705,6 +1707,10 @@ function App() {
       }
 
       const mode = avatarModeRef.current;
+      const activeBodyFrame =
+        isTracking && isLoadedRef.current && (tuning.bodyTracking ?? true)
+          ? vtuber.bodyTrackingRef.current
+          : null;
       const live2dRenderer = live2dRendererRef.current;
       const live2dDrawn =
         mode === 'live2d' && live2dRenderer?.isReady()
@@ -1715,6 +1721,7 @@ function App() {
               audioMouth,
               currentPose ?? undefined,
               physicsFrame,
+              activeBodyFrame,
             )
           : false;
 
@@ -1728,6 +1735,7 @@ function App() {
               audioMouth,
               currentPose,
               physicsFrame,
+              activeBodyFrame,
             )
           : false;
 
@@ -2103,7 +2111,7 @@ function App() {
 
             <button
               type="button"
-              className={`kv-top-btn ${voice.telemetry.running || voice.clipPlaying || voice.onnxMicRecording ? 'live' : ''}`}
+              className={`kv-top-btn ${voice.telemetry.running || voice.clipPlaying || voice.onnxMicRecording || voice.onnxLiveStreaming ? 'live' : ''}`}
               disabled={voice.mode === 'onnx' && voice.onnxBusy}
               onClick={() => void voice.handleToggleStart()}
             >
@@ -2112,9 +2120,11 @@ function App() {
                 {voice.telemetry.running
                   ? 'Stop Voice'
                   : voice.mode === 'onnx'
-                    ? voice.onnxMicRecording
-                      ? 'Stop Rec'
-                      : 'Neural Voice'
+                    ? voice.onnxLiveStreaming
+                      ? 'Stop Neural'
+                      : voice.onnxMicRecording
+                        ? 'Stop Rec'
+                        : 'Neural Voice'
                     : 'Start Voice'}
               </span>
             </button>
@@ -3063,6 +3073,7 @@ function App() {
                 <WebcamPreview
                   videoRef={videoRef}
                   landmarksRef={vtuber.landmarksRef}
+                  bodyTrackingRef={vtuber.bodyTrackingRef}
                   onClose={() => setShowWebcamPip(false)}
                 />
               )}

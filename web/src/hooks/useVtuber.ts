@@ -1,6 +1,16 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+import {
+  FaceLandmarker,
+  FilesetResolver,
+  HandLandmarker,
+  PoseLandmarker,
+} from '@mediapipe/tasks-vision';
 import { extractPose, PoseData as PoseExtractData, Landmark } from '../utils/poseExtractor';
+import {
+  assignDetectedHands,
+  type BodyLandmark,
+  type BodyTrackingFrame,
+} from '../utils/bodyTracking';
 import type {
   BackgroundType,
   ExpressionState,
@@ -11,7 +21,14 @@ import type {
 
 // Re-export for use in App.tsx (kept for backwards compatibility).
 export type PoseData = PoseExtractData;
-export type { BackgroundType, ExpressionState, HotkeyAction, InferenceDelegate, OverlayItem };
+export type {
+  BackgroundType,
+  BodyTrackingFrame,
+  ExpressionState,
+  HotkeyAction,
+  InferenceDelegate,
+  OverlayItem,
+};
 
 export const MP_VERSION = '1.2.3';
 const WASM_SOURCES = [
@@ -20,6 +37,10 @@ const WASM_SOURCES = [
 ];
 const FACE_MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/latest/face_landmarker.task';
+const POSE_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/latest/pose_landmarker_lite.task';
+const HAND_MODEL_URL =
+  'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/latest/hand_landmarker.task';
 const HOTKEYS_STORAGE_KEY = 'easyvtuber.hotkeys.v1';
 
 /** How long to wait for the camera to report metadata before failing loudly. */
@@ -51,6 +72,10 @@ export interface VtuberState {
   delegate: InferenceDelegate;
   cameras: MediaDeviceInfo[];
   videoResolution: string;
+  /** True once MediaPipe Pose + Hand landmarkers are ready for arm/finger tracking. */
+  bodyTrackingReady: boolean;
+  /** Whether Pose + Hand tracking runs alongside Face tracking. */
+  bodyTrackingEnabled: boolean;
 }
 
 export interface LoadModelOptions {
@@ -191,11 +216,13 @@ export function useVtuber() {
   // renderers that do their own solving from raw points (e.g. Kalidokit for
   // driving a VRM model) rather than consuming our extractPose() output.
   const landmarksRef = useRef<Landmark[] | null>(null);
+  const bodyTrackingRef = useRef<BodyTrackingFrame | null>(null);
   const overlaysRef = useRef<OverlayItem[]>(DEFAULT_OVERLAYS);
   const expressionRef = useRef<ExpressionState>(DEFAULT_EXPRESSION);
   const [initialHotkeys] = useState<HotkeyAction[]>(readSavedHotkeys);
   const hotkeysRef = useRef<HotkeyAction[]>(initialHotkeys);
   const trackingRef = useRef(true);
+  const bodyTrackingEnabledRef = useRef(true);
   const maxFpsRef = useRef(30);
   const backgroundRef = useRef<BackgroundType>('gradient');
 
@@ -219,6 +246,8 @@ export function useVtuber() {
     delegate: 'GPU',
     cameras: [],
     videoResolution: '640×480',
+    bodyTrackingReady: false,
+    bodyTrackingEnabled: true,
   });
 
   // Keep refs in sync with the latest render so the stable loops below read
@@ -227,9 +256,15 @@ export function useVtuber() {
     hotkeysRef.current = state.hotkeys;
     maxFpsRef.current = state.maxFps;
     backgroundRef.current = state.background;
-  }, [state.hotkeys, state.maxFps, state.background]);
+    bodyTrackingEnabledRef.current = state.bodyTrackingEnabled;
+    if (!state.bodyTrackingEnabled) {
+      bodyTrackingRef.current = null;
+    }
+  }, [state.hotkeys, state.maxFps, state.background, state.bodyTrackingEnabled]);
 
   const faceLandmarkerRef = useRef<FaceLandmarker | null>(null);
+  const poseLandmarkerRef = useRef<PoseLandmarker | null>(null);
+  const handLandmarkerRef = useRef<HandLandmarker | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number>(0);
@@ -237,6 +272,9 @@ export function useVtuber() {
   const lastStateSyncRef = useRef(0);
   const lastDetectRef = useRef(0);
   const lastVideoTimestampRef = useRef(0);
+  const lastBodyTimestampRef = useRef(0);
+  const bodyFrameSkipRef = useRef(0);
+  const lastBodyDetectMsRef = useRef(0);
   const frameIdRef = useRef(0);
   const generationRef = useRef(0);
   const lastErrorRef = useRef<{ message: string; at: number } | null>(null);
@@ -314,8 +352,25 @@ export function useVtuber() {
       }
       faceLandmarkerRef.current = null;
     }
+    if (poseLandmarkerRef.current) {
+      try {
+        poseLandmarkerRef.current.close();
+      } catch {
+        // Already closed — nothing to do.
+      }
+      poseLandmarkerRef.current = null;
+    }
+    if (handLandmarkerRef.current) {
+      try {
+        handLandmarkerRef.current.close();
+      } catch {
+        // Already closed — nothing to do.
+      }
+      handLandmarkerRef.current = null;
+    }
     poseRef.current = null;
     landmarksRef.current = null;
+    bodyTrackingRef.current = null;
     workerPoseRef.current = null;
     workerInFlightRef.current = false;
   }, []);
@@ -324,10 +379,14 @@ export function useVtuber() {
     generationRef.current += 1;
     disposeSession();
     lastVideoTimestampRef.current = 0;
+    lastBodyTimestampRef.current = 0;
+    bodyFrameSkipRef.current = 0;
+    lastBodyDetectMsRef.current = 0;
     fpsFrames.current = [];
     updateState({
       status: 'Camera Off — Preview Mode',
       isLoaded: false,
+      bodyTrackingReady: false,
       progress: 0,
       error: null,
       trackingError: null,
@@ -435,6 +494,9 @@ export function useVtuber() {
         lastStateSyncRef.current = 0;
         lastDetectRef.current = 0;
         lastVideoTimestampRef.current = 0;
+        lastBodyTimestampRef.current = 0;
+        bodyFrameSkipRef.current = 0;
+        lastBodyDetectMsRef.current = 0;
         fpsFrames.current = [];
         const videoResolution =
           videoElement.videoWidth > 0 && videoElement.videoHeight > 0
@@ -444,12 +506,75 @@ export function useVtuber() {
           status: activeDelegate === 'CPU' ? 'Tracking Live (CPU)' : 'Tracking Live',
           progress: 100,
           isLoaded: true,
+          bodyTrackingReady: false,
           delegate: activeDelegate,
           videoResolution,
         });
         // Labels are only exposed after permission is granted, so this is the
         // first moment the source picker can show real camera names.
         void refreshCameras();
+
+        // Non-blocking background initialization of MediaPipe Pose + Hand Landmarkers
+        // for real-time arm, shoulder, wrist, and finger tracking alongside Face Mesh.
+        const resolvedVision = vision;
+        const resolvedDelegate = activeDelegate;
+        void (async () => {
+          const createPose = async (del: InferenceDelegate) =>
+            PoseLandmarker.createFromOptions(resolvedVision, {
+              baseOptions: { modelAssetPath: POSE_MODEL_URL, delegate: del },
+              runningMode: 'VIDEO',
+              numPoses: 1,
+              minPoseDetectionConfidence: 0.45,
+              minPosePresenceConfidence: 0.45,
+              minTrackingConfidence: 0.45,
+            });
+          const createHand = async (del: InferenceDelegate) =>
+            HandLandmarker.createFromOptions(resolvedVision, {
+              baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate: del },
+              runningMode: 'VIDEO',
+              numHands: 2,
+              minHandDetectionConfidence: 0.45,
+              minHandPresenceConfidence: 0.45,
+              minTrackingConfidence: 0.45,
+            });
+
+          const [poseOutcome, handOutcome] = await Promise.allSettled([
+            createPose(resolvedDelegate).catch(() =>
+              resolvedDelegate === 'GPU' ? createPose('CPU') : Promise.reject(new Error('Pose init failed')),
+            ),
+            createHand(resolvedDelegate).catch(() =>
+              resolvedDelegate === 'GPU' ? createHand('CPU') : Promise.reject(new Error('Hand init failed')),
+            ),
+          ]);
+
+          if (generation !== generationRef.current) {
+            if (poseOutcome.status === 'fulfilled') poseOutcome.value.close();
+            if (handOutcome.status === 'fulfilled') handOutcome.value.close();
+            return;
+          }
+
+          if (poseOutcome.status === 'fulfilled') {
+            poseLandmarkerRef.current = poseOutcome.value;
+          } else {
+            console.warn('[KageVox] PoseLandmarker unavailable (face-only fallback):', poseOutcome.reason);
+          }
+
+          if (handOutcome.status === 'fulfilled') {
+            handLandmarkerRef.current = handOutcome.value;
+          } else {
+            console.warn('[KageVox] HandLandmarker unavailable (face-only fallback):', handOutcome.reason);
+          }
+
+          if (poseLandmarkerRef.current || handLandmarkerRef.current) {
+            updateState({
+              bodyTrackingReady: true,
+              status:
+                resolvedDelegate === 'CPU'
+                  ? 'Tracking Live (CPU) · Face + Hands'
+                  : 'Tracking Live · Face + Hands',
+            });
+          }
+        })();
       } catch (err: unknown) {
         if (generation !== generationRef.current) return;
         const message = err instanceof Error ? err.message : String(err);
@@ -494,6 +619,45 @@ export function useVtuber() {
       const timestampMs = Math.max(lastVideoTimestampRef.current + 1, Math.round(now));
       lastVideoTimestampRef.current = timestampMs;
       const faceResult = faceLandmarker.detectForVideo(video, timestampMs);
+
+      // Run MediaPipe Pose + Hand tracking (adaptively throttled only on slow CPUs)
+      const poseLandmarker = poseLandmarkerRef.current;
+      const handLandmarker = handLandmarkerRef.current;
+      if (bodyTrackingEnabledRef.current && (poseLandmarker || handLandmarker)) {
+        const shouldSkip = lastBodyDetectMsRef.current > 24 && bodyFrameSkipRef.current % 2 === 1;
+        bodyFrameSkipRef.current += 1;
+        if (!shouldSkip) {
+          const bodyStart = performance.now();
+          const bodyTs = Math.max(lastBodyTimestampRef.current + 1, timestampMs);
+          lastBodyTimestampRef.current = bodyTs;
+          try {
+            const poseRes = poseLandmarker ? poseLandmarker.detectForVideo(video, bodyTs) : null;
+            const handRes = handLandmarker ? handLandmarker.detectForVideo(video, bodyTs) : null;
+            const poseLm = (poseRes?.landmarks?.[0] as unknown as BodyLandmark[] | undefined) ?? null;
+            const poseWorldLm =
+              (poseRes?.worldLandmarks?.[0] as unknown as BodyLandmark[] | undefined) ?? null;
+            const { leftHandLandmarks, rightHandLandmarks } = assignDetectedHands(
+              handRes?.landmarks as unknown as BodyLandmark[][] | undefined,
+              handRes?.handedness,
+              poseLm,
+            );
+            bodyTrackingRef.current = {
+              poseLandmarks: poseLm,
+              poseWorldLandmarks: poseWorldLm,
+              leftHandLandmarks,
+              rightHandLandmarks,
+              timestampMs: now,
+            };
+          } catch (bodyErr) {
+            // Transient Pose/Hand hiccup should never stall Face tracking
+            console.warn('[KageVox] upper-body frame skipped:', bodyErr);
+          }
+          lastBodyDetectMsRef.current = performance.now() - bodyStart;
+        }
+      } else {
+        bodyTrackingRef.current = null;
+      }
+
       const detectMs = performance.now() - detectStart;
 
       // FPS counts frames actually pushed through the model — measuring the
@@ -632,6 +796,14 @@ export function useVtuber() {
 
   const setMaxFps = useCallback((maxFps: number) => {
     setState((prev) => ({ ...prev, maxFps }));
+  }, []);
+
+  const setBodyTrackingEnabled = useCallback((enabled: boolean) => {
+    bodyTrackingEnabledRef.current = enabled;
+    if (!enabled) {
+      bodyTrackingRef.current = null;
+    }
+    setState((prev) => ({ ...prev, bodyTrackingEnabled: enabled }));
   }, []);
 
   const setExpression = useCallback((expr: Partial<ExpressionState>) => {
@@ -789,6 +961,7 @@ export function useVtuber() {
     toggleTracking,
     setUseWorker,
     setMaxFps,
+    setBodyTrackingEnabled,
     addOverlay,
     removeOverlay,
     updateOverlay,
@@ -799,6 +972,7 @@ export function useVtuber() {
     // Expose refs for the canvas draw loop to read without React re-renders
     poseRef,
     landmarksRef,
+    bodyTrackingRef,
     overlaysRef,
     trackingRef,
     expressionRef,
