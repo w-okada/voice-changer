@@ -24,7 +24,7 @@ function makeDummyMoc3Bytes(size = 128): Uint8Array {
 
 describe('live2dCatalog & VTube Studio bundle loader', () => {
   it('exposes verified bundled & CDN Live2D Cubism models', () => {
-    expect(BUILTIN_LIVE2D_MODELS.length).toBe(13);
+    expect(BUILTIN_LIVE2D_MODELS.length).toBe(15);
     const ids = new Set<string>();
     for (const m of BUILTIN_LIVE2D_MODELS) {
       expect(ids.has(m.id)).toBe(false);
