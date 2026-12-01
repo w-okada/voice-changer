@@ -39,7 +39,7 @@ if not defined PYTHON_EXE (
     echo python not found on PATH or standard Windows Python 3.10+ directories.
     echo Choose one option:
     echo   1^) No Python at all: run install_windows.bat ^(installs user-scoped or portable Python 3.10 + venv^)
-    echo   2^) Zero-install EXE: download VoiceChangerSetup.exe / VoiceChanger.exe ^(bundles Python internally^)
+    echo   2^) Zero-install EXE: download KageVoxSetup.exe / KageVox.exe ^(bundles Python internally^)
     echo   3^) Web Browser only: open https://nimuthuganegoda.github.io/kagevox/ ^("KageVox Studio"^)
     goto :fail
 )

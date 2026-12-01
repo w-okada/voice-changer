@@ -3,6 +3,9 @@ import {
   DEFAULT_DSP_PARAMS,
   VOICE_PRESETS,
   VoiceProcessor,
+  computeAutoPitchSemitones,
+  computeFormantCompensationDb,
+  detectVocalFundamentalHz,
   float32ToInt16,
   int16ToFloat32,
   resampleFloat32,
@@ -143,6 +146,53 @@ describe("VoiceProcessor DSP pitch & noise gate", () => {
     }
   });
 
+  it("detects Male & Female vocal fundamental frequencies and auto-calibrates character semitone shifts", () => {
+    const makeHarmonicVoice = (f0Hz: number) => {
+      const buf = new Float32Array(4096);
+      for (let i = 0; i < buf.length; i++) {
+        const t = i / sr;
+        buf[i] =
+          0.32 * Math.sin(2 * Math.PI * f0Hz * t) +
+          0.16 * Math.sin(2 * Math.PI * f0Hz * 2 * t) +
+          0.08 * Math.sin(2 * Math.PI * f0Hz * 3 * t);
+      }
+      return buf;
+    };
+
+    const maleF0 = detectVocalFundamentalHz(makeHarmonicVoice(120), sr);
+    expect(maleF0).not.toBeNull();
+    expect(maleF0!).toBeGreaterThan(116);
+    expect(maleF0!).toBeLessThan(124);
+
+    const femaleF0 = detectVocalFundamentalHz(makeHarmonicVoice(218), sr);
+    expect(femaleF0).not.toBeNull();
+    expect(femaleF0!).toBeGreaterThan(212);
+    expect(femaleF0!).toBeLessThan(224);
+
+    expect(detectVocalFundamentalHz(new Float32Array(4096), sr)).toBeNull();
+
+    // Male (120 Hz) -> Yae Miko (215 Hz) ~= +10.1 st
+    const maleToYae = computeAutoPitchSemitones(215, "auto", 120, 0, 4.5);
+    expect(maleToYae).toBeGreaterThan(9.5);
+    expect(maleToYae).toBeLessThan(10.6);
+
+    // Female (210 Hz) -> Yae Miko (215 Hz) ~= +0.4 st (no double-chipmunk shift!)
+    const femaleToYae = computeAutoPitchSemitones(215, "female", 210, 0, 4.5);
+    expect(Math.abs(femaleToYae)).toBeLessThan(1.0);
+
+    // Female (215 Hz) -> Gojo (126 Hz) ~= -9.2 st
+    const femaleToGojo = computeAutoPitchSemitones(126, "auto", 215, 0, 0);
+    expect(femaleToGojo).toBeLessThan(-8.5);
+    expect(femaleToGojo).toBeGreaterThan(-10.0);
+
+    // Anti-chipmunk formant compensation boosts warm body and attenuates 3.1 kHz glare when shifting upward
+    const upEq = computeFormantCompensationDb(10.1, 2.4);
+    expect(upEq.bodyDb).toBeGreaterThan(2.5);
+    expect(upEq.deChipDb).toBeLessThan(-2.5);
+
+    const downEq = computeFormantCompensationDb(-9.2, -0.6);
+    expect(downEq.bodyDb).toBeLessThan(-2.0);
+    expect(downEq.deChipDb).toBeGreaterThan(2.0);
   it("holds noise gate open across brief inter-syllable gaps so speech does not chop", () => {
     const proc = new VoiceProcessor(sr);
     const total = Math.floor(sr * 0.25); // 250ms

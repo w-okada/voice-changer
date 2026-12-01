@@ -20,7 +20,7 @@ if (-not ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdenti
 }
 
 $downloadUrl = "https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack45.zip"
-$workDir = Join-Path $env:TEMP "voicechanger_vbcable_setup"
+$workDir = Join-Path $env:TEMP "kagevox_vbcable_setup"
 $zipPath = Join-Path $workDir "VBCABLE_Driver_Pack.zip"
 
 function Assert-NotReparsePoint {

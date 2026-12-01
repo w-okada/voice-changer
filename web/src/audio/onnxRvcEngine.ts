@@ -5,7 +5,7 @@
  * and standard RVC v2 ONNX voice synthesis weights completely inside the browser.
  */
 import * as ort from "onnxruntime-web/wasm";
-import { clamp, resampleFloat32 } from "./dspCore";
+import { clamp, computeAutoPitchSemitones, resampleFloat32, type InputVoiceProfile } from "./dspCore";
 
 export type OnnxVoiceModel = {
   id: string;
@@ -16,6 +16,8 @@ export type OnnxVoiceModel = {
   modelUrl: string;
   modelUrls?: string[];
   recommendedTune: number;
+  /** Target character fundamental pitch in Hz for automatic Male/Female speaker adaptation. */
+  targetF0Hz: number;
   isV1?: boolean;
 };
 
@@ -40,6 +42,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tokina_shigure/tokina_shigure_v2_40k_e100_simple.onnx",
     recommendedTune: 10,
+    targetF0Hz: 215,
   },
   {
     id: "Tsukuyomi-chan_o",
@@ -50,6 +53,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tsukuyomi-chan/tsukuyomi_v2_40k_e100_simple.onnx",
     recommendedTune: 12,
+    targetF0Hz: 248,
   },
   {
     id: "KikotoKurage_o",
@@ -59,7 +63,8 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     description: "55 MB · 40 kHz RVC v2 neural ONNX clear composed feminine voice (Mikasa / Cyber)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_kurage/kikoto_kurage_v2_40k_e100_simple.onnx",
-    recommendedTune: 8,
+    recommendedTune: 10,
+    targetF0Hz: 226,
   },
   {
     id: "KikotoMahiro_o",
@@ -70,6 +75,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_mahiro/kikoto_mahiro_v2_40k_simple.onnx",
     recommendedTune: 10,
+    targetF0Hz: 246,
   },
   {
     id: "Amitaro_o",
@@ -80,6 +86,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/amitaro/amitaro_v2_40k_e100_simple.onnx",
     recommendedTune: 12,
+    targetF0Hz: 266,
   },
   {
     id: "JVNV_F1_o",
@@ -89,7 +96,8 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     description: "110 MB · 40 kHz RVC v2 neural ONNX expressive Japanese female (Raiden Shogun)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F1/JVNV_F1_20e_920s_best_epoch.onnx",
-    recommendedTune: 8,
+    recommendedTune: 10,
+    targetF0Hz: 224,
   },
   {
     id: "JVNV_F2_o",
@@ -100,6 +108,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F2/JVNV_F2_20e_1040s_best_epoch.onnx",
     recommendedTune: 8,
+    targetF0Hz: 204,
   },
   {
     id: "JVNV_M1_o",
@@ -110,6 +119,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M1/JVNV_M1_100e_4600s.onnx",
     recommendedTune: 0,
+    targetF0Hz: 126,
   },
   {
     id: "JVNV_M2_o",
@@ -120,13 +130,16 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M2/JVNV_M2_100e_4900s.onnx",
     recommendedTune: -3,
+    targetF0Hz: 98,
   },
 ];
 
 let ortConfigured = false;
 export const ensureOrtEnv = (): void => {
   if (ortConfigured) return;
-  ort.env.wasm.numThreads = 1;
+  const canThread = typeof crossOriginIsolated !== "undefined" && crossOriginIsolated;
+  const cores = typeof navigator !== "undefined" ? (navigator.hardwareConcurrency || 2) : 2;
+  ort.env.wasm.numThreads = canThread ? Math.min(4, Math.max(1, cores - 1)) : 1;
   ort.env.wasm.simd = true;
   ortConfigured = true;
 };
@@ -300,6 +313,18 @@ export const crepeProbsToHz = (probs: Float32Array, frameCount: number, periodic
     f0[f] = hz >= 50 && hz <= 1100 ? hz : 0;
   }
   return medianFilter3(f0);
+};
+
+/** Compute median fundamental frequency across voiced frames (70..380 Hz). */
+export const computeVoicedMedianHz = (f0Frames: Float32Array): number | null => {
+  const voiced: number[] = [];
+  for (let i = 0; i < f0Frames.length; i++) {
+    const hz = f0Frames[i] ?? 0;
+    if (hz >= 70 && hz <= 380) voiced.push(hz);
+  }
+  if (voiced.length < 3) return null;
+  voiced.sort((a, b) => a - b);
+  return voiced[Math.floor(voiced.length * 0.5)] ?? null;
 };
 
 /** Convert F0 Hz sequence into RVC fine pitchf (Hz) and mel-quantized coarse pitch bins (1..255). */
@@ -486,6 +511,20 @@ export class BrowserOnnxRvcEngine {
   private rvcChannels = 768;
   private rvcIsHalf = false;
   private rvcSampleRate = 40000;
+  private lowMemoryMode = false;
+
+  setLowMemoryMode(enabled: boolean): void {
+    this.lowMemoryMode = enabled;
+  }
+
+  private sessionOptions(): ort.InferenceSession.SessionOptions {
+    return {
+      executionProviders: ["wasm"],
+      graphOptimizationLevel: "all",
+      enableCpuMemArena: !this.lowMemoryMode,
+      enableMemPattern: !this.lowMemoryMode,
+    };
+  }
 
   async ensureContentVec(
     source: string | ArrayBuffer,
@@ -494,7 +533,7 @@ export class BrowserOnnxRvcEngine {
     if (this.contentvecSession && typeof source === "string") return;
     ensureOrtEnv();
     const bytes = typeof source === "string" ? await fetchCachedModelBuffer(source, onProgress) : source;
-    this.contentvecSession = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+    this.contentvecSession = await ort.InferenceSession.create(bytes, this.sessionOptions());
   }
 
   async ensureCrepe(
@@ -504,7 +543,7 @@ export class BrowserOnnxRvcEngine {
     if (this.crepeSession && typeof source === "string") return;
     ensureOrtEnv();
     const bytes = typeof source === "string" ? await fetchCachedModelBuffer(source, onProgress) : source;
-    this.crepeSession = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+    this.crepeSession = await ort.InferenceSession.create(bytes, this.sessionOptions());
   }
 
   async ensureRvcModel(
@@ -522,20 +561,7 @@ export class BrowserOnnxRvcEngine {
     }
     ensureOrtEnv();
     const bytes = source instanceof ArrayBuffer ? source : await fetchCachedModelBuffer(source, onProgress);
-
-    // Release previous WASM session before allocating the next one so switching models never OOMs.
-    if (this.rvcSession) {
-      const prev = this.rvcSession;
-      this.rvcSession = null;
-      this.rvcKey = "";
-      try {
-        await prev.release();
-      } catch {
-        // Ignore teardown errors on already-released WASM session
-      }
-    }
-
-    const session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
+    const session = await ort.InferenceSession.create(bytes, this.sessionOptions());
     const meta = (session as unknown as { metadata?: { customMetadataMap?: Record<string, string> } }).metadata
       ?.customMetadataMap;
     const metaInputType = session.inputMetadata?.[0];
@@ -629,9 +655,18 @@ export class BrowserOnnxRvcEngine {
     opts: {
       transposeSemitones: number;
       pitchMethod: PitchMethod;
+      inputProfile?: InputVoiceProfile;
+      autoTargetF0Hz?: number | null;
+      speakerHintHz?: number | null;
+      fineTuneOffsetSt?: number;
       onStage?: (msg: string) => void;
     },
-  ): Promise<{ audio: Float32Array; sampleRate: number }> {
+  ): Promise<{
+    audio: Float32Array;
+    sampleRate: number;
+    detectedMedianHz: number | null;
+    appliedSemitones: number;
+  }> {
     const cv = this.contentvecSession;
     const rvc = this.rvcSession;
     if (!cv || !rvc) {
@@ -639,19 +674,62 @@ export class BrowserOnnxRvcEngine {
     }
 
     const full16k = resampleFloat32(monoInput, inputSampleRate, 16000);
-    // Split into <= 8s (128,000 samples @ 16k) segments aligned to ContentVec 320-sample stride
-    const segSamples = 16000 * 6; // 6s per pass keeps browser RAM compact
+    // Split into <= 6s segments with 100ms overlap on multi-segment uploads so boundaries crossfade seamlessly
+    const segSamples = 16000 * 6;
+    const overlap16k = full16k.length > segSamples ? 1600 : 0;
+    const hopSamples = segSamples - overlap16k;
     const outSegments: Float32Array[] = [];
     let resolvedOutRate = this.rvcSampleRate;
-    const totalSegments = Math.max(1, Math.ceil(full16k.length / segSamples));
+    let runningMedianHz: number | null = opts.speakerHintHz ?? null;
+    if (runningMedianHz === null && full16k.length > segSamples) {
+      // Pre-compute whole-file speaker median F0 so pitch transpose stays 100% uniform across all segments
+      const stride = Math.max(1, Math.ceil(full16k.length / (16000 * 24)));
+      const probe = stride === 1 ? full16k : full16k.subarray(0, Math.min(full16k.length, 16000 * 24));
+      runningMedianHz = computeVoicedMedianHz(extractYinF0(probe, Math.max(1, Math.floor(probe.length / 160))));
+    }
+    let lastAppliedSt = opts.transposeSemitones;
+    const totalSegments =
+      full16k.length <= segSamples
+        ? 1
+        : 1 + Math.ceil((full16k.length - segSamples) / hopSamples);
 
     for (let segIdx = 0; segIdx < totalSegments; segIdx++) {
-      const start = segIdx * segSamples;
+      const start = segIdx * hopSamples;
       const end = Math.min(full16k.length, start + segSamples);
       const rawSeg = full16k.subarray(start, end);
-      const alignedLen = Math.max(1600, Math.ceil(rawSeg.length / 320) * 320);
-      const audio16k = new Float32Array(alignedLen);
-      audio16k.set(rawSeg);
+      if (rawSeg.length === 0) break;
+
+      // Normalize active speech into ContentVec's optimal [-0.7, +0.7] operating envelope so quiet mics
+      // articulate crisp vowels/consonants instead of breathy/muffled embeddings.
+      let segPeak = 0;
+      for (let i = 0; i < rawSeg.length; i++) {
+        const a = Math.abs(rawSeg[i] ?? 0);
+        if (a > segPeak) segPeak = a;
+      }
+      // Fast-path near-silent segments on multi-segment files so low-end CPUs skip neural inference on pauses
+      if (totalSegments > 1 && segPeak < 0.004) {
+        const silentLen = Math.max(1, Math.round((rawSeg.length / 16000) * resolvedOutRate));
+        outSegments.push(new Float32Array(silentLen));
+        continue;
+      }
+      const inScale = segPeak > 0.006 ? clamp(0.68 / segPeak, 0.85, 14.0) : 1.0;
+
+      // Symmetric reflection pad (1600 samples = 100 ms @ 16 kHz) matching server Pipeline.py
+      const pad16k = Math.min(1600, Math.max(320, Math.floor((rawSeg.length - 1) / 320) * 320));
+      const coreAlignedLen = Math.max(1600, Math.ceil(rawSeg.length / 320) * 320);
+      const paddedLen = coreAlignedLen + pad16k * 2;
+      const audio16k = new Float32Array(paddedLen);
+
+      for (let i = 0; i < coreAlignedLen; i++) {
+        const s = i < rawSeg.length ? (rawSeg[i] ?? 0) * inScale : 0;
+        audio16k[pad16k + i] = clamp(s, -0.98, 0.98);
+      }
+      for (let i = 0; i < pad16k; i++) {
+        const leftIdx = Math.min(rawSeg.length - 1, pad16k - i);
+        const rightIdx = Math.max(0, rawSeg.length - 2 - i);
+        audio16k[i] = clamp((rawSeg[Math.max(0, leftIdx)] ?? 0) * inScale, -0.98, 0.98);
+        audio16k[pad16k + coreAlignedLen + i] = clamp((rawSeg[rightIdx] ?? 0) * inScale, -0.98, 0.98);
+      }
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: extracting speech embeddings...`);
       const embedOutName =
@@ -676,11 +754,35 @@ export class BrowserOnnxRvcEngine {
       const tFrames = cvFrames * 2;
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: estimating pitch (${opts.pitchMethod.toUpperCase()})...`);
-      const rawF0 =
+      const fullPFrames = Math.max(tFrames, Math.floor(audio16k.length / 160));
+      const fullRawF0 =
         opts.pitchMethod === "crepe" && this.crepeSession
-          ? await this.extractCrepeF0(audio16k, tFrames)
-          : extractYinF0(audio16k, tFrames);
-      const { pitch, pitchf } = quantizeF0Mel(rawF0, opts.transposeSemitones);
+          ? await this.extractCrepeF0(audio16k, fullPFrames)
+          : extractYinF0(audio16k, fullPFrames);
+      // Align F0 tail to ContentVec's receptive-field output length (matching server Pipeline.py)
+      const rawF0 = fullRawF0.subarray(fullRawF0.length - tFrames);
+
+      const segMedian = computeVoicedMedianHz(rawF0);
+      if (segMedian !== null && totalSegments === 1) {
+        runningMedianHz = runningMedianHz !== null ? runningMedianHz * 0.45 + segMedian * 0.55 : segMedian;
+      } else if (segMedian !== null && runningMedianHz === null) {
+        runningMedianHz = segMedian;
+      }
+
+      const profile = opts.inputProfile ?? "manual";
+      const effectiveTranspose =
+        profile !== "manual" && opts.autoTargetF0Hz && opts.autoTargetF0Hz > 0
+          ? computeAutoPitchSemitones(
+              opts.autoTargetF0Hz,
+              profile,
+              runningMedianHz,
+              opts.fineTuneOffsetSt ?? 0,
+              opts.transposeSemitones,
+            )
+          : opts.transposeSemitones;
+      lastAppliedSt = effectiveTranspose;
+
+      const { pitch, pitchf } = quantizeF0Mel(rawF0, effectiveTranspose);
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: synthesizing neural RVC voice...`);
       const feeds: Record<string, ort.Tensor> = {};
@@ -710,7 +812,15 @@ export class BrowserOnnxRvcEngine {
         feeds["pitch"] = new ort.Tensor("int64", pitch, [1, tFrames]);
       }
       if (rvc.inputNames.includes("pitchf")) {
-        feeds["pitchf"] = new ort.Tensor("float32", pitchf, [1, tFrames]);
+        const pitchfIdx = rvc.inputNames.indexOf("pitchf");
+        const pitchfMeta = pitchfIdx >= 0 ? rvc.inputMetadata?.[pitchfIdx] : undefined;
+        if (pitchfMeta?.isTensor && pitchfMeta.type === "float16") {
+          const pfHalf = new Uint16Array(pitchf.length);
+          for (let i = 0; i < pitchf.length; i++) pfHalf[i] = float32ToFloat16Bits(pitchf[i] ?? 0);
+          feeds["pitchf"] = new ort.Tensor("float16", pfHalf, [1, tFrames]);
+        } else {
+          feeds["pitchf"] = new ort.Tensor("float32", pitchf, [1, tFrames]);
+        }
       }
       if (rvc.inputNames.includes("sid")) {
         feeds["sid"] = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
@@ -736,11 +846,15 @@ export class BrowserOnnxRvcEngine {
       }
 
       let pcmOut: Float32Array;
+      let outPeak = 0;
       if (outTensor.type === "float16") {
         const rawHalf = outTensor.data as Uint16Array;
         pcmOut = new Float32Array(rawHalf.length);
         for (let i = 0; i < rawHalf.length; i++) {
-          pcmOut[i] = clamp(float16BitsToFloat32(rawHalf[i] ?? 0), -1, 1);
+          const v = float16BitsToFloat32(rawHalf[i] ?? 0);
+          pcmOut[i] = Number.isFinite(v) ? v : 0;
+          const av = Math.abs(pcmOut[i]!);
+          if (av > outPeak) outPeak = av;
         }
       } else if (outTensor.type === "int16") {
         const rawInt16 = outTensor.data as Int16Array;
@@ -752,22 +866,79 @@ export class BrowserOnnxRvcEngine {
         const rawFloat = outTensor.data as Float32Array;
         pcmOut = new Float32Array(rawFloat.length);
         for (let i = 0; i < rawFloat.length; i++) {
-          pcmOut[i] = clamp(rawFloat[i] ?? 0, -1, 1);
+          const v = rawFloat[i] ?? 0;
+          pcmOut[i] = Number.isFinite(v) ? v : 0;
+          const av = Math.abs(pcmOut[i]!);
+          if (av > outPeak) outPeak = av;
         }
       }
 
+      // Handle RVC ONNX graphs exported with int16-scaled [-32768..32767] outputs AND prevent hard clipping
+      const outScale = outPeak > 2.5 ? 1 / 32768 : outPeak > 0.98 ? 0.92 / outPeak : 1.0;
+      const dynGain = segPeak < 0.08 ? clamp(segPeak / 0.08, 0.25, 1.0) : 1.0;
+      const finalGain = outScale * dynGain;
+      for (let i = 0; i < pcmOut.length; i++) {
+        pcmOut[i] = clamp((pcmOut[i] ?? 0) * finalGain, -1, 1);
+      }
+
       resolvedOutRate = snapSampleRate((pcmOut.length / Math.max(1, tFrames)) * 100);
-      const validOutLen = Math.min(pcmOut.length, Math.round((rawSeg.length / 16000) * resolvedOutRate));
-      outSegments.push(pcmOut.subarray(0, validOutLen));
+      const padOutSamples = Math.round((pad16k / 16000) * resolvedOutRate);
+      const validOutLen = Math.round((rawSeg.length / 16000) * resolvedOutRate);
+      const sliceStart = Math.min(padOutSamples, Math.max(0, pcmOut.length - 1));
+      const sliceEnd = Math.min(pcmOut.length, sliceStart + validOutLen);
+      outSegments.push(pcmOut.subarray(sliceStart, sliceEnd));
     }
 
-    const totalOutLen = outSegments.reduce((acc, s) => acc + s.length, 0);
-    const merged = new Float32Array(totalOutLen);
-    let offset = 0;
-    for (const seg of outSegments) {
-      merged.set(seg, offset);
-      offset += seg.length;
+    const overlapOut = overlap16k > 0 ? Math.round((overlap16k / 16000) * resolvedOutRate) : 0;
+    if (outSegments.length <= 1 || overlapOut <= 0) {
+      const totalOutLen = outSegments.reduce((acc, s) => acc + s.length, 0);
+      const merged = new Float32Array(totalOutLen);
+      let offset = 0;
+      for (const seg of outSegments) {
+        merged.set(seg, offset);
+        offset += seg.length;
+      }
+      return {
+        audio: merged,
+        sampleRate: resolvedOutRate,
+        detectedMedianHz: runningMedianHz,
+        appliedSemitones: lastAppliedSt,
+      };
     }
-    return { audio: merged, sampleRate: resolvedOutRate };
+
+    let totalOutLen = outSegments[0]?.length ?? 0;
+    for (let i = 1; i < outSegments.length; i++) {
+      const segLen = outSegments[i]?.length ?? 0;
+      const xfade = Math.min(overlapOut, totalOutLen, segLen);
+      totalOutLen += segLen - xfade;
+    }
+    const merged = new Float32Array(totalOutLen);
+    let writePos = 0;
+    for (let i = 0; i < outSegments.length; i++) {
+      const seg = outSegments[i]!;
+      if (i === 0) {
+        merged.set(seg, 0);
+        writePos = seg.length;
+        continue;
+      }
+      const xfade = Math.min(overlapOut, writePos, seg.length);
+      const fadeStart = writePos - xfade;
+      for (let k = 0; k < xfade; k++) {
+        const theta = ((k + 0.5) / xfade) * (Math.PI * 0.5);
+        const wOut = Math.cos(theta);
+        const wIn = Math.sin(theta);
+        merged[fadeStart + k] = (merged[fadeStart + k] ?? 0) * wOut + (seg[k] ?? 0) * wIn;
+      }
+      if (seg.length > xfade) {
+        merged.set(seg.subarray(xfade), writePos);
+        writePos += seg.length - xfade;
+      }
+    }
+    return {
+      audio: merged.subarray(0, writePos),
+      sampleRate: resolvedOutRate,
+      detectedMedianHz: runningMedianHz,
+      appliedSemitones: lastAppliedSt,
+    };
   }
 }

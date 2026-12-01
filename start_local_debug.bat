@@ -4,7 +4,7 @@ rem auto-opens the browser, so you can read exactly what ran and what failed.
 setlocal
 cd /d "%~dp0"
 
-echo === VoiceChanger debug launch ===
+echo === KageVox debug launch ===
 echo Working dir: %cd%
 
 where python >nul 2>nul

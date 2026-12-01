@@ -1,6 +1,6 @@
-# KageVox — Unified AI VTuber & Neural Voice Changer Studio
+# KageVox — Unified AI VTuber & Neural Voice Studio
 
-> **Project Merge Notice:** **KageVox** merges [**EasyVtuber**](https://github.com/NimuthuGanegoda/EasyVtuber) (real-time 3D VRM, Studio 2D, PNGTuber, MediaPipe face tracking, OBS Pop-Out, and the THA4/ONNX desktop client) with [**VoiceChanger (VC Client)**](https://github.com/w-okada/voice-changer) (in-browser ONNX neural RVC, AudioWorklet live DSP, and the local PyTorch/ONNX RVC/SVC/MMVC server) into **one unified repository and studio**.
+> **Project Overview:** **KageVox** unifies real-time **3D VRM, VTube Studio Live2D Cubism, 2.5D Anime Cast & PNGTuber** avatar tracking with **AI Neural Voice Conversion** (in-browser ONNX RVC, WSOLA AudioWorklet live DSP, and the local Windows/Linux PyTorch/DirectML/CUDA RVC v2 server) into **one unified repository and studio**.
 
 **Live Web Studio (Zero Install):** [https://nimuthuganegoda.github.io/kagevox/](https://nimuthuganegoda.github.io/kagevox/)
 **Developer Guide:** [README_dev.md](README_dev.md) · **Desktop VTuber Guide:** [desktop/README.md](desktop/README.md)
@@ -72,15 +72,15 @@ Plus **11 built-in CC0 / VRoid / VRM 1.0 3D avatar rigs**, **5 KageVox Studio Or
 | Directory / File | Role |
 | :--- | :--- |
 | `web/` -> `docs/` | Unified **KageVox Web Studio** (React 19, Vite 8, TypeScript, Three.js/`three-vrm`, MediaPipe, `onnxruntime-web`, AudioWorklet DSP) built into `docs/` for GitHub Pages and `/studio/` |
-| `server/` | **VoiceChanger (VC Client)** Python FastAPI + Socket.IO AI voice server (`MMVCServerSIO.py`, RVC/SVC/MMVC/DDSP-SVC/Beatrice, Soundboard, Presets, ONNX exporter) |
-| `desktop/` | **EasyVtuber Desktop** Python backend, wxPython Studio Launcher (`desktop/gui/launcher2.py`), `ezvtuber-rt` TensorRT/ONNX runtime, anime portrait pack, and MJPEG receiver (`desktop/index.html`) |
-| `client/` | Classic VC Client React/Webpack frontend (still served at `/` on the local voice server) |
+| `server/` | **KageVox AI Voice Server** Python FastAPI + Socket.IO AI voice server (`MMVCServerSIO.py`, RVC v2/SVC/MMVC/DDSP-SVC/Beatrice, Soundboard, Presets, ONNX exporter) |
+| `desktop/` | **KageVox Desktop** Python backend, wxPython Studio Launcher (`desktop/gui/launcher2.py`), `ezvtuber-rt` TensorRT/ONNX runtime, anime portrait pack, and MJPEG receiver (`desktop/index.html`) |
+| `client/` | Classic KageVox AI Voice Client React/Webpack frontend (served at `/` on the local voice server) |
 | `extension/` | Chrome unpacked virtual microphone extension (`VCClient Virtual Mic`) |
 | `start_kagevox.sh` / `start_kagevox.bat` | **Unified KageVox Launchers** (`--both`, `--voice`, `--vtuber`, `--vtuber-web`) |
 | `start_local.sh` / `start_local.bat` / `install_windows.bat` | Voice server launchers & Windows zero-Python bootstrapper |
 | `setup_virtual_mic_linux.sh` / `setup_virtual_mic_windows.ps1` | One-command Linux PipeWire/PulseAudio & Windows VB-Cable virtual mic setup |
 | `scripts/fetch_models.mjs` / `models/` | Catalog-driven CLI downloader for VRM avatars + voice models (writes to git-ignored `models/`) |
-| `VoiceChanger.spec` / `installer/VoiceChanger.nsi` | PyInstaller Windows EXE & NSIS installer specs |
+| `KageVox.spec` / `installer/KageVox.nsi` | PyInstaller Windows EXE & Nullsoft NSIS installer specs (`KageVoxSetup.exe` / `KageVox.exe` + `LICENSE-NULLSOFT`) |
 
 ---
 
@@ -94,7 +94,7 @@ Open **[https://nimuthuganegoda.github.io/kagevox/](https://nimuthuganegoda.gith
 
 #### Linux / macOS
 ```bash
-# 1. Voice Changer AI Server environment (Python 3.10+ recommended)
+# 1. KageVox AI Voice Server environment (Python 3.10+ recommended)
 python3 -m venv venv
 source venv/bin/activate
 pip install -r server/requirements.txt
@@ -109,13 +109,13 @@ Open **`http://127.0.0.1:18888/studio/`** for the unified KageVox Web Studio (sa
 
 Launcher modes:
 - `bash start_kagevox.sh --both` — Start Voice Server + EasyVtuber Desktop Web Output (default)
-- `bash start_kagevox.sh --voice` — Start only the VoiceChanger AI Server
-- `bash start_kagevox.sh --vtuber` — Launch EasyVtuber Desktop wxPython GUI
-- `bash start_kagevox.sh --vtuber-web` — Start only EasyVtuber Desktop MJPEG feed (`:8000`)
+- `bash start_kagevox.sh --voice` — Start only the KageVox AI Server
+- `bash start_kagevox.sh --vtuber` — Launch KageVox Desktop wxPython GUI
+- `bash start_kagevox.sh --vtuber-web` — Start only KageVox Desktop MJPEG feed (`:8000`)
 
 #### Windows
 - **Zero-Python Install:** Run `install_windows.bat` (auto-installs Python 3.10 + `venv`), optionally run `desktop\install_reqs.bat`, then run **`start_kagevox.bat`**.
-- **Prebuilt Releases:** Download `VoiceChangerSetup.exe` / `VoiceChanger.exe` (bundles Python + `/studio/` UI) and `KageVoxVtuberClient.exe` (EasyVtuber Desktop GUI/backend) from [GitHub Releases](https://github.com/NimuthuGanegoda/kagevox/releases).
+- **Prebuilt Releases (Nullsoft NSIS):** Download `KageVoxSetup.exe` / `KageVox.exe` (bundles Python + PyTorch/DirectML/CUDA RVC v2 + `/studio/` UI + `LICENSE-NULLSOFT`) and `KageVoxVtuberClient.exe` from [GitHub Releases](https://github.com/NimuthuGanegoda/kagevox/releases).
 
 ### Option 3 — Developing the Unified Web Studio
 ```bash
@@ -140,7 +140,7 @@ npm run build        # Rebuilds production bundle into ../docs/
 ### Audio (Converted Voice -> Discord / Games / OBS)
 - **Browser apps (Discord Web, Google Meet) — no driver needed:** Load `extension/` via `chrome://extensions` ("Load unpacked"), start the local server, enable the extension on the tab, and pick **VCClient Virtual Mic**.
 - **Windows desktop apps (Discord, OBS, games):** Run `setup_virtual_mic_windows.ps1` (Admin) to install [VB-Cable](https://vb-audio.com/Cable/), set VC output to **CABLE Input**, and pick **CABLE Output** as your microphone.
-- **Linux (PipeWire / PulseAudio):** Run `bash setup_virtual_mic_linux.sh` (add `--autostart` for systemd persistence) to create `VoiceChangerMic` (`VoiceChangerMic.monitor`).
+- **Linux (PipeWire / PulseAudio):** Run `bash setup_virtual_mic_linux.sh` (add `--autostart` for systemd persistence) to create `KageVoxMic` (`KageVoxMic.monitor`).
 
 ---
 
