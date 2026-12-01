@@ -2,7 +2,7 @@
   "name": "kagevox-web",
   "version": "2.0.0",
   "private": true,
-  "description": "KageVox Studio — Unified AI VTuber & Neural Voice Changer Web Studio (EasyVtuber + VC Client)",
+  "description": "KageVox — Unified AI VTuber & Neural RVC Voice Studio",
   "type": "module",
   "scripts": {
     "dev": "vite",

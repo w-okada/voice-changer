@@ -187,11 +187,19 @@ export function AvatarPanel({
         <div className="kv-seg" role="group" aria-label="Avatar mode">
           <button
             type="button"
+            className={`kv-seg-btn ${avatarMode === 'png' ? 'active' : ''}`}
+            onClick={() => onSelectMode('png')}
+          >
+            <UserIcon size={11} />
+            <span>2.5D Art</span>
+          </button>
+          <button
+            type="button"
             className={`kv-seg-btn ${avatarMode === 'live2d' ? 'active' : ''}`}
             onClick={() => onSelectMode('live2d')}
             title="VTube Studio / Live2D Cubism (.model3.json + .moc3)"
           >
-            <SparklesIcon size={12} />
+            <SparklesIcon size={11} />
             <span>Live2D</span>
           </button>
           <button
@@ -199,23 +207,15 @@ export function AvatarPanel({
             className={`kv-seg-btn ${avatarMode === 'vrm' ? 'active' : ''}`}
             onClick={() => onSelectMode('vrm')}
           >
-            <CubeIcon size={12} />
+            <CubeIcon size={11} />
             <span>VRM 3D</span>
-          </button>
-          <button
-            type="button"
-            className={`kv-seg-btn ${avatarMode === 'png' ? 'active' : ''}`}
-            onClick={() => onSelectMode('png')}
-          >
-            <UserIcon size={12} />
-            <span>2.5D Art</span>
           </button>
           <button
             type="button"
             className={`kv-seg-btn ${avatarMode === 'studio' ? 'active' : ''}`}
             onClick={() => onSelectMode('studio')}
           >
-            <SparklesIcon size={12} />
+            <SparklesIcon size={11} />
             <span>Vector</span>
           </button>
         </div>

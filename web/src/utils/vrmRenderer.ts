@@ -656,6 +656,9 @@ export class VRMCharacterRenderer {
 
   private restHipsPos = new THREE.Vector3(0, 1, 0);
   private landmarkScratch: Landmark[] = [];
+  private springBoneStride: 1 | 2 = 1;
+  private springStepCounter = 0;
+  private accumulatedVrmDelta = 0;
 
   // Baseline framed camera parameters computed from model bounding box
   private baseCenter = new THREE.Vector3(0, 1.38, 0);
@@ -716,6 +719,7 @@ export class VRMCharacterRenderer {
         alpha: true,
         antialias: true,
         preserveDrawingBuffer: true,
+        powerPreference: 'low-power',
       });
       this.renderer.setSize(targetCanvas.width, targetCanvas.height, false);
       this.renderer.setPixelRatio(1);
@@ -1718,6 +1722,18 @@ export class VRMCharacterRenderer {
       : 0;
     this.applyBodyKinematics(breathWave, tuning, physicsFrame);
     this.applyNaturalPosture(breathWave, physicsFrame);
+    this.springStepCounter = (this.springStepCounter + 1) % this.springBoneStride;
+    this.accumulatedVrmDelta += delta;
+    if (this.springStepCounter === 0) {
+      this.updateSpringBonePhysics(tuning, physicsFrame);
+      this.updateAccessoryPhysics(physicsFrame);
+      this.vrm.update(Math.min(this.accumulatedVrmDelta, 0.1));
+      this.accumulatedVrmDelta = 0;
+    } else {
+      this.vrm.expressionManager?.update();
+      this.vrm.humanoid?.update();
+      this.vrm.lookAt?.update(delta);
+    }
     this.applyUpperBodyTracking(bodyFrame, tuning, physicsFrame, nowPerf);
     this.updateSpringBonePhysics(tuning, physicsFrame);
     this.updateAccessoryPhysics(physicsFrame);
@@ -1975,10 +1991,18 @@ export class VRMCharacterRenderer {
   }
 
   resize(w: number, h: number): void {
+    if (this.canvas.width === w && this.canvas.height === h) return;
+    this.canvas.width = w;
+    this.canvas.height = h;
     if (!this.renderer) return;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+  }
+
+  setRenderBudget(sizePx: number, springBoneStride: 1 | 2 = 1): void {
+    this.springBoneStride = springBoneStride;
+    this.resize(sizePx, sizePx);
   }
 
   destroy(): void {

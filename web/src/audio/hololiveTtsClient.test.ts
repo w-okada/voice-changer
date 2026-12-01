@@ -6,6 +6,11 @@ import {
   parseGradioSseAudioUrl,
 } from "./hololiveTtsClient";
 import { parseCompanionReply } from "./vtuberCompanion";
+import {
+  DEFAULT_LOCAL_FISH_SPEECH_URL,
+  inferReferenceHintFromFilename,
+  normalizeFishSpeechUrl,
+} from "./fishSpeechClient";
 
 describe("Hololive Style-Bert-VITS2 TTS client", () => {
   it("exposes curated EN and JP Hololive neural voices with valid safetensors paths", () => {
@@ -55,6 +60,29 @@ describe("Open-LLM-VTuber companion emotion parser", () => {
     expect(parseCompanionReply("Just a normal greeting.")).toEqual({
       spokenText: "Just a normal greeting.",
       emotion: "neutral",
+    });
+  });
+});
+
+describe("Free self-hosted Fish Speech zero-shot client", () => {
+  it("normalizes local Fish Speech URLs and blocks unsafe schemes", () => {
+    expect(normalizeFishSpeechUrl("")).toBe(DEFAULT_LOCAL_FISH_SPEECH_URL);
+    expect(normalizeFishSpeechUrl("http://127.0.0.1:8080///")).toBe("http://127.0.0.1:8080");
+    expect(() => normalizeFishSpeechUrl("file:///etc/passwd")).toThrow(/http/);
+  });
+
+  it("infers character name & transcript hint from Fish Audio exported filenames", () => {
+    expect(
+      inferReferenceHintFromFilename(
+        "Hinata-2026-12-01-18-24-Hi-Neo-Red-,-I-am-Hinata-Hyuga.-I-though-you-loo.mp3",
+      ),
+    ).toEqual({
+      name: "Hinata",
+      suggestedText: "Hi Neo Red, I am Hinata Hyuga. I though you loo",
+    });
+    expect(inferReferenceHintFromFilename("Makima_Sample.wav")).toEqual({
+      name: "Makima_Sample",
+      suggestedText: "",
     });
   });
 });

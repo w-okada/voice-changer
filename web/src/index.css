@@ -386,9 +386,9 @@ a:focus-visible {
 
 .kv-tabs {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 4px;
-  padding: 8px 10px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  padding: 8px 8px;
   border-bottom: 1px solid var(--border);
   flex-shrink: 0;
 }
@@ -397,15 +397,18 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px;
   height: 32px;
   border-radius: 8px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-2);
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
   transition: background var(--ease), color var(--ease), border-color var(--ease);
 }
 
@@ -564,7 +567,7 @@ a:focus-visible {
 .kv-seg {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 1fr;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 3px;
   padding: 3px;
   border-radius: 9px;
@@ -581,17 +584,20 @@ a:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
+  min-width: 0;
   height: 27px;
-  padding: 0 8px;
+  padding: 0 5px;
   border-radius: 6px;
   border: none;
   background: transparent;
   color: var(--text-2);
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   transition: background var(--ease), color var(--ease);
 }
 

@@ -92,10 +92,10 @@ class MMVC_Rest_VoiceChanger:
                 hint = "Install BlackHole (brew install blackhole-2ch), restart VCClient, then set server output to 'BlackHole' and select 'BlackHole' as microphone in your app."
             else:
                 platformName = "linux"
-                playbackDevices = [{"index": d.index, "name": d.name} for d in audiooutput if "VoiceChangerMic" in d.name]
-                recordingDevices = [{"index": d.index, "name": d.name} for d in audioinput if "VoiceChangerMic" in d.name]
+                playbackDevices = [{"index": d.index, "name": d.name} for d in audiooutput if "KageVoxMic" in d.name or "VoiceChangerMic" in d.name]
+                recordingDevices = [{"index": d.index, "name": d.name} for d in audioinput if "KageVoxMic" in d.name or "VoiceChangerMic" in d.name]
                 installUrl = None
-                hint = "Run 'bash setup_virtual_mic_linux.sh --autostart' from the repo root, restart VCClient, then set server output to 'VoiceChangerMic' and select 'Monitor of VoiceChangerMic' as microphone in your app."
+                hint = "Run 'bash setup_virtual_mic_linux.sh --autostart' from the repo root, restart KageVox, then set server output to 'KageVoxMic' and select 'Monitor of KageVoxMic' as microphone in your app."
             installed = len(playbackDevices) > 0
             return {
                 "status": "OK",

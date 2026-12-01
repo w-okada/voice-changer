@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   BROWSER_ONNX_MODELS,
   assertHttpsModelUrl,
+  computeVoicedMedianHz,
   crepeProbsToHz,
   extractYinF0,
   float16BitsToFloat32,
@@ -79,5 +80,16 @@ describe("onnxRvcEngine pitch & tensor utilities", () => {
       const bits = float32ToFloat16Bits(v);
       expect(float16BitsToFloat32(bits)).toBeCloseTo(v, 2);
     }
+  });
+
+  it("assigns valid targetF0Hz to every ONNX voice model and computes voiced median Hz", () => {
+    for (const model of BROWSER_ONNX_MODELS) {
+      expect(model.targetF0Hz).toBeGreaterThanOrEqual(85);
+      expect(model.targetF0Hz).toBeLessThanOrEqual(300);
+    }
+    const f0 = new Float32Array([0, 0, 118, 121, 124, 0, 119, 122]);
+    const median = computeVoicedMedianHz(f0);
+    expect(median).toBe(121);
+    expect(computeVoicedMedianHz(new Float32Array([0, 0, 0]))).toBeNull();
   });
 });

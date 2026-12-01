@@ -131,7 +131,7 @@ def test_kagevox_studio_mounts_when_present(tmp_path, monkeypatch):
     params = SimpleNamespace(model_dir="model_dir")
     module.MMVC_Rest._instance = None
     try:
-        app = module.MMVC_Rest.get_instance(manager, params)
+        app = module.MMVC_Rest.get_instance(manager, params, access_token="test-secret-token-123456")
         tc = TestClient(app)
         res = tc.get("/studio/")
         assert res.status_code == 200

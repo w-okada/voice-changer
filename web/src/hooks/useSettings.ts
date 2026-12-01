@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { InferenceDelegate } from '../types';
+import { isPerformanceTier, type PerformanceTier } from '../utils/hardwareProfile';
 
 /**
  * User-facing settings that previously existed only as decorative controls in
@@ -17,6 +18,8 @@ export interface Settings {
   maxFps: MaxFps;
   showDebug: boolean;
   autoStart: boolean;
+  /** Hardware scaling tier ('auto' detects low-end CPUs/RAM/iGPUs automatically). */
+  performanceTier: PerformanceTier;
 }
 
 const STORAGE_KEY = 'easyvtuber.settings.v1';
@@ -26,7 +29,8 @@ export const DEFAULT_SETTINGS: Settings = {
   deviceId: null,
   maxFps: 30,
   showDebug: true,
-  autoStart: true,
+  autoStart: false,
+  performanceTier: 'auto',
 };
 
 export function isMaxFps(value: unknown): value is MaxFps {
@@ -59,6 +63,9 @@ export function readSettings(): Settings {
         typeof parsed.showDebug === 'boolean' ? parsed.showDebug : DEFAULT_SETTINGS.showDebug,
       autoStart:
         typeof parsed.autoStart === 'boolean' ? parsed.autoStart : DEFAULT_SETTINGS.autoStart,
+      performanceTier: isPerformanceTier(parsed.performanceTier)
+        ? parsed.performanceTier
+        : DEFAULT_SETTINGS.performanceTier,
     };
   } catch {
     return DEFAULT_SETTINGS;

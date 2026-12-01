@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-echo === VoiceChanger Windows Setup (No Preinstalled Python Required) ===
+echo === KageVox Windows Setup (No Preinstalled Python Required) ===
 
 set "PYTHON_EXE="
 if exist "venv\Scripts\python.exe" (
@@ -63,7 +63,7 @@ if not defined PYTHON_EXE (
 
 if not defined PYTHON_EXE (
     echo [FAIL] Could not find or bootstrap Python 3.10+.
-    echo Install Python 3.10 from https://www.python.org/downloads/windows/ OR use https://nimuthuganegoda.github.io/voice-changer/
+    echo Install Python 3.10 from https://www.python.org/downloads/windows/ OR use https://nimuthuganegoda.github.io/kagevox/
     pause
     exit /b 1
 )
@@ -85,7 +85,7 @@ pip install -r server\requirements.txt
 if errorlevel 1 goto :fail
 
 echo.
-echo Setup complete. Launching VoiceChanger server via start_local.bat ...
+echo Setup complete. Launching KageVox server via start_local.bat ...
 call start_local.bat %*
 goto :eof
 

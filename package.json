@@ -1,13 +1,13 @@
 {
-  "name": "voice-changer",
-  "version": "1.0.0",
-  "description": "",
+  "name": "kagevox",
+  "version": "2.0.0",
+  "description": "KageVox — Unified AI VTuber & Neural Voice Studio",
   "main": "index.js",
   "scripts": {
-    "build:docker": "date +%Y%m%d%H%M%S > docker/dummy && DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile docker/ -t voice-changer",
+    "build:docker": "date +%Y%m%d%H%M%S > docker/dummy && DOCKER_BUILDKIT=1 docker build -f docker/Dockerfile docker/ -t kagevox",
     "build:docker:onnx": "DOCKER_BUILDKIT=1 docker build -f docker_onnx/Dockerfile docker/ -t onnx-converter",
     "build:docker:trainer": "date +%Y%m%d%H%M%S > docker_trainer/dummy && DOCKER_BUILDKIT=1 docker build -f docker_trainer/Dockerfile docker_trainer/ -t trainer",
-    "build:docker:vcclient": "docker build -f docker_vcclient/Dockerfile -t voice-changer:${VERSION:-local} .",
+    "build:docker:vcclient": "docker build -f docker_vcclient/Dockerfile -t kagevox:${VERSION:-local} .",
     "push:docker": "bash script/001_pushDocker.sh",
     "push:docker:trainer": "bash script/002_pushDockerTrainer.sh",
     "push:docker:vcclient": "bash script/003_pushDockerVCClient.sh",
@@ -26,17 +26,19 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/w-okada/voice-changer.git"
+    "url": "git+https://github.com/NimuthuGanegoda/kagevox.git"
   },
   "keywords": [
+    "kagevox",
+    "vtuber",
     "voice conversion"
   ],
-  "author": "wataru.okada@flect.co.jp",
-  "license": "ISC",
+  "author": "KageVox Contributors",
+  "license": "MIT",
   "bugs": {
-    "url": "https://github.com/w-okada/voice-changer/issues"
+    "url": "https://github.com/NimuthuGanegoda/kagevox/issues"
   },
-  "homepage": "https://github.com/w-okada/voice-changer#readme",
+  "homepage": "https://github.com/NimuthuGanegoda/kagevox#readme",
   "devDependencies": {
     "npm-run-all": "^4.1.5"
   },

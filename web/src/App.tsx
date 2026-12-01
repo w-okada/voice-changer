@@ -11,6 +11,12 @@ import {
 } from 'react';
 import { useVtuber, ExpressionState, PoseData, type InferenceDelegate } from './hooks/useVtuber';
 import { useSettings, isMaxFps, MAX_FPS_CHOICES } from './hooks/useSettings';
+import {
+  PERFORMANCE_TIERS,
+  detectHardwareCapabilities,
+  resolvePerformanceBudget,
+  type PerformanceTier,
+} from './utils/hardwareProfile';
 import { useAudioLipSync } from './hooks/useAudioLipSync';
 import { useStageRecorder } from './hooks/useStageRecorder';
 import { usePopoutStage } from './hooks/usePopoutStage';
@@ -305,17 +311,17 @@ function App() {
   const [theme, setTheme] = useState<Theme>('dark');
   const [viewMode, setViewMode] = useState<ViewMode>('studio');
   const [leftTab, setLeftTab] = useState<LeftTabId>('cast');
-  const [avatarMode, setAvatarMode] = useState<AvatarMode>('vrm');
+  const [avatarMode, setAvatarMode] = useState<AvatarMode>('png');
   const [appearance, setAppearance] = useState<AvatarAppearance>(
     () => AVATAR_PRESETS[initialPersona.avatarPresetId],
   );
   const [linkAvatarAndVoice, setLinkAvatarAndVoice] = useState<boolean>(true);
   const [activePersonaId, setActivePersonaId] = useState<string | null>(initialPersona.id);
-  const [activeVrmId, setActiveVrmId] = useState<string | null>(initialPersona.vrmModelId);
-  const [vrmModelName, setVrmModelName] = useState<string | null>(initialPersona.name);
+  const [activeVrmId, setActiveVrmId] = useState<string | null>(null);
+  const [vrmModelName, setVrmModelName] = useState<string | null>(null);
   const [vrmError, setVrmError] = useState<string | null>(null);
   const [vrmPersisted, setVrmPersisted] = useState(false);
-  const [vrmStyleEnabled, setVrmStyleEnabled] = useState<boolean>(true);
+  const [vrmStyleEnabled, setVrmStyleEnabled] = useState<boolean>(false);
   const [vrmLoadingLabel, setVrmLoadingLabel] = useState<string | null>(null);
 
   const [activeLive2dId, setActiveLive2dId] = useState<string | null>(null);
@@ -381,6 +387,19 @@ function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  const { settings, updateSettings } = useSettings();
+  const [hardwareCaps] = useState(() => detectHardwareCapabilities());
+  const perfBudget = useMemo(
+    () => resolvePerformanceBudget(settings.performanceTier, hardwareCaps, settings.maxFps),
+    [hardwareCaps, settings.maxFps, settings.performanceTier],
+  );
+  const perfBudgetRef = useRef(perfBudget);
+  useEffect(() => {
+    perfBudgetRef.current = perfBudget;
+    vrmRendererRef.current?.setRenderBudget(perfBudget.stageSizePx, perfBudget.springBoneStride);
+    live2dRendererRef.current?.setRenderResolution(perfBudget.stageSizePx);
+  }, [perfBudget]);
+
   const stopStandaloneMicRef = useRef<() => void>(() => {});
   const activatePersonaAvatarRef = useRef<(persona: CharacterPersona) => Promise<void>>(
     async () => {},
@@ -391,6 +410,10 @@ function App() {
     initialOnnxModelId: initialPersona.onnxModelId,
     initialOnnxTune: initialPersona.recommendedPitch,
     initialDspPresetId: initialPersona.dspPresetId,
+    initialServerSampleId: initialPersona.serverSampleId,
+    lowSpecMode: perfBudget.isLowSpec,
+    onnxLowMemory: perfBudget.onnxLowMemory,
+    onnxLiveHop16k: perfBudget.onnxLiveHop16k,
     onBeforeMicStart: () => stopStandaloneMicRef.current(),
     onOnnxModelSelected: (modelId) => {
       if (!linkAvatarAndVoiceRef.current) return;
@@ -433,7 +456,6 @@ function App() {
     setOverlays,
     updateHotkey,
   } = vtuber;
-  const { settings, updateSettings } = useSettings();
 
   const externalLipSync = useMemo(
     () => ({
@@ -598,11 +620,26 @@ function App() {
     const video = videoRef.current;
     if (!video) return;
     setDismissedError(null);
+    if (perfBudget.isLowSpec) {
+      vtuber.setUseWorker(true);
+    }
     void loadModels(video, {
       delegate: settings.delegate,
       deviceId: settings.deviceId ?? undefined,
+      cameraWidth: perfBudget.cameraWidth,
+      cameraHeight: perfBudget.cameraHeight,
+      cameraFps: perfBudget.cameraFps,
     });
-  }, [settings.delegate, settings.deviceId, loadModels]);
+  }, [
+    loadModels,
+    perfBudget.cameraFps,
+    perfBudget.cameraHeight,
+    perfBudget.cameraWidth,
+    perfBudget.isLowSpec,
+    settings.delegate,
+    settings.deviceId,
+    vtuber,
+  ]);
 
   useEffect(() => {
     if (!settings.autoStart || urlConfig.disableAutoCam || initStarted.current) return;
@@ -611,21 +648,53 @@ function App() {
   }, [settings.autoStart, urlConfig.disableAutoCam, startTracking]);
 
   useEffect(() => {
-    setMaxFps(settings.maxFps);
-  }, [settings.maxFps, setMaxFps]);
+    setMaxFps(Math.min(settings.maxFps, perfBudget.stageMaxFps));
+  }, [perfBudget.stageMaxFps, settings.maxFps, setMaxFps]);
 
   const restartWith = useCallback(
-    (next: { delegate?: InferenceDelegate; deviceId?: string | null }) => {
+    (next: {
+      delegate?: InferenceDelegate;
+      deviceId?: string | null;
+      performanceTier?: PerformanceTier;
+    }) => {
       updateSettings(next);
       if (!vtuber.isLoaded) return;
       const video = videoRef.current;
       if (!video) return;
       const delegate = next.delegate ?? settings.delegate;
       const deviceId = next.deviceId === undefined ? settings.deviceId : next.deviceId;
-      void loadModels(video, { delegate, deviceId: deviceId ?? undefined });
+      const nextBudget = next.performanceTier
+        ? resolvePerformanceBudget(next.performanceTier, hardwareCaps, settings.maxFps)
+        : perfBudget;
+      void loadModels(video, {
+        delegate,
+        deviceId: deviceId ?? undefined,
+        cameraWidth: nextBudget.cameraWidth,
+        cameraHeight: nextBudget.cameraHeight,
+        cameraFps: nextBudget.cameraFps,
+      });
     },
-    [settings.delegate, settings.deviceId, updateSettings, vtuber.isLoaded, loadModels],
+    [
+      hardwareCaps,
+      loadModels,
+      perfBudget,
+      settings.delegate,
+      settings.deviceId,
+      settings.maxFps,
+      updateSettings,
+      vtuber.isLoaded,
+    ],
   );
+
+  const handleToggleLowSpecMode = useCallback(() => {
+    const enablingLow = !perfBudget.isLowSpec;
+    const nextTier: PerformanceTier = enablingLow ? 'low' : 'balanced';
+    restartWith({ performanceTier: nextTier });
+    if (enablingLow) {
+      vtuber.setUseWorker(true);
+      void voice.handleApplyLowEndVoiceMode();
+    }
+  }, [perfBudget.isLowSpec, restartWith, voice, vtuber]);
 
   // Instant cached portrait loader for 2.5D mode & graceful loading preview
   const activatePersonaPortrait = useCallback(
@@ -889,19 +958,23 @@ function App() {
     [],
   );
 
-  // Clicking ANY anime character loads their real 3D VRM model (or active mode) + paired voice!
+  // Clicking ANY Anime Cast character displays their authentic illustrated 2.5D character rig + paired voice!
   const handleSelectPersona = useCallback(
     (persona: CharacterPersona) => {
       setActivePersonaId(persona.id);
       setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
       activeAccentRef.current = persona.accentHex;
       physicsControllerRef.current.addImpulse(2.1, 2.8);
-      void activatePersonaAvatar(persona);
+      if (persona.portraitUrl) {
+        void activatePersonaPortrait(persona, true);
+      } else {
+        void activatePersonaAvatar(persona);
+      }
       if (linkAvatarAndVoice) {
         voice.applyPersonaVoice(persona);
       }
     },
-    [activatePersonaAvatar, linkAvatarAndVoice, voice],
+    [activatePersonaAvatar, activatePersonaPortrait, linkAvatarAndVoice, voice],
   );
 
   const handleTriggerMotion = useCallback((preset: MotionPresetId) => {
@@ -1037,16 +1110,7 @@ function App() {
     live2dRendererRef.current = l2dRenderer;
 
     void (async () => {
-      // Preload 2.5D portrait in parallel (no await) so stage animates at t=0ms while 3D VRM streams
-      if (initialPersona.portraitUrl) {
-        void activatePersonaPortrait(initialPersona, false).then(() => {
-          if (!cancelled) {
-            physicsControllerRef.current.triggerMotion('wave');
-          }
-        });
-      }
-
-      // Restore user's explicitly saved custom VTube Studio (.zip) or .vrm model if present
+      // Restore user's explicitly saved custom VTube Studio (.zip), .vrm, or .png model if present
       if (!urlConfig.avatarPreset) {
         const savedLive2d = await loadLive2dAsset();
         if (!cancelled && savedLive2d) {
@@ -1067,7 +1131,7 @@ function App() {
               return;
             }
           } catch {
-            // Saved archive corrupt — continue to VRM check
+            // Saved archive corrupt — continue to VRM / PNG check
           }
         }
 
@@ -1093,7 +1157,6 @@ function App() {
           URL.revokeObjectURL(blobUrl);
         }
 
-        // Restore custom PNG slots in background for 2.5D mode
         const savedPng = await loadPngAsset();
         if (!cancelled && savedPng) {
           const idleOk = await loadPngSpriteBlob('idle', savedPng.idle);
@@ -1102,12 +1165,15 @@ function App() {
             setPngConfig((prev) => ({ ...prev, name: savedPng.name }));
             if (savedPng.talking) await loadPngSpriteBlob('talking', savedPng.talking);
             if (savedPng.blinking) await loadPngSpriteBlob('blinking', savedPng.blinking);
+            setAvatarMode('png');
+            physicsControllerRef.current.triggerMotion('wave');
+            return;
           }
         }
       }
 
-      // Load real 3D VRM anime rig for the initial character (cached permanently in Cache API)
-      if (!cancelled) {
+      // Default boot: display authentic 2.5D portrait immediately (fast & Eco-friendly), or load 3D VRM when in VRM mode
+      if (!cancelled && avatarModeRef.current === 'vrm') {
         const status = await activateBuiltInVrm(
           initialPersona.vrmModelId,
           vrmStyleEnabledRef.current ? initialPersona.vrmStyle : null,
@@ -1116,6 +1182,13 @@ function App() {
         if (!cancelled && status === 'failed') {
           setAvatarMode(pngSpritesRef.current.idle ? 'png' : 'studio');
         }
+      } else if (!cancelled && initialPersona.portraitUrl) {
+        await activatePersonaPortrait(initialPersona, true);
+        if (!cancelled) {
+          physicsControllerRef.current.triggerMotion('wave');
+        }
+      } else if (!cancelled) {
+        setAvatarMode('studio');
       }
     })();
 
@@ -1688,28 +1761,55 @@ function App() {
     [handleLive2dFolderFiles, handleLive2dZipUpload, handleVrmUpload, handlePngUpload],
   );
 
-  // Persistent 1024×1024 HD RAF render loop
+  // Adaptive-resolution, FPS-paced stage RAF render loop (scales smoothly down to 512px @ 24fps on Low-End PCs)
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    canvas.width = STAGE_RENDER_SIZE;
-    canvas.height = STAGE_RENDER_SIZE;
-    const scaleFactor = STAGE_RENDER_SIZE / CANVAS_SIZE;
+    canvas.width = perfBudgetRef.current.stageSizePx;
+    canvas.height = perfBudgetRef.current.stageSizePx;
 
     let running = true;
+    let lastPacedFrameMs = 0;
     const render = () => {
       if (!running) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, STAGE_RENDER_SIZE, STAGE_RENDER_SIZE);
-      ctx.setTransform(scaleFactor, 0, 0, scaleFactor, 0, 0);
+      animFrameRef.current = requestAnimationFrame(render);
+
+      // Pause stage rendering when browser tab is hidden (unless recording or OBS Pop-Out is open)
+      if (
+        typeof document !== 'undefined' &&
+        document.hidden &&
+        !recordingRef.current &&
+        !popoutOpenRef.current
+      ) {
+        return;
+      }
 
       const nowMs = performance.now();
+      const budget = perfBudgetRef.current;
+      const minIntervalMs = budget.stageMaxFps > 0 ? 1000 / budget.stageMaxFps : 0;
+      if (minIntervalMs > 0 && nowMs - lastPacedFrameMs < minIntervalMs * 0.92) {
+        return;
+      }
+      lastPacedFrameMs = nowMs;
+
+      const targetSize =
+        recordingRef.current || popoutOpenRef.current ? STAGE_RENDER_SIZE : budget.stageSizePx;
+      if (canvas.width !== targetSize || canvas.height !== targetSize) {
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+      }
+      const scaleFactor = targetSize / CANVAS_SIZE;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, targetSize, targetSize);
+      ctx.setTransform(scaleFactor, 0, 0, scaleFactor, 0, 0);
+
       const prevMs = lastRenderMsRef.current ?? nowMs - 16.67;
       lastRenderMsRef.current = nowMs;
-      const dtSec = Math.min(Math.max((nowMs - prevMs) / 1000, 1 / 240), 0.05);
+      const dtSec = Math.min(Math.max((nowMs - prevMs) / 1000, 1 / 240), 0.08);
 
       const tuning = trackingTuningRef.current;
       const audioMouth = Math.max(audioLipSync.levelRef.current, ttsMouthRef.current);
@@ -1855,8 +1955,6 @@ function App() {
           popoutPushFrame(comp, bgCss);
         }
       }
-
-      animFrameRef.current = requestAnimationFrame(render);
     };
 
     render();
@@ -2201,7 +2299,17 @@ function App() {
           </div>
 
           <div className="kv-header-group">
-            <span className="kv-fps-chip mono hide-md">{vtuber.fps} FPS</span>
+            <button
+              type="button"
+              className={`kv-top-btn ${perfBudget.isLowSpec ? 'live' : ''}`}
+              onClick={handleToggleLowSpecMode}
+              title={`Low-End PC Mode (${perfBudget.stageSizePx}px @ ${perfBudget.stageMaxFps} FPS · ${hardwareCaps.summary})`}
+            >
+              <span>{perfBudget.isLowSpec ? 'Low-End ON' : 'Low-End PC'}</span>
+            </button>
+            <span className="kv-fps-chip mono hide-md">
+              {vtuber.isLoaded ? `${vtuber.fps} FPS` : `${perfBudget.stageSizePx}p`}
+            </span>
             <button
               type="button"
               className="kv-top-icon"
@@ -2259,21 +2367,26 @@ function App() {
               {leftTab === 'cast' && (
                 <PersonasPanel
                   activePersonaId={activePersonaId}
+                  activeLive2dId={activeLive2dId}
+                  live2dModelName={live2dModelName}
+                  live2dExpressions={live2dExpressions}
+                  activeLive2dExpressionId={activeLive2dExpressionId}
                   avatarMode={avatarMode}
-                  vrmStyleEnabled={vrmStyleEnabled}
                   vrmLoadingLabel={vrmLoadingLabel}
                   live2dLoadingLabel={live2dLoadingLabel}
                   linkAvatarAndVoice={linkAvatarAndVoice}
                   pngConfig={pngConfig}
                   trackingTuning={trackingTuning}
                   onSelectAvatarMode={handleSelectAvatarMode}
-                  onToggleVrmStyle={handleToggleVrmStyle}
                   onToggleLink={setLinkAvatarAndVoice}
                   onSelectPersona={handleSelectPersona}
+                  onSelectBuiltInLive2d={handleSelectBuiltInLive2d}
+                  onSelectLive2dExpression={handleSelectLive2dExpression}
                   onChangePngConfig={(patch) => setPngConfig((prev) => ({ ...prev, ...patch }))}
                   onChangeTuning={handleUpdateTuning}
                   onTriggerMotion={handleTriggerMotion}
                   onBrowseLive2dZip={() => live2dZipInputRef.current?.click()}
+                  onBrowseLive2dFolder={() => live2dFolderInputRef.current?.click()}
                   onBrowseVrm={() => vrmInputRef.current?.click()}
                   onBrowsePng={() => {
                     pngTargetSlotRef.current = 'idle';
@@ -2847,6 +2960,36 @@ function App() {
                       </div>
 
                       <div className="kv-slot-row">
+                        <span className="kv-slot-name">Hardware Tier</span>
+                        <div className="kv-seg compact">
+                          {PERFORMANCE_TIERS.map((tier) => (
+                            <button
+                              key={tier}
+                              type="button"
+                              className={`kv-seg-btn ${settings.performanceTier === tier ? 'active' : ''}`}
+                              onClick={() => restartWith({ performanceTier: tier })}
+                              title={
+                                tier === 'low'
+                                  ? '512px WebGL · 24 FPS · 320x240 cam · Low-RAM ONNX / Live DSP'
+                                  : tier === 'auto'
+                                    ? `Auto-detected: ${perfBudget.resolvedTier.toUpperCase()} (${hardwareCaps.summary})`
+                                    : undefined
+                              }
+                            >
+                              {tier === 'low'
+                                ? 'Low-End'
+                                : tier.charAt(0).toUpperCase() + tier.slice(1)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="kv-hint" style={{ margin: '2px 0 4px' }}>
+                        Detected: {hardwareCaps.summary} · Active:{' '}
+                        <strong>{perfBudget.resolvedTier.toUpperCase()}</strong> (
+                        {perfBudget.stageSizePx}px @ {perfBudget.stageMaxFps} FPS)
+                      </p>
+
+                      <div className="kv-slot-row">
                         <span className="kv-slot-name">Max FPS</span>
                         <div className="kv-seg compact">
                           {MAX_FPS_CHOICES.map((fps) => (
@@ -3163,7 +3306,7 @@ function App() {
                   disabled={audioLipSync.usingExternal}
                   title={
                     audioLipSync.usingExternal
-                      ? 'Lip-Sync driven automatically by Voice Changer'
+                      ? 'Lip-Sync driven automatically by KageVox Voice'
                       : 'Toggle Direct Microphone Lip-Sync'
                   }
                 >
@@ -3306,9 +3449,9 @@ function App() {
           </div>
         </main>
 
-        {/* RIGHT RAIL: ALWAYS-LIVE VOICE CHANGER RACK & OSCILLOSCOPE */}
+        {/* RIGHT RAIL: ALWAYS-LIVE KAGEVOX VOICE RACK & OSCILLOSCOPE */}
         {!cleanMode && viewMode === 'studio' && (
-          <aside className="kv-rail right" aria-label="Voice Changer Rack">
+          <aside className="kv-rail right" aria-label="KageVox Voice Rack">
             <div className="kv-rail-body">
               <VoicePanel
                 voice={voice}

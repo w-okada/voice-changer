@@ -1523,6 +1523,13 @@ export class Live2DCubismRenderer {
     gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
+  setRenderResolution(sizePx: number): void {
+    const clamped = Math.max(256, Math.min(2048, Math.round(sizePx)));
+    if (this.canvas.width === clamped && this.canvas.height === clamped) return;
+    this.canvas.width = clamped;
+    this.canvas.height = clamped;
+  }
+
   destroy(): void {
     this.unloadModel();
     if (this.gl) {
