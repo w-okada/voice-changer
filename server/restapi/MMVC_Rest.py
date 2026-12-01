@@ -18,6 +18,7 @@ if TYPE_CHECKING:
 from restapi.MMVC_Rest_Hello import MMVC_Rest_Hello
 from restapi.MMVC_Rest_VoiceChanger import MMVC_Rest_VoiceChanger
 from restapi.MMVC_Rest_Fileuploader import MMVC_Rest_Fileuploader
+from restapi.MMVC_Rest_LocalModels import MMVC_Rest_LocalModels
 from const import MODEL_DIR_STATIC, UPLOAD_DIR, getFrontendPath, getStudioPath, TMP_DIR
 from voice_changer.utils.VoiceChangerParams import VoiceChangerParams
 
@@ -141,6 +142,8 @@ class MMVC_Rest:
             app_fastapi.include_router(restVoiceChanger.router)
             fileUploader = MMVC_Rest_Fileuploader(voiceChangerManager)
             app_fastapi.include_router(fileUploader.router)
+            localModels = MMVC_Rest_LocalModels()
+            app_fastapi.include_router(localModels.router)
 
             studio_path = getStudioPath()
             if os.path.isdir(studio_path) and os.path.isfile(os.path.join(studio_path, "index.html")):

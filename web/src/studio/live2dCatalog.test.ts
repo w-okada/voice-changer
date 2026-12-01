@@ -167,6 +167,35 @@ describe('live2dCatalog & VTube Studio bundle loader', () => {
     expect(bundle.lipSyncParamIds).toEqual(['ParamMouthOpenY']);
   });
 
+  it('decodes non-UTF8 GBK/GB18030 ZIP entry filenames cleanly (Chinese VTube Studio packs)', () => {
+    const mocBytes = new Uint8Array(64);
+    mocBytes.set([0x4d, 0x4f, 0x43, 0x33], 0); // "MOC3"
+    const pngStub = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    // GBK bytes for "椿" are 0xB4 0xBB -> Latin-1 mojibake "\xB4\xBB" when ZIP lacks UTF-8 flag
+    const gbkName = '\u00b4\u00bb';
+    const zipBytes = zipSync({
+      [`${gbkName}/${gbkName}.model3.json`]: new TextEncoder().encode(
+        JSON.stringify({
+          Version: 3,
+          FileReferences: {
+            Moc: '椿.moc3',
+            Textures: ['椿.4096/texture_00.png'],
+          },
+        }),
+      ),
+      [`${gbkName}/${gbkName}.moc3`]: mocBytes,
+      [`${gbkName}/${gbkName}.4096/texture_00.png`]: pngStub,
+      [`${gbkName}/EXP3/blush.exp3.json`]: new TextEncoder().encode(
+        JSON.stringify({ Type: 'Live2D Expression', Parameters: [{ Id: 'ParamCheek', Value: 1, Blend: 'Add' }] }),
+      ),
+    });
+
+    const bundle = loadLive2DBundleFromZipBytes(zipBytes, '11月椿.zip');
+    expect(bundle.mocBytes.byteLength).toBe(64);
+    expect(bundle.textureBlobs).toHaveLength(1);
+    expect(bundle.expressions).toHaveLength(1);
+  });
+
   it('gives a clear upgrade error when given a legacy Cubism 2.1 (.moc / .model.json) zip', () => {
     const zipBytes = zipSync({
       'legacy/shizuku.model.json': new TextEncoder().encode('{"model":"shizuku.moc"}'),

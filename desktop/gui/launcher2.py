@@ -200,9 +200,15 @@ def scanStudentModels():
                     face_onnx = os.path.join(model_path, 'face_morpher.onnx')
                     body_onnx = os.path.join(model_path, 'body_morpher.onnx')
                     character_png = os.path.join(model_path, 'character.png')
-                    has_trt = os.path.exists(face_trt) and os.path.exists(body_trt)
-                    has_onnx = os.path.exists(face_onnx) and os.path.exists(body_onnx)
-                    has_character = os.path.exists(character_png)
+                    has_trt = (
+                        os.path.exists(face_trt) and os.path.getsize(face_trt) > 0 and
+                        os.path.exists(body_trt) and os.path.getsize(body_trt) > 0
+                    )
+                    has_onnx = (
+                        os.path.exists(face_onnx) and os.path.getsize(face_onnx) > 0 and
+                        os.path.exists(body_onnx) and os.path.getsize(body_onnx) > 0
+                    )
+                    has_character = os.path.exists(character_png) and os.path.getsize(character_png) > 0
 
                     if (has_trt or has_onnx) and has_character:
                         studentModelList.append(model_name)
@@ -293,6 +299,7 @@ def run_preflight(launch_args):
             model_select=model_select,
             model_name=model_name,
             use_tensorrt=bool(launch_args.get('use_tensorrt')),
+            use_eyebrow=bool(launch_args.get('is_eyebrow')),
         )
         if not ok:
             errors.append(
@@ -706,10 +713,10 @@ class LauncherPanel(wx.Panel):
 
         # Build model_select choices
         model_choices = ['Seperable Half', 'Seperable Full', 'Standard Half',
-                         'Standard Full', 'THA4 Half', 'THA4 Full']
+                         'Standard Full', 'THA4 Half', 'THA4 Full', 'THA4 Student (Default)']
         model_mapping = ['seperable_half', 'seperable_full',
                          'standard_half', 'standard_full', 'tha4_half',
-                         'tha4_full']
+                         'tha4_full', 'tha4_student']
 
         # Add student models if available
         for student_model in studentModelList:
@@ -1113,6 +1120,9 @@ class LauncherPanel(wx.Panel):
                     run_args.append('v4_student')
                     run_args.append('--model_name')
                     run_args.append(model_name)
+                elif args['model_select'] == 'tha4_student':
+                    run_args.append('--model_version')
+                    run_args.append('v4_student')
                 elif 'tha4' in args['model_select']:
                     run_args.append('--model_version')
                     run_args.append('v4')

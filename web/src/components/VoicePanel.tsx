@@ -1,7 +1,9 @@
 import { VOICE_PRESETS } from '../audio/dspCore';
 import { BROWSER_ONNX_MODELS, type PitchMethod } from '../audio/onnxRvcEngine';
+import type { CompanionEmotion } from '../audio/vtuberCompanion';
 import { formatDb, meterPercent, type VoiceStudioApi } from '../hooks/useVoiceStudio';
 import type { CharacterPersona } from '../studio/characterPersonas';
+import { HololiveTtsSection } from './HololiveTtsSection';
 import { PlayIcon, ServerIcon, StopSquareIcon, VolumeIcon, WaveIcon } from './Icons';
 import { Oscilloscope } from './Oscilloscope';
 
@@ -13,6 +15,8 @@ interface VoicePanelProps {
   lipSyncLabel?: string;
   lipSyncSynced?: boolean;
   onOpenExpanded?: () => void;
+  onTtsMouthLevel?: (level01: number) => void;
+  onCompanionEmotion?: (emotion: CompanionEmotion) => void;
 }
 
 export function VoicePanel({
@@ -23,6 +27,8 @@ export function VoicePanel({
   lipSyncLabel,
   lipSyncSynced,
   onOpenExpanded,
+  onTtsMouthLevel,
+  onCompanionEmotion,
 }: VoicePanelProps) {
   const isExpanded = variant === 'expanded';
   const activeOnnxModel = BROWSER_ONNX_MODELS.find((m) => m.id === voice.selectedOnnxId);
@@ -1104,6 +1110,12 @@ export function VoicePanel({
           </div>
         </div>
       )}
+
+      <HololiveTtsSection
+        activeModelName={activeModelName}
+        onMouthLevel={onTtsMouthLevel}
+        onEmotion={onCompanionEmotion}
+      />
     </div>
   );
 }

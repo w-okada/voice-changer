@@ -254,7 +254,9 @@ describe('vtuberPhysics', () => {
     expect(classifyVrmMaterialRole('F00_001_01_Tops_01_CLOTH (Outline)', true)).toBe('other');
     expect(classifyVrmMaterialRole('F00_000_00_Face_00_SKIN (Outline)', false)).toBe('other');
     expect(classifyVrmMaterialRole('F00_000_Hair_00_HAIR_01', false)).toBe('hair');
-    expect(classifyVrmMaterialRole('F00_000_Hair_00_HAIR_02', false)).toBe('other');
+    expect(classifyVrmMaterialRole('F00_000_Hair_00_HAIR_02', false)).toBe('hair');
+    expect(classifyVrmMaterialRole('F00_000_Hairpin_01', false)).toBe('other');
+    expect(classifyVrmMaterialRole('F00_001_01_AccessoryNeck_01_CLOTH', false)).toBe('accent');
     expect(classifyVrmMaterialRole('F00_000_00_FaceBrow_00_FACE', false)).toBe('brow');
     expect(classifyVrmMaterialRole('F00_000_00_EyeIris_00_EYE', false)).toBe('eye');
     expect(classifyVrmMaterialRole('F00_001_01_Tops_01_CLOTH', false)).toBe('cloth');

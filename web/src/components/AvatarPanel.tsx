@@ -19,6 +19,7 @@ import {
   type LoadedLive2DExpression,
 } from '../studio/live2dCatalog';
 import { BUILTIN_VRM_MODELS, type BuiltInVrmModel } from '../studio/vrmCatalog';
+import type { LocalModelEntry } from '../api/vcServerClient';
 import { CubeIcon, SparklesIcon, TrashIcon, UploadIcon, UserIcon } from './Icons';
 
 interface AvatarPanelProps {
@@ -62,6 +63,11 @@ interface AvatarPanelProps {
   trackingTuning: TrackingTuning;
   onChangeTuning: (patch: Partial<TrackingTuning>) => void;
   onTriggerMotion: (preset: MotionPresetId) => void;
+  localModels?: LocalModelEntry[];
+  localModelsConnected?: boolean;
+  localModelsLoading?: boolean;
+  onRefreshLocalModels?: () => void;
+  onLoadLocalModel?: (model: LocalModelEntry) => void;
 }
 
 const MOTION_BUTTONS: { id: MotionPresetId; label: string; hotkey: string }[] = [
@@ -161,6 +167,11 @@ export function AvatarPanel({
   trackingTuning,
   onChangeTuning,
   onTriggerMotion,
+  localModels = [],
+  localModelsConnected = false,
+  localModelsLoading = false,
+  onRefreshLocalModels,
+  onLoadLocalModel,
 }: AvatarPanelProps) {
   const [customModel3Url, setCustomModel3Url] = useState('');
   const physicsStrength = trackingTuning.physicsStrength ?? 1.25;
@@ -396,6 +407,60 @@ export function AvatarPanel({
             </div>
             {live2dError && <p className="kv-error-text">{live2dError}</p>}
           </div>
+
+          {(localModelsConnected || localModels.length > 0) && (
+            <div className="kv-card kv-stack">
+              <div className="kv-section-head">
+                <span className="kv-label">
+                  Local Models Folder ({localModels.length})
+                </span>
+                {onRefreshLocalModels && (
+                  <button
+                    type="button"
+                    className="kv-chip-btn"
+                    disabled={localModelsLoading}
+                    onClick={onRefreshLocalModels}
+                  >
+                    {localModelsLoading ? 'Scanning…' : 'Refresh'}
+                  </button>
+                )}
+              </div>
+              {localModels.length === 0 ? (
+                <p className="kv-hint">
+                  Drop Live2D .zip / folders or .vrm files into <code>~/Models</code> (or <code>KAGEVOX_MODELS_DIR</code>) for 1-click loading.
+                </p>
+              ) : (
+                <div className="kv-stack">
+                  {localModels.map((entry) => {
+                    const sizeMb = (entry.sizeBytes / (1024 * 1024)).toFixed(1);
+                    const isRar = entry.kind === 'rar-needs-extract';
+                    return (
+                      <div key={entry.id} className="kv-catalog-item">
+                        <div className="kv-catalog-meta">
+                          <span className="kv-model-name">{entry.name}</span>
+                          <span className="kv-model-desc">
+                            {entry.kind === 'vrm'
+                              ? `3D VRM · ${sizeMb} MB`
+                              : isRar
+                                ? `RAR · Extract folder to load · ${sizeMb} MB`
+                                : `Live2D · ${sizeMb} MB`}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          className={`kv-chip-btn ${isRar ? '' : 'on'}`}
+                          disabled={isRar || !onLoadLocalModel}
+                          onClick={() => onLoadLocalModel?.(entry)}
+                        >
+                          {isRar ? 'Extract' : 'Load'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          )}
 
           {live2dExpressions.length > 0 && (
             <div className="kv-section">

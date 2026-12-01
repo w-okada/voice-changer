@@ -38,20 +38,24 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 const clamp01 = (v: number) => clamp(v, 0, 1);
 
-export type VrmAccessoryKind = 'none' | 'fox-ears' | 'horns' | 'glasses';
+export type VrmAccessoryKind = 'none' | 'fox-ears' | 'horns' | 'glasses' | 'shades' | 'electro-pin';
 
 export interface VrmCharacterStyle {
   hairColor: string;
   hairShade: string;
   eyeColor: string;
   outfitColor?: string;
+  /** Optional secondary color for scarves, ribbons, collars, and neck accessories. */
+  accentColor?: string;
   rimColor?: string;
   accessory?: VrmAccessoryKind;
 }
 
+export type VrmMaterialRole = 'hair' | 'brow' | 'eye' | 'cloth' | 'accent' | 'other';
+
 interface MaterialSnapshot {
   material: THREE.Material;
-  role: 'hair' | 'brow' | 'eye' | 'cloth' | 'other';
+  role: VrmMaterialRole;
   origMap: THREE.Texture | null;
   origShadeMap: THREE.Texture | null;
   origColor: THREE.Color | null;
@@ -115,12 +119,20 @@ function hexToRgb(hex: string): [number, number, number] {
 export function classifyVrmMaterialRole(
   name: string,
   isOutline = false,
-): 'hair' | 'brow' | 'eye' | 'cloth' | 'other' {
+): VrmMaterialRole {
   if (isOutline) return 'other';
   const lower = name.toLowerCase();
   if (lower.includes('outline')) return 'other';
   if (lower.includes('facebrow')) return 'brow';
-  if (lower.includes('hair') && !lower.includes('hair_00_hair_02')) return 'hair';
+  if (
+    lower.includes('hair') &&
+    !lower.includes('hairpin') &&
+    !lower.includes('hairband') &&
+    !lower.includes('hairacc') &&
+    !lower.includes('ribbon')
+  ) {
+    return 'hair';
+  }
   if (
     (lower.includes('eyeiris') || lower === 'eye') &&
     !lower.includes('white') &&
@@ -132,7 +144,25 @@ export function classifyVrmMaterialRole(
     return 'eye';
   }
   if (
+    (lower.includes('accessoryneck') ||
+      lower.includes('scarf') ||
+      lower.includes('ribbon') ||
+      lower.includes('necktie') ||
+      lower.includes('choker') ||
+      lower.includes('tie_') ||
+      lower.includes('_tie')) &&
+    !lower.includes('skin') &&
+    !lower.includes('body') &&
+    !lower.includes('face')
+  ) {
+    return 'accent';
+  }
+  if (
     (lower.includes('tops') ||
+      lower.includes('bottoms') ||
+      lower.includes('skirt') ||
+      lower.includes('dress') ||
+      lower.includes('onepiece') ||
       lower.includes('coat') ||
       lower.includes('jacket') ||
       lower.includes('huku')) &&
@@ -190,7 +220,7 @@ function buildRecoloredTexture(
 
   const srcW = img.naturalWidth ?? img.width ?? 512;
   const srcH = img.naturalHeight ?? img.height ?? 512;
-  const maxDim = 512;
+  const maxDim = 1024;
   const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
   const w = Math.max(16, Math.round(srcW * scale));
   const h = Math.max(16, Math.round(srcH * scale));
@@ -321,42 +351,80 @@ function buildAccessoryGroup(
   const dynamicEars: DynamicAccessoryEar[] = [];
 
   if (kind === 'fox-ears') {
-    const outerMat = new THREE.MeshStandardMaterial({
+    // Sculpted anime kitsune ears (swept-back, soft-curved with shrine gold ear-pendant)
+    const outerMat = new THREE.MeshToonMaterial({
       color: new THREE.Color(style.hairColor),
-      roughness: 0.65,
-      metalness: 0.05,
     });
-    const innerMat = new THREE.MeshStandardMaterial({
+    const tipMat = new THREE.MeshToonMaterial({
+      color: new THREE.Color(style.hairShade),
+    });
+    const innerMat = new THREE.MeshToonMaterial({
       color: new THREE.Color('#fff1f5'),
-      roughness: 0.8,
-      metalness: 0,
     });
     const goldMat = new THREE.MeshStandardMaterial({
       color: new THREE.Color('#f59e0b'),
-      roughness: 0.25,
-      metalness: 0.7,
+      emissive: new THREE.Color('#78350f'),
+      emissiveIntensity: 0.25,
+      roughness: 0.22,
+      metalness: 0.82,
     });
+    const gemMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(style.eyeColor),
+      emissive: new THREE.Color(style.eyeColor),
+      emissiveIntensity: 0.45,
+      roughness: 0.15,
+      metalness: 0.3,
+    });
+
+    // Tapered organic ear profile via LatheGeometry (smooth 16-segment contour, not a blocky 5-sided cone)
+    const earPts: THREE.Vector2[] = [
+      new THREE.Vector2(0.002, 0.0),
+      new THREE.Vector2(0.046, 0.018),
+      new THREE.Vector2(0.052, 0.052),
+      new THREE.Vector2(0.039, 0.105),
+      new THREE.Vector2(0.019, 0.148),
+      new THREE.Vector2(0.002, 0.172),
+    ];
+    const outerGeo = new THREE.LatheGeometry(earPts, 16);
+    const innerGeo = new THREE.LatheGeometry(
+      earPts.map((p) => new THREE.Vector2(p.x * 0.64, p.y * 0.78)),
+      14,
+    );
+    const tipGeo = new THREE.ConeGeometry(0.019, 0.048, 12);
 
     for (const side of [-1, 1] as const) {
       const ear = new THREE.Group();
-      const outer = new THREE.Mesh(new THREE.ConeGeometry(0.052, 0.145, 5), outerMat);
-      outer.scale.set(0.85, 1, 0.55);
+
+      const outer = new THREE.Mesh(outerGeo, outerMat);
+      outer.scale.set(0.88, 1.0, 0.46);
       ear.add(outer);
 
-      const inner = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.105, 5), innerMat);
-      inner.position.set(0, -0.008, 0.016 * forwardSign);
-      inner.scale.set(0.8, 1, 0.35);
+      const tip = new THREE.Mesh(tipGeo, tipMat);
+      tip.position.set(0, 0.155, -0.004 * forwardSign);
+      tip.scale.set(0.82, 1, 0.45);
+      ear.add(tip);
+
+      const inner = new THREE.Mesh(innerGeo, innerMat);
+      inner.position.set(0, 0.012, 0.015 * forwardSign);
+      inner.scale.set(0.76, 0.94, 0.28);
       ear.add(inner);
 
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.014, 0.0035, 8, 16), goldMat);
-      ring.position.set(side * 0.022, -0.035, 0.014 * forwardSign);
-      ring.rotation.y = side * 0.4;
+      // Shrine gold hoop + electro amethyst drop ornament
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0028, 10, 20), goldMat);
+      ring.position.set(side * 0.026, 0.022, 0.016 * forwardSign);
+      ring.rotation.y = side * 0.42;
       ear.add(ring);
 
-      const restRotX = 0.14 * forwardSign;
-      const restRotY = side * -0.18;
-      const restRotZ = side * -0.62;
-      ear.position.set(side * 0.095, 0.145, -0.005 * forwardSign);
+      const charm = new THREE.Mesh(new THREE.OctahedronGeometry(0.009, 0), gemMat);
+      charm.position.set(side * 0.028, 0.004, 0.018 * forwardSign);
+      charm.scale.set(0.7, 1.35, 0.7);
+      ear.add(charm);
+
+      // Swept-back drooping kitsune silhouette (Yae Miko style)
+      const restRotX = -0.18 * forwardSign;
+      const restRotY = side * -0.26;
+      const restRotZ = side * -1.08;
+      ear.position.set(side * 0.092, 0.128, -0.014 * forwardSign);
       ear.rotation.set(restRotX, restRotY, restRotZ);
       group.add(ear);
       dynamicEars.push({ node: ear, side, restRotX, restRotY, restRotZ });
@@ -365,64 +433,158 @@ function buildAccessoryGroup(
   }
 
   if (kind === 'horns') {
-    const hornMat = new THREE.MeshStandardMaterial({
+    // Swept curved anime devil/fiend horns built from CatmullRom curves
+    const hornMat = new THREE.MeshToonMaterial({
       color: new THREE.Color('#dc2626'),
       emissive: new THREE.Color('#450a0a'),
-      emissiveIntensity: 0.35,
-      roughness: 0.35,
-      metalness: 0.15,
+      emissiveIntensity: 0.28,
+    });
+    const baseRingMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#7f1d1d'),
+      roughness: 0.45,
+      metalness: 0.2,
     });
     for (const side of [-1, 1] as const) {
-      const horn = new THREE.Mesh(new THREE.ConeGeometry(0.024, 0.135, 10), hornMat);
-      horn.position.set(side * 0.068, 0.19, 0.028 * forwardSign);
-      horn.rotation.set(0.26 * forwardSign, 0, side * -0.26);
-      group.add(horn);
+      const hornGroup = new THREE.Group();
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0, 0),
+        new THREE.Vector3(side * 0.016, 0.048, 0.018 * forwardSign),
+        new THREE.Vector3(side * 0.024, 0.098, 0.012 * forwardSign),
+        new THREE.Vector3(side * 0.018, 0.145, -0.008 * forwardSign),
+      ]);
+      const segments = 18;
+      const radialSegs = 12;
+      const tubeGeo = new THREE.TubeGeometry(curve, segments, 0.021, radialSegs, false);
+      const posAttr = tubeGeo.attributes.position!;
+      const frames = curve.computeFrenetFrames(segments, false);
+      const center = new THREE.Vector3();
+      const vertex = new THREE.Vector3();
+      for (let i = 0; i <= segments; i++) {
+        const t = i / segments;
+        const taper = Math.pow(1 - t, 0.85) * 0.92 + 0.05;
+        curve.getPointAt(t, center);
+        for (let j = 0; j <= radialSegs; j++) {
+          const idx = i * (radialSegs + 1) + j;
+          vertex.fromBufferAttribute(posAttr, idx);
+          vertex.sub(center).multiplyScalar(taper).add(center);
+          posAttr.setXYZ(idx, vertex.x, vertex.y, vertex.z);
+        }
+      }
+      void frames;
+      tubeGeo.computeVertexNormals();
+      const hornMesh = new THREE.Mesh(tubeGeo, hornMat);
+      hornGroup.add(hornMesh);
+
+      const collar = new THREE.Mesh(new THREE.TorusGeometry(0.02, 0.004, 8, 16), baseRingMat);
+      collar.rotation.x = Math.PI * 0.5;
+      hornGroup.add(collar);
+
+      hornGroup.position.set(side * 0.056, 0.148, 0.022 * forwardSign);
+      group.add(hornGroup);
     }
     return { group, dynamicEars };
   }
 
-  if (kind === 'glasses') {
+  if (kind === 'glasses' || kind === 'shades') {
+    const isShades = kind === 'shades';
     const frameMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#1e1b2e'),
-      roughness: 0.3,
-      metalness: 0.5,
+      color: new THREE.Color(isShades ? '#11131a' : '#261e36'),
+      roughness: 0.24,
+      metalness: 0.72,
     });
     const lensMat = new THREE.MeshStandardMaterial({
-      color: new THREE.Color('#a7f3d0'),
+      color: new THREE.Color(isShades ? '#090d16' : '#c7f9e5'),
       transparent: true,
-      opacity: 0.16,
-      roughness: 0.1,
-      metalness: 0.2,
+      opacity: isShades ? 0.84 : 0.16,
+      roughness: 0.08,
+      metalness: isShades ? 0.45 : 0.18,
     });
-    const rimGeo = new THREE.BoxGeometry(0.052, 0.022, 0.004);
-    const barGeo = new THREE.BoxGeometry(0.052, 0.0035, 0.005);
-    const sideGeo = new THREE.BoxGeometry(0.0035, 0.022, 0.005);
-    const zPos = 0.092 * forwardSign;
+    const zPos = 0.095 * forwardSign;
 
     for (const side of [-1, 1] as const) {
       const eye = new THREE.Group();
-      const lens = new THREE.Mesh(rimGeo, lensMat);
-      eye.add(lens);
+      if (isShades) {
+        // Sleek circular Gojo Satoru sorcerer sunglasses
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.021, 0.0024, 10, 28), frameMat);
+        eye.add(rim);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.02, 24), lensMat);
+        lens.material.side = THREE.DoubleSide;
+        eye.add(lens);
+      } else {
+        // Sleek oval/rounded anime half-rim glasses (Zenin Maki style)
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.022, 0.0022, 10, 24), frameMat);
+        rim.scale.set(1.18, 0.68, 1);
+        eye.add(rim);
+        const lens = new THREE.Mesh(new THREE.CircleGeometry(0.021, 24), lensMat);
+        lens.scale.set(1.16, 0.66, 1);
+        lens.material.side = THREE.DoubleSide;
+        eye.add(lens);
+      }
 
-      const topBar = new THREE.Mesh(barGeo, frameMat);
-      topBar.position.y = 0.011;
-      eye.add(topBar);
-      const botBar = new THREE.Mesh(barGeo, frameMat);
-      botBar.position.y = -0.011;
-      eye.add(botBar);
-      const leftBar = new THREE.Mesh(sideGeo, frameMat);
-      leftBar.position.x = -0.026;
-      eye.add(leftBar);
-      const rightBar = new THREE.Mesh(sideGeo, frameMat);
-      rightBar.position.x = 0.026;
-      eye.add(rightBar);
+      // Temple arm reaching cleanly toward ears
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.0018, 0.0015, 0.085, 8), frameMat);
+      arm.rotation.x = Math.PI * 0.5;
+      arm.position.set(side * (isShades ? 0.022 : 0.026), 0.003, -0.042 * forwardSign);
+      eye.add(arm);
 
-      eye.position.set(side * 0.034, 0.066, zPos);
+      eye.position.set(side * 0.032, 0.065, zPos);
       group.add(eye);
     }
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.0035, 0.005), frameMat);
-    bridge.position.set(0, 0.069, zPos);
+
+    const bridge = new THREE.Mesh(new THREE.TorusGeometry(0.009, 0.002, 8, 16, Math.PI), frameMat);
+    bridge.position.set(0, 0.066, zPos);
     group.add(bridge);
+    return { group, dynamicEars };
+  }
+
+  if (kind === 'electro-pin') {
+    // Raiden Shogun's signature violet-gold Inazuma floral hair ornament
+    const petalMat = new THREE.MeshToonMaterial({
+      color: new THREE.Color('#c084fc'),
+      emissive: new THREE.Color('#4c1d95'),
+      emissiveIntensity: 0.25,
+    });
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#fbbf24'),
+      emissive: new THREE.Color('#78350f'),
+      emissiveIntensity: 0.25,
+      roughness: 0.22,
+      metalness: 0.85,
+    });
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color('#e879f9'),
+      emissive: new THREE.Color('#a855f7'),
+      emissiveIntensity: 0.7,
+      roughness: 0.15,
+      metalness: 0.3,
+    });
+
+    const pin = new THREE.Group();
+    const petalGeo = new THREE.SphereGeometry(0.017, 12, 10);
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * Math.PI * 2;
+      const petal = new THREE.Mesh(petalGeo, petalMat);
+      petal.scale.set(0.65, 1.35, 0.32);
+      petal.position.set(Math.cos(a) * 0.021, Math.sin(a) * 0.021, 0);
+      petal.rotation.z = a - Math.PI * 0.5;
+      pin.add(petal);
+    }
+    const core = new THREE.Mesh(new THREE.SphereGeometry(0.011, 12, 10), coreMat);
+    core.position.z = 0.005 * forwardSign;
+    pin.add(core);
+
+    // Golden folding fan rays behind the blossom
+    const fanGeo = new THREE.BoxGeometry(0.005, 0.056, 0.003);
+    for (const angle of [-0.42, -0.21, 0, 0.21, 0.42]) {
+      const ray = new THREE.Mesh(fanGeo, goldMat);
+      ray.position.set(Math.sin(angle) * 0.026, Math.cos(angle) * 0.026, -0.006 * forwardSign);
+      ray.rotation.z = -angle;
+      pin.add(ray);
+    }
+
+    pin.position.set(-0.088, 0.122, 0.024 * forwardSign);
+    pin.rotation.set(-0.08 * forwardSign, -0.45 * forwardSign, 0.22);
+    group.add(pin);
     return { group, dynamicEars };
   }
 
@@ -834,20 +996,25 @@ export class VRMCharacterRenderer {
       if (
         snap.role === 'hair' ||
         snap.role === 'eye' ||
-        (snap.role === 'cloth' && style.outfitColor)
+        (snap.role === 'cloth' && style.outfitColor) ||
+        (snap.role === 'accent' && (style.accentColor || style.outfitColor))
       ) {
         const primary =
           snap.role === 'hair'
             ? style.hairColor
             : snap.role === 'eye'
               ? style.eyeColor
-              : style.outfitColor!;
+              : snap.role === 'accent'
+                ? (style.accentColor ?? style.outfitColor!)
+                : style.outfitColor!;
         const shade =
           snap.role === 'hair'
             ? style.hairShade
             : snap.role === 'eye'
               ? style.eyeColor
-              : style.outfitColor!;
+              : primary;
+        const texRole: 'hair' | 'eye' | 'cloth' =
+          snap.role === 'accent' ? 'cloth' : (snap.role as 'hair' | 'eye' | 'cloth');
 
         const recolorOrGet = (
           origTex: THREE.Texture | null,
@@ -857,12 +1024,7 @@ export class VRMCharacterRenderer {
           const key = `${origTex.uuid}:${tag}:${primary}:${shade}`;
           const existing = texCache.get(key);
           if (existing) return existing;
-          const built = buildRecoloredTexture(
-            origTex,
-            primary,
-            shade,
-            snap.role as 'hair' | 'eye' | 'cloth',
-          );
+          const built = buildRecoloredTexture(origTex, primary, shade, texRole);
           if (built) {
             texCache.set(key, built);
             this.generatedTextures.push(built);
@@ -882,7 +1044,9 @@ export class VRMCharacterRenderer {
             const newShade = recolorOrGet(snap.origShadeMap, 'shade');
             if (newShade) {
               mtoon.shadeMultiplyTexture = newShade;
-              mtoon.shadeColorFactor.set(snap.role === 'hair' ? '#e5d4eb' : '#d8d8e8');
+              // Harmonize shade factor toward the character's palette instead of hardcoded purple
+              const shadeTint = new THREE.Color('#ffffff').lerp(new THREE.Color(shade), 0.24);
+              mtoon.shadeColorFactor.copy(shadeTint);
             }
           } else if (snap.role === 'hair') {
             mtoon.shadeColorFactor.set(shade);
@@ -970,11 +1134,27 @@ export class VRMCharacterRenderer {
       if (!vrm) throw new Error('Loaded file has no VRM extension data');
 
       this.unloadModel();
-      VRMUtils.removeUnnecessaryVertices(gltf.scene);
+      try {
+        VRMUtils.removeUnnecessaryVertices(gltf.scene);
+      } catch {
+        // Non-standard user VRM geometry — keep raw vertices intact
+      }
       if (typeof VRMUtils.combineSkeletons === 'function') {
-        VRMUtils.combineSkeletons(gltf.scene);
+        try {
+          VRMUtils.combineSkeletons(gltf.scene);
+        } catch {
+          try {
+            VRMUtils.removeUnnecessaryJoints(gltf.scene);
+          } catch {
+            // Proceed with original skeleton hierarchy
+          }
+        }
       } else {
-        VRMUtils.removeUnnecessaryJoints(gltf.scene);
+        try {
+          VRMUtils.removeUnnecessaryJoints(gltf.scene);
+        } catch {
+          // Proceed with original skeleton hierarchy
+        }
       }
       const isVrm0 = Boolean(vrm.meta && 'metaVersion' in vrm.meta && vrm.meta.metaVersion === '0');
       if (isVrm0) {
@@ -1022,20 +1202,40 @@ export class VRMCharacterRenderer {
 
     vrm.scene.updateMatrixWorld(true);
     const headNode = vrm.humanoid?.getRawBoneNode('head') ?? null;
+    const chestNode =
+      vrm.humanoid?.getRawBoneNode('upperChest') ??
+      vrm.humanoid?.getRawBoneNode('chest') ??
+      vrm.humanoid?.getRawBoneNode('spine') ??
+      null;
+    const hipsNode = vrm.humanoid?.getRawBoneNode('hips') ?? null;
     const headWorld = new THREE.Vector3();
+    const chestWorld = new THREE.Vector3();
+    const hipsWorld = new THREE.Vector3();
     if (headNode) headNode.getWorldPosition(headWorld);
+    if (chestNode) chestNode.getWorldPosition(chestWorld);
+    if (hipsNode) hipsNode.getWorldPosition(hipsWorld);
 
     const box = new THREE.Box3().setFromObject(vrm.scene);
     const size = box.getSize(new THREE.Vector3());
-    const height = Number.isFinite(size.y) && size.y > 0.1 ? size.y : 1.6;
+    const boxHeight = Number.isFinite(size.y) && size.y > 0.1 ? size.y : 1.6;
 
-    const frameHeight = Math.max(0.32, height * 0.39);
+    // Anchor framing off humanoid torso-to-head proportions when available so oversized
+    // backpacks, wings, or long ponytails cannot zoom the camera out too far.
+    const torsoHeight =
+      headNode && hipsNode && headWorld.y - hipsWorld.y > 0.12
+        ? (headWorld.y - hipsWorld.y) * 2.55
+        : headNode && chestNode && headWorld.y - chestWorld.y > 0.06
+          ? (headWorld.y - chestWorld.y) * 5.2
+          : boxHeight;
+    const effectiveHeight = clamp(torsoHeight, 0.85, 2.2);
+
+    const frameHeight = Math.max(0.36, effectiveHeight * 0.41);
     const centerX = headNode ? headWorld.x : 0;
-    const centerY = headNode ? headWorld.y : box.min.y + height * 0.85;
+    const centerY = headNode ? headWorld.y + frameHeight * 0.04 : box.min.y + boxHeight * 0.85;
     const centerZ = headNode ? headWorld.z : 0;
 
     const fovRadians = (this.camera.fov * Math.PI) / 180;
-    const distance = ((frameHeight * 0.5) / Math.tan(fovRadians / 2)) * 1.06;
+    const distance = ((frameHeight * 0.5) / Math.tan(fovRadians / 2)) * 1.08;
 
     this.baseCenter.set(centerX, centerY - frameHeight * 0.12, centerZ);
     this.baseDistance = distance;
@@ -1171,10 +1371,11 @@ export class VRMCharacterRenderer {
     }
     if (leftUpperArm) {
       leftUpperArm.rotation.z = armSign * (1.16 + idleArmBreath * 0.75 - swayX * 0.06);
-      leftUpperArm.rotation.x = 0.07 + breathWave * 0.4;
+      leftUpperArm.rotation.x = armSign * (0.07 + breathWave * 0.4);
     }
     if (leftLowerArm) {
-      leftLowerArm.rotation.y = -armSign * (0.18 + breathWave * 0.35);
+      // Local +Y is world +Y for both VRM 0.x and VRM 1.0, so bending the left elbow forward is always -Y
+      leftLowerArm.rotation.y = -(0.18 + breathWave * 0.35);
       leftLowerArm.rotation.z = armSign * (0.08 - bounce * 0.06);
     }
     if (leftHand) {
@@ -1191,18 +1392,18 @@ export class VRMCharacterRenderer {
     const restRightUpperZ = -armSign * (1.16 + idleArmBreath * 0.75 + swayX * 0.06);
     const waveRightUpperZ = -armSign * 0.18;
     const restRightUpperY = 0;
-    const waveRightUpperY = armSign * 0.38;
+    const waveRightUpperY = 0.38;
     if (rightUpperArm) {
       rightUpperArm.rotation.z = lerp(restRightUpperZ, waveRightUpperZ, waveAmt);
       rightUpperArm.rotation.y = lerp(restRightUpperY, waveRightUpperY, waveAmt);
-      rightUpperArm.rotation.x = lerp(0.07 + breathWave * 0.4, 0.12, waveAmt);
+      rightUpperArm.rotation.x = armSign * lerp(0.07 + breathWave * 0.4, 0.12, waveAmt);
     }
 
-    const restRightLowerY = armSign * (0.18 + breathWave * 0.35);
+    const restRightLowerY = 0.18 + breathWave * 0.35;
     const restRightLowerZ = -armSign * (0.08 - bounce * 0.06);
     const waveRightLowerZ = armSign * (1.82 + waveSwing * 0.28);
     if (rightLowerArm) {
-      rightLowerArm.rotation.y = lerp(restRightLowerY, armSign * 0.22, waveAmt);
+      rightLowerArm.rotation.y = lerp(restRightLowerY, 0.22, waveAmt);
       rightLowerArm.rotation.z = lerp(restRightLowerZ, waveRightLowerZ, waveAmt);
     }
 
@@ -1269,24 +1470,28 @@ export class VRMCharacterRenderer {
       breathWave * 0.24;
     const bodyRoll = (physicsFrame?.bodyRoll ?? 0) * 0.11;
 
+    const rollSign = this.isVrm0 ? 1 : -1;
+    const pitchSign = this.isVrm0 ? -1 : 1;
+
     if (hips) {
       hips.position.set(
         this.restHipsPos.x + swayX * worldSignX,
         this.restHipsPos.y + bobY,
         this.restHipsPos.z,
       );
-      hips.rotation.z = lerp(hips.rotation.z, bodyRoll * 0.35, 0.22);
+      hips.rotation.z = lerp(hips.rotation.z, bodyRoll * 0.35 * rollSign, 0.22);
       hips.rotation.y = lerp(hips.rotation.y, (physicsFrame?.bodySwayX ?? 0) * 0.06, 0.2);
     }
 
     const chestNode = upperChest ?? chest ?? spine;
     if (chestNode) {
       const pitchTarget =
-        breathWave - (physicsFrame?.verticalBounce ?? 0) * 0.05 + this.smoothed.headX * 0.14;
+        (breathWave - (physicsFrame?.verticalBounce ?? 0) * 0.05) * pitchSign +
+        this.smoothed.headX * 0.14;
       chestNode.rotation.x = lerp(chestNode.rotation.x, pitchTarget, 0.22);
     }
     if (chest && upperChest) {
-      chest.rotation.z = lerp(chest.rotation.z, bodyRoll * 0.45, 0.2);
+      chest.rotation.z = lerp(chest.rotation.z, bodyRoll * 0.45 * rollSign, 0.2);
     }
   }
 
@@ -1399,8 +1604,10 @@ export class VRMCharacterRenderer {
       if (weight < 0.005) return;
       const bone = humanoid.getNormalizedBoneNode(boneName);
       if (!bone) return;
+      // Rotating vrm.scene by PI around Y flips X and Z bone axes between VRM 0.x and VRM 1.0,
+      // while Y rotation remains identical in both conventions.
       bone.rotation.x = lerp(bone.rotation.x, rot.x * armSign, weight);
-      bone.rotation.y = lerp(bone.rotation.y, rot.y * armSign, weight);
+      bone.rotation.y = lerp(bone.rotation.y, rot.y, weight);
       bone.rotation.z = lerp(bone.rotation.z, rot.z * armSign, weight);
     };
 
@@ -1535,8 +1742,13 @@ export class VRMCharacterRenderer {
     const blinkVal = standbyPose
       ? Math.max(standbyPose.eyeLHTemp, standbyPose.eyeRHTemp, autoBlinkVal)
       : autoBlinkVal;
-    em.setValue('blinkLeft', smileActive ? 0 : clamp01(blinkVal));
-    em.setValue('blinkRight', smileActive ? 0 : clamp01(blinkVal));
+    const blinkAmt = smileActive ? 0 : clamp01(blinkVal);
+    if (em.getExpression('blinkLeft') || em.getExpression('blinkRight')) {
+      em.setValue('blinkLeft', blinkAmt);
+      em.setValue('blinkRight', blinkAmt);
+    } else if (em.getExpression('blink')) {
+      em.setValue('blink', blinkAmt);
+    }
 
     // Expressive multi-viseme audio lip-sync even when webcam tracking is standby
     const mouthLevel = clamp01(Math.max(audioMouth, expression?.mouthOpen ?? 0));
@@ -1677,15 +1889,17 @@ export class VRMCharacterRenderer {
     const calY = this.headCalibration?.y ?? 0;
     const calZ = this.headCalibration?.z ?? 0;
 
+    // Kalidokit Face.solve outputs VRM 0.x bone Eulers; VRM 1.0 flips X and Z relative to VRM 0.x.
+    const kalidoXZSign = this.isVrm0 ? 1 : -1;
     const pitchSign = this.isVrm0 ? -1 : 1;
     const rollSign = this.isVrm0 ? 1 : -1;
     const motionPitch = (physicsFrame?.motion.headPitch ?? 0) * pitchSign;
     const motionYaw = physicsFrame?.motion.headYaw ?? 0;
     const motionRoll = (physicsFrame?.motion.headRoll ?? 0) * rollSign;
 
-    const targetX = (riggedFace.head.x - calX) * sens + motionPitch;
+    const targetX = (riggedFace.head.x - calX) * sens * kalidoXZSign + motionPitch;
     const targetY = (riggedFace.head.y - calY) * sens + motionYaw;
-    const targetZ = (riggedFace.head.z - calZ) * sens + motionRoll;
+    const targetZ = (riggedFace.head.z - calZ) * sens * kalidoXZSign + motionRoll;
 
     s.headX = lerp(s.headX, targetX, headAlpha);
     s.headY = lerp(s.headY, targetY, headAlpha);
@@ -1735,8 +1949,14 @@ export class VRMCharacterRenderer {
       s.blinkR = lerp(s.blinkR, Math.max(1 - riggedFace.eye.r, autoBlinkVal), blinkAlpha);
       const smileBoost = physicsFrame?.motion.smileBoost ?? 0;
       const smileActive = Math.max(expression?.eyeSmile ?? 0, smileBoost * 0.7) > 0.55;
-      em.setValue('blinkLeft', smileActive ? 0 : clamp01(s.blinkL));
-      em.setValue('blinkRight', smileActive ? 0 : clamp01(s.blinkR));
+      const blinkLVal = smileActive ? 0 : clamp01(s.blinkL);
+      const blinkRVal = smileActive ? 0 : clamp01(s.blinkR);
+      if (em.getExpression('blinkLeft') || em.getExpression('blinkRight')) {
+        em.setValue('blinkLeft', blinkLVal);
+        em.setValue('blinkRight', blinkRVal);
+      } else if (em.getExpression('blink')) {
+        em.setValue('blink', (blinkLVal + blinkRVal) * 0.5);
+      }
 
       const m = riggedFace.mouth.shape;
       s.aa = lerp(s.aa, Math.max(m.A, audioMouth), mouthAlpha);

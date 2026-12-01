@@ -74,6 +74,23 @@ export type SoundboardStatus = {
   bypass?: boolean;
 };
 
+export type LocalModelKind = "live2d-zip" | "live2d-folder" | "vrm" | "rar-needs-extract";
+
+export type LocalModelEntry = {
+  id: string;
+  name: string;
+  filename: string;
+  kind: LocalModelKind;
+  sizeBytes: number;
+  sourceDir: string;
+};
+
+export type LocalModelsResponse = {
+  status?: string;
+  models: LocalModelEntry[];
+  scannedDirs: string[];
+};
+
 export type VoicePresetMap = Record<string, Record<string, unknown>>;
 
 export const normalizeServerUrl = (raw: string): string => {
@@ -315,6 +332,32 @@ export class VCServerClient {
     );
     opts.onProgress?.(`Loading slot #${opts.slot}...`);
     return this.request<unknown>("/load_model", { method: "POST", body }, 300000);
+  }
+
+  listLocalModels(): Promise<LocalModelsResponse> {
+    return this.request<LocalModelsResponse>("/api/local-models");
+  }
+
+  async downloadLocalModel(modelId: string): Promise<ArrayBuffer> {
+    const headers = new Headers();
+    if (this.accessToken) {
+      headers.set("Authorization", `Bearer ${this.accessToken}`);
+    }
+    const res = await fetch(`${this.baseUrl}/api/local-models/${encodeURIComponent(modelId)}/download`, {
+      headers,
+      signal: AbortSignal.timeout(120000),
+    });
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const json = (await res.json()) as { detail?: string };
+        if (json?.detail) detail = json.detail;
+      } catch {
+        // Use HTTP status fallback
+      }
+      throw new Error(detail);
+    }
+    return res.arrayBuffer();
   }
 
   async convertVoicePcm16(pcm16Buffer: ArrayBuffer): Promise<{ output: ArrayBuffer; rttMs: number }> {

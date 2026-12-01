@@ -9,7 +9,9 @@ def _ts():
 
 _PROVIDER_TO_DEVICE = {
     'DmlExecutionProvider': 'dml',
-    'OpenVINOExecutionProvider': 'openvino',
+    # OpenVINO does not accept 'openvino' as an OrtValue device string; CPU OrtValues
+    # work cleanly with OpenVINOExecutionProvider without raising InvalidArgument.
+    'OpenVINOExecutionProvider': 'cpu',
     'CUDAExecutionProvider': 'cuda',
 }
 
@@ -24,6 +26,12 @@ def get_ort_device(session: ort.InferenceSession) -> str:
 
 def createORTSession(model_path: str, device_id: int = 0):
     """Create an ONNX Runtime inference session with optimized provider selection."""
+    if not os.path.isfile(model_path) or os.path.getsize(model_path) == 0:
+        raise FileNotFoundError(
+            f"ONNX model weight file is missing or empty (0 bytes): {model_path}\n"
+            "Download or copy valid THA3/THA4 ONNX weights into desktop/data/models/ "
+            "(see desktop/README.md, 'Model weights')."
+        )
     filename = os.path.basename(model_path)
     print(f'{_ts()} [ORT] Loading ONNX model from path {model_path}...')
 
@@ -36,11 +44,10 @@ def createORTSession(model_path: str, device_id: int = 0):
         providers.append('DmlExecutionProvider')
         provider_options.append({'device_id': device_id, "execution_mode": "parallel", "arena_extend_strategy": "kSameAsRequested"})
 
-    # 2. OpenVINO (Great for Intel NPUs and CPUs)
+    # 2. OpenVINO (Intel GPUs/CPUs/NPUs - let OpenVINO auto-select instead of forcing NPU_FP16)
     if 'OpenVINOExecutionProvider' in available_providers:
         providers.append('OpenVINOExecutionProvider')
-        # Attempt to use NPU if available, otherwise fallback to CPU
-        provider_options.append({'device_type': 'NPU_FP16'}) # Default to NPU for performance
+        provider_options.append({})
 
     # 3. CUDA (For Nvidia GPUs if not using TensorRT)
     if 'CUDAExecutionProvider' in available_providers:

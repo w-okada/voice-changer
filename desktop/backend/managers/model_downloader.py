@@ -14,19 +14,16 @@ import sys
 _MODEL_MARKERS = [
     os.path.join('tha4_student', 'face_morpher.onnx'),
     os.path.join('tha4', 'fp16', 'decomposer.onnx'),
-    os.path.join('tha3', 'standard', 'fp16', 'decomposer.onnx'),
+    os.path.join('tha4', 'fp32', 'decomposer.onnx'),
     os.path.join('tha3', 'seperable', 'fp16', 'decomposer.onnx'),
+    os.path.join('tha3', 'seperable', 'fp32', 'decomposer.onnx'),
+    os.path.join('tha3', 'standard', 'fp16', 'decomposer.onnx'),
+    os.path.join('tha3', 'standard', 'fp32', 'decomposer.onnx'),
 ]
 
-_THA3_COMPONENTS = [
-    'combiner.onnx', 'decomposer.onnx', 'editor.onnx', 'morpher.onnx',
-    'rotator.onnx', 'merge.onnx', 'merge_no_eyebrow.onnx',
-]
-
-_THA4_COMPONENTS = [
-    'body_morpher.onnx', 'combiner.onnx', 'decomposer.onnx', 'morpher.onnx',
-    'upscaler.onnx', 'merge.onnx', 'merge_no_eyebrow.onnx',
-]
+# Runtime ONNX files actually loaded by THA3ORTSessions / THA4ORTSessions
+_THA_RUNTIME_EYEBROW_COMPONENTS = ['decomposer.onnx', 'merge.onnx']
+_THA_RUNTIME_NO_EYEBROW_COMPONENTS = ['decomposer.onnx', 'combiner.onnx', 'merge_no_eyebrow.onnx']
 
 _THA4_STUDENT_COMPONENTS = [
     'face_morpher.onnx', 'body_morpher.onnx',
@@ -56,7 +53,12 @@ def _check_components(base_dir: str, components):
     return missing
 
 
-def validate_selected_model(model_select: str, model_name: str = '', use_tensorrt: bool = False):
+def validate_selected_model(
+    model_select: str,
+    model_name: str = '',
+    use_tensorrt: bool = False,
+    use_eyebrow: bool = False,
+):
     """Validate that the selected model variant has local files needed to launch."""
     models_dir = get_models_dir()
 
@@ -73,16 +75,20 @@ def validate_selected_model(model_select: str, model_name: str = '', use_tensorr
         missing = _check_components(model_dir, required)
         return (len(missing) == 0, model_dir, missing)
 
+    required_tha = (
+        _THA_RUNTIME_EYEBROW_COMPONENTS if use_eyebrow else _THA_RUNTIME_NO_EYEBROW_COMPONENTS
+    )
+
     if 'tha4' in model_select:
         precision = 'fp16' if 'half' in model_select else 'fp32'
         model_dir = os.path.join(models_dir, 'tha4', precision)
-        missing = _check_components(model_dir, _THA4_COMPONENTS)
+        missing = _check_components(model_dir, required_tha)
         return (len(missing) == 0, model_dir, missing)
 
     precision = 'fp16' if 'half' in model_select else 'fp32'
     family = 'seperable' if 'seperable' in model_select else 'standard'
     model_dir = os.path.join(models_dir, 'tha3', family, precision)
-    missing = _check_components(model_dir, _THA3_COMPONENTS)
+    missing = _check_components(model_dir, required_tha)
     return (len(missing) == 0, model_dir, missing)
 
 
@@ -102,6 +108,17 @@ def check_models_present(parent_frame=None):
         path = os.path.join(models_dir, marker)
         if os.path.exists(path) and os.path.getsize(path) > 0:
             return True
+
+    custom_dir = os.path.join(models_dir, 'custom_tha4_models')
+    if os.path.isdir(custom_dir):
+        for entry in os.listdir(custom_dir):
+            cand = os.path.join(custom_dir, entry)
+            if not os.path.isdir(cand):
+                continue
+            for fname in ('face_morpher.onnx', 'face_morpher.trt'):
+                fpath = os.path.join(cand, fname)
+                if os.path.exists(fpath) and os.path.getsize(fpath) > 0:
+                    return True
 
     print(f"No model weights found under {models_dir}. See desktop/README.md, 'Model weights', for how to install them.")
     # wx is imported here rather than at module scope: this module must be

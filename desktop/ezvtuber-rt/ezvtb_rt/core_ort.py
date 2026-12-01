@@ -1,6 +1,7 @@
 from typing import List, Optional
 import cv2
 import numpy as np
+import onnxruntime as ort
 import os
 from ezvtb_rt.tha3_ort import THA3ORTSessions, THA3ORTNonDefaultSessions
 from ezvtb_rt.cache import Cacher
@@ -8,7 +9,6 @@ from ezvtb_rt.tha4_ort import THA4ORTSessions, THA4ORTNonDefaultSessions
 from ezvtb_rt.tha4_student_ort import THA4StudentORTSessions
 import ezvtb_rt
 from ezvtb_rt.ort_utils import createORTSession
-import pyanime4k
 
 
 def _mark_interpolated_frames(frames: np.ndarray) -> None:
@@ -105,11 +105,19 @@ class CoreORT:
         self.rife_model_scale: int = rife_model_scale
         self.sr: Optional[ort.InferenceSession] = None
         self.sr_cacher: Optional[Cacher] = None
-        self.sr_a4k = pyanime4k.Processor(
-            processor_type="opencl",
-            device=0,
-            model="acnet-gan"
-        ) if sr_a4k else None
+        self.sr_a4k = None
+        if sr_a4k:
+            try:
+                import pyanime4k
+            except ImportError as exc:
+                raise ImportError(
+                    "Anime4K SuperResolution (--sr_a4k) requires the optional 'pyanime4k' package."
+                ) from exc
+            self.sr_a4k = pyanime4k.Processor(
+                processor_type="opencl",
+                device=0,
+                model="acnet-gan"
+            )
         self.cacher: Optional[Cacher] = None
         self.last_tha_output: Optional[np.ndarray] = None
 

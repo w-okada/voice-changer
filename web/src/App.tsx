@@ -32,6 +32,8 @@ import type {
   StudioProfileData,
   TrackingTuning,
 } from './types';
+import { VCServerClient, type LocalModelEntry } from './api/vcServerClient';
+import type { CompanionEmotion } from './audio/vtuberCompanion';
 import { Live2DCubismRenderer } from './character/cubismRenderer';
 import { VRMCharacterRenderer, type VrmCharacterStyle } from './utils/vrmRenderer';
 import { VtuberPhysicsController } from './utils/vtuberPhysics';
@@ -443,9 +445,68 @@ function App() {
     [voice.lipSyncActive, voice.analysers.output, voice.outputStream, voice.lipSyncLabel],
   );
   const audioLipSync = useAudioLipSync(externalLipSync);
+  const ttsMouthRef = useRef(0);
   useEffect(() => {
     stopStandaloneMicRef.current = audioLipSync.stop;
   }, [audioLipSync.stop]);
+
+  // Local Models Library (Open-LLM-VTuber style ~/Models auto-discovery via Local AI Server)
+  const [localModels, setLocalModels] = useState<LocalModelEntry[]>([]);
+  const [localModelsLoading, setLocalModelsLoading] = useState(false);
+  const visibleLocalModels = voice.serverInfo ? localModels : [];
+
+  const refreshLocalModels = useCallback(async () => {
+    if (!voice.serverInfo) {
+      setLocalModels([]);
+      return;
+    }
+    setLocalModelsLoading(true);
+    try {
+      const client = new VCServerClient(voice.serverUrl, voice.accessToken);
+      const res = await client.listLocalModels();
+      setLocalModels(res.models ?? []);
+    } catch {
+      // Optional endpoint on older servers — fail silently
+    } finally {
+      setLocalModelsLoading(false);
+    }
+  }, [voice.serverInfo, voice.serverUrl, voice.accessToken]);
+
+  useEffect(() => {
+    if (!voice.serverInfo) return;
+    let cancelled = false;
+    const client = new VCServerClient(voice.serverUrl, voice.accessToken);
+    void client
+      .listLocalModels()
+      .then((res) => {
+        if (!cancelled) setLocalModels(res.models ?? []);
+      })
+      .catch(() => {
+        // Optional endpoint on older servers — fail silently
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [voice.serverInfo, voice.serverUrl, voice.accessToken]);
+
+  const handleCompanionEmotion = useCallback(
+    (emotion: CompanionEmotion) => {
+      if (emotion === 'happy') {
+        setExpression({ eyeSmile: 0.85, angry: 0, sad: 0, relaxed: 0, eyebrowRaise: 0.2 });
+      } else if (emotion === 'surprised') {
+        setExpression({ eyebrowRaise: 0.9, eyeSmile: 0, angry: 0, sad: 0, relaxed: 0 });
+      } else if (emotion === 'angry') {
+        setExpression({ angry: 0.85, eyeSmile: 0, sad: 0, relaxed: 0, eyebrowRaise: 0 });
+      } else if (emotion === 'sad') {
+        setExpression({ sad: 0.85, eyeSmile: 0, angry: 0, relaxed: 0, eyebrowRaise: 0 });
+      } else if (emotion === 'relaxed') {
+        setExpression({ relaxed: 0.8, eyeSmile: 0.3, angry: 0, sad: 0, eyebrowRaise: 0 });
+      } else {
+        vtuber.resetExpression();
+      }
+    },
+    [setExpression, vtuber],
+  );
 
   const stageRecorder = useStageRecorder();
   const popout = usePopoutStage(STAGE_RENDER_SIZE);
@@ -598,14 +659,14 @@ function App() {
       vrmModelId: string,
       style: VrmCharacterStyle | null,
       displayName: string,
-    ): Promise<boolean> => {
+    ): Promise<'loaded' | 'aborted' | 'failed'> => {
       const renderer = vrmRendererRef.current;
       const entry = getBuiltInVrmById(vrmModelId);
-      if (!renderer || !entry) return false;
+      if (!renderer || !entry) return 'failed';
       if (!renderer.hasWebGL()) {
         setVrmError('WebGL 3D context is unavailable in this browser — using 2.5D mode.');
         setVrmLoadingLabel(null);
-        return false;
+        return 'failed';
       }
 
       // Fast path: base 3D rig is already loaded in WebGL — just swap cosplay styling in <20ms!
@@ -617,7 +678,7 @@ function App() {
         setVrmError(null);
         setVrmLoadingLabel(null);
         setAvatarMode('vrm');
-        return true;
+        return 'loaded';
       }
 
       const seq = ++vrmLoadSeqRef.current;
@@ -647,14 +708,14 @@ function App() {
 
         if (seq !== vrmLoadSeqRef.current) {
           URL.revokeObjectURL(blobUrl);
-          return false;
+          return 'aborted';
         }
 
         setVrmLoadingLabel(`Initializing 3D Rig (${displayName})...`);
         const ok = await renderer.loadModel(blobUrl, vrmModelId);
         if (seq !== vrmLoadSeqRef.current) {
           URL.revokeObjectURL(blobUrl);
-          return false;
+          return 'aborted';
         }
 
         if (ok) {
@@ -669,18 +730,18 @@ function App() {
           setAvatarMode('vrm');
           // Greet the browser visitor with a lively 3D wave & hair physics settle
           physicsControllerRef.current.triggerMotion('wave');
-          return true;
+          return 'loaded';
         }
         URL.revokeObjectURL(blobUrl);
         const detail = renderer.getLastError();
         setVrmError(`3D VRM failed${detail ? `: ${detail}` : ''}`);
         setVrmLoadingLabel(null);
-        return false;
+        return 'failed';
       } catch (err) {
-        if (abort.signal.aborted || seq !== vrmLoadSeqRef.current) return false;
+        if (abort.signal.aborted || seq !== vrmLoadSeqRef.current) return 'aborted';
         setVrmError(err instanceof Error ? err.message : String(err));
         setVrmLoadingLabel(null);
-        return false;
+        return 'failed';
       }
     },
     [],
@@ -688,10 +749,10 @@ function App() {
 
   // Load any verified built-in Live2D Cubism (VTube Studio) model with Cache API persistence
   const activateBuiltInLive2d = useCallback(
-    async (live2dModelId: string, displayName?: string): Promise<boolean> => {
+    async (live2dModelId: string, displayName?: string): Promise<'loaded' | 'aborted' | 'failed'> => {
       const renderer = live2dRendererRef.current;
       const entry = getBuiltInLive2DById(live2dModelId);
-      if (!renderer || !entry) return false;
+      if (!renderer || !entry) return 'failed';
 
       if (renderer.isReady() && renderer.getLoadedKey() === live2dModelId) {
         setActiveLive2dId(live2dModelId);
@@ -700,7 +761,7 @@ function App() {
         setLive2dError(null);
         setLive2dLoadingLabel(null);
         setAvatarMode('live2d');
-        return true;
+        return 'loaded';
       }
 
       const seq = ++live2dLoadSeqRef.current;
@@ -723,11 +784,11 @@ function App() {
           entry.fallbackUrl,
           labelName,
         );
-        if (seq !== live2dLoadSeqRef.current) return false;
+        if (seq !== live2dLoadSeqRef.current) return 'aborted';
 
         setLive2dLoadingLabel(`Compiling .moc3 Rig (${labelName})…`);
         const ok = await renderer.loadBundle(bundle, live2dModelId);
-        if (seq !== live2dLoadSeqRef.current) return false;
+        if (seq !== live2dLoadSeqRef.current) return 'aborted';
 
         if (ok) {
           renderer.setCameraConfig(cameraConfigRef.current);
@@ -740,17 +801,17 @@ function App() {
           setLive2dLoadingLabel(null);
           setAvatarMode('live2d');
           physicsControllerRef.current.triggerMotion('wave');
-          return true;
+          return 'loaded';
         }
         const detail = renderer.getLastError();
         setLive2dError(`Live2D failed${detail ? `: ${detail}` : ''}`);
         setLive2dLoadingLabel(null);
-        return false;
+        return 'failed';
       } catch (err) {
-        if (abort.signal.aborted || seq !== live2dLoadSeqRef.current) return false;
+        if (abort.signal.aborted || seq !== live2dLoadSeqRef.current) return 'aborted';
         setLive2dError(err instanceof Error ? err.message : String(err));
         setLive2dLoadingLabel(null);
-        return false;
+        return 'failed';
       }
     },
     [],
@@ -763,17 +824,17 @@ function App() {
         void activatePersonaPortrait(persona, targetMode === 'png');
       }
       if (targetMode === 'live2d') {
-        const ok = await activateBuiltInLive2d(persona.live2dModelId, persona.name);
-        if (!ok && persona.portraitUrl) {
+        const status = await activateBuiltInLive2d(persona.live2dModelId, persona.name);
+        if (status === 'failed' && persona.portraitUrl) {
           setAvatarMode('png');
         }
       } else if (targetMode === 'vrm') {
-        const ok = await activateBuiltInVrm(
+        const status = await activateBuiltInVrm(
           persona.vrmModelId,
           vrmStyleEnabledRef.current ? persona.vrmStyle : null,
           persona.name,
         );
-        if (!ok && persona.portraitUrl) {
+        if (status === 'failed' && persona.portraitUrl) {
           setAvatarMode('png');
         }
       } else if (targetMode === 'studio') {
@@ -1047,12 +1108,12 @@ function App() {
 
       // Load real 3D VRM anime rig for the initial character (cached permanently in Cache API)
       if (!cancelled) {
-        const ok = await activateBuiltInVrm(
+        const status = await activateBuiltInVrm(
           initialPersona.vrmModelId,
           vrmStyleEnabledRef.current ? initialPersona.vrmStyle : null,
           initialPersona.name,
         );
-        if (!cancelled && !ok) {
+        if (!cancelled && status === 'failed') {
           setAvatarMode(pngSpritesRef.current.idle ? 'png' : 'studio');
         }
       }
@@ -1134,7 +1195,13 @@ function App() {
     async (file: File | undefined) => {
       if (!file) return;
       if (!file.name.toLowerCase().endsWith('.zip')) {
-        setLive2dError('Please select a VTube Studio / Live2D .zip archive (or use Folder).');
+        if (file.name.toLowerCase().endsWith('.rar')) {
+          setLive2dError(
+            'RAR archives cannot be extracted directly in browsers — extract the folder once and drag the extracted folder (or re-zip as .zip) onto the stage.',
+          );
+        } else {
+          setLive2dError('Please select a VTube Studio / Live2D .zip archive (or use Folder).');
+        }
         setAvatarMode('live2d');
         return;
       }
@@ -1602,6 +1669,11 @@ function App() {
         const lower = first.name.toLowerCase();
         if (lower.endsWith('.zip')) {
           await handleLive2dZipUpload(first);
+        } else if (lower.endsWith('.rar')) {
+          setLive2dError(
+            'RAR archives cannot be extracted directly in browsers — extract the folder once and drag the extracted folder (or re-zip as .zip) onto the stage.',
+          );
+          setAvatarMode('live2d');
         } else if (lower.endsWith('.vrm')) {
           await handleVrmUpload(first);
         } else if (first.type.startsWith('image/')) {
@@ -1640,7 +1712,7 @@ function App() {
       const dtSec = Math.min(Math.max((nowMs - prevMs) / 1000, 1 / 240), 0.05);
 
       const tuning = trackingTuningRef.current;
-      const audioMouth = audioLipSync.levelRef.current;
+      const audioMouth = Math.max(audioLipSync.levelRef.current, ttsMouthRef.current);
       const isTracking = vtuber.trackingRef.current;
       const webcamActive = Boolean(isTracking && isLoadedRef.current && vtuber.poseRef.current);
 
@@ -2274,6 +2346,37 @@ function App() {
                     trackingTuning={trackingTuning}
                     onChangeTuning={handleUpdateTuning}
                     onTriggerMotion={handleTriggerMotion}
+                    localModels={visibleLocalModels}
+                    localModelsConnected={Boolean(voice.serverInfo)}
+                    localModelsLoading={localModelsLoading}
+                    onRefreshLocalModels={() => void refreshLocalModels()}
+                    onLoadLocalModel={(entry) => {
+                      void (async () => {
+                        try {
+                          const client = new VCServerClient(voice.serverUrl, voice.accessToken);
+                          if (entry.kind === 'vrm') {
+                            setVrmLoadingLabel(`Loading local VRM (${entry.name})...`);
+                            setAvatarMode('vrm');
+                            const ab = await client.downloadLocalModel(entry.id);
+                            await handleVrmUpload(new File([ab], entry.filename));
+                          } else {
+                            setLive2dLoadingLabel(`Loading local Live2D (${entry.name})…`);
+                            setAvatarMode('live2d');
+                            const ab = await client.downloadLocalModel(entry.id);
+                            await loadCustomLive2dZipBytes(new Uint8Array(ab), entry.name);
+                          }
+                        } catch (err) {
+                          const msg = err instanceof Error ? err.message : String(err);
+                          if (entry.kind === 'vrm') {
+                            setVrmError(msg);
+                            setVrmLoadingLabel(null);
+                          } else {
+                            setLive2dError(msg);
+                            setLive2dLoadingLabel(null);
+                          }
+                        }
+                      })();
+                    }}
                   />
 
                   <div className="kv-section">
@@ -2884,6 +2987,10 @@ function App() {
                   activePersona={activePersonaId ? activePersona : null}
                   lipSyncLabel={audioLipSync.usingExternal ? 'Synced -> Avatar' : audioLipSync.sourceLabel}
                   lipSyncSynced={audioLipSync.usingExternal}
+                  onTtsMouthLevel={(lvl) => {
+                    ttsMouthRef.current = lvl;
+                  }}
+                  onCompanionEmotion={handleCompanionEmotion}
                 />
               </div>
             </div>
@@ -3211,6 +3318,10 @@ function App() {
                 lipSyncLabel={audioLipSync.usingExternal ? 'Synced' : audioLipSync.sourceLabel}
                 lipSyncSynced={audioLipSync.usingExternal}
                 onOpenExpanded={() => setViewMode('voice')}
+                onTtsMouthLevel={(lvl) => {
+                  ttsMouthRef.current = lvl;
+                }}
+                onCompanionEmotion={handleCompanionEmotion}
               />
             </div>
           </aside>
