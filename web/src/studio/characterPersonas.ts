@@ -23,6 +23,8 @@ export interface CharacterPersona {
   /** Tailored zero-latency AudioWorklet Live DSP preset ID in VOICE_PRESETS. */
   dspPresetId: string;
   recommendedPitch: number;
+  /** Target character vocal fundamental frequency in Hz for Male/Female/Auto mic adaptation. */
+  targetF0Hz: number;
   accentHex: string;
   secondaryHex: string;
   tagline: string;
@@ -57,9 +59,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'YaeMiko_RVC',
     dspPresetId: 'yae-miko-dsp',
     recommendedPitch: 10,
+    targetF0Hz: 215,
     accentHex: '#f598b6',
     secondaryHex: '#a855f7',
-    tagline: '3D VRM kitsune shrine maiden · sakura hair, fox ears & teasing alto voice',
+    tagline: '2.5D kitsune shrine maiden rig · sakura fox ears, gold earrings & teasing alto voice',
   },
   {
     id: 'makima',
@@ -83,9 +86,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'Makima_RVC',
     dspPresetId: 'makima-dsp',
     recommendedPitch: 8,
+    targetF0Hz: 204,
     accentHex: '#d9655b',
     secondaryHex: '#e8a832',
-    tagline: '3D VRM coral-red rig · golden gaze & calm commanding alto voice',
+    tagline: '2.5D Public Safety suit rig · ringed golden gaze, coral braid & commanding alto voice',
   },
   {
     id: 'power',
@@ -109,9 +113,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'Power_RVC',
     dspPresetId: 'power-dsp',
     recommendedPitch: 10,
+    targetF0Hz: 256,
     accentHex: '#f4c4ba',
     secondaryHex: '#dc2626',
-    tagline: '3D VRM blood-fiend rig · crimson horns & chaotic bright soprano voice',
+    tagline: '2.5D blood-fiend rig · crimson horns, cross-pupil eyes & chaotic soprano voice',
   },
   {
     id: 'hinata',
@@ -135,9 +140,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'HinataHyuga_RVC',
     dspPresetId: 'hinata-dsp',
     recommendedPitch: 12,
+    targetF0Hz: 248,
     accentHex: '#4c5887',
     secondaryHex: '#dcd2f4',
-    tagline: '3D VRM hime-cut indigo rig · pearl lavender eyes & gentle voice',
+    tagline: '2.5D hime-cut indigo rig · pearl lavender eyes & gentle soft-spoken voice',
   },
   {
     id: 'mikasa',
@@ -161,9 +167,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'MikasaAckerman_RVC',
     dspPresetId: 'mikasa-dsp',
     recommendedPitch: 8,
+    targetF0Hz: 208,
     accentHex: '#b91c1c',
     secondaryHex: '#64748b',
-    tagline: '3D VRM sleek jet-black bob · crimson accent & composed alto voice',
+    tagline: '2.5D sleek jet-black bob · crimson scarf & composed alto voice',
   },
   {
     id: 'misa',
@@ -187,9 +194,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'MisaAmane_RVC',
     dspPresetId: 'misa-dsp',
     recommendedPitch: 12,
+    targetF0Hz: 266,
     accentHex: '#f3cf68',
     secondaryHex: '#e11d48',
-    tagline: '3D VRM gothic blonde idol rig · bright soprano voice',
+    tagline: '2.5D gothic blonde twin-tail idol rig · bright energetic soprano voice',
   },
   {
     id: 'raiden',
@@ -213,9 +221,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'RaidenShogun_RVC',
     dspPresetId: 'raiden-dsp',
     recommendedPitch: 8,
+    targetF0Hz: 198,
     accentHex: '#8b5cf6',
     secondaryHex: '#c084fc',
-    tagline: '3D VRM electro-violet rig · regal composed alto voice',
+    tagline: '2.5D electro-violet braided rig · regal composed alto voice',
   },
   {
     id: 'maki',
@@ -235,13 +244,14 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
       accessory: 'glasses',
     },
     portraitUrl: './avatars/maki.webp',
-    onnxModelId: 'KikotoMahiro_o',
+    onnxModelId: 'KikotoKurage_o',
     serverSampleId: 'ZeninMaki_RVC',
     dspPresetId: 'maki-dsp',
     recommendedPitch: 8,
+    targetF0Hz: 210,
     accentHex: '#3a755b',
     secondaryHex: '#d97706',
-    tagline: '3D VRM emerald ponytail rig · glasses & sharp assertive voice',
+    tagline: '2.5D emerald ponytail rig · tinted glasses & sharp assertive voice',
   },
   {
     id: 'gojo',
@@ -265,9 +275,10 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     serverSampleId: 'GojoSatoru_RVC',
     dspPresetId: 'gojo-dsp',
     recommendedPitch: 0,
+    targetF0Hz: 126,
     accentHex: '#38bdf8',
     secondaryHex: '#e8eef7',
-    tagline: '3D VRM high-collar sorcerer rig · snow-white hair, Six Eyes cyan & tenor voice',
+    tagline: '2.5D high-collar sorcerer rig · snow-white hair, Six Eyes cyan & tenor voice',
   },
   {
     id: 'sakura',
@@ -288,6 +299,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     onnxModelId: 'Tsukuyomi-chan_o',
     dspPresetId: 'natural-fem',
     recommendedPitch: 10,
+    targetF0Hz: 224,
     accentHex: '#ff5c94',
     secondaryHex: '#a34fd6',
     tagline: 'Flagship studio idol · Tsukuyomi-chan ONNX pairing',
@@ -311,6 +323,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     onnxModelId: 'KikotoMahiro_o',
     dspPresetId: 'velvet-alto',
     recommendedPitch: 10,
+    targetF0Hz: 205,
     accentHex: '#f48fb1',
     secondaryHex: '#dc2626',
     tagline: 'Mystic fox spirit · Kikoto Mahiro ONNX pairing',
@@ -334,6 +347,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     onnxModelId: 'Amitaro_o',
     dspPresetId: 'anime-bright',
     recommendedPitch: 12,
+    targetF0Hz: 262,
     accentHex: '#5b8def',
     secondaryHex: '#f59e0b',
     tagline: 'Playful neon catgirl · Amitaro ONNX pairing',
@@ -357,6 +371,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     onnxModelId: 'KikotoKurage_o',
     dspPresetId: 'cyber-radio',
     recommendedPitch: 12,
+    targetF0Hz: 220,
     accentHex: '#22d3ee',
     secondaryHex: '#8b5cf6',
     tagline: 'Netrunner synth · Kikoto Kurage ONNX + Cyber Comms DSP',
@@ -380,6 +395,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     onnxModelId: 'JVNV_M2_o',
     dspPresetId: 'deep-baritone',
     recommendedPitch: -3,
+    targetF0Hz: 96,
     accentHex: '#ef4444',
     secondaryHex: '#2d2438',
     tagline: 'Nocturnal gothic demon · JVNV Male Baritone ONNX pairing',

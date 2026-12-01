@@ -5,7 +5,7 @@
  * and standard RVC v2 ONNX voice synthesis weights completely inside the browser.
  */
 import * as ort from "onnxruntime-web/wasm";
-import { clamp, resampleFloat32 } from "./dspCore";
+import { clamp, computeAutoPitchSemitones, resampleFloat32, type InputVoiceProfile } from "./dspCore";
 
 export type OnnxVoiceModel = {
   id: string;
@@ -16,6 +16,8 @@ export type OnnxVoiceModel = {
   modelUrl: string;
   modelUrls?: string[];
   recommendedTune: number;
+  /** Target character fundamental pitch in Hz for automatic Male/Female speaker adaptation. */
+  targetF0Hz: number;
   isV1?: boolean;
 };
 
@@ -40,6 +42,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tokina_shigure/tokina_shigure_v2_40k_e100_simple.onnx",
     recommendedTune: 10,
+    targetF0Hz: 215,
   },
   {
     id: "Tsukuyomi-chan_o",
@@ -50,6 +53,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tsukuyomi-chan/tsukuyomi_v2_40k_e100_simple.onnx",
     recommendedTune: 12,
+    targetF0Hz: 248,
   },
   {
     id: "KikotoKurage_o",
@@ -60,6 +64,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_kurage/kikoto_kurage_v2_40k_e100_simple.onnx",
     recommendedTune: 10,
+    targetF0Hz: 226,
   },
   {
     id: "KikotoMahiro_o",
@@ -70,6 +75,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_mahiro/kikoto_mahiro_v2_40k_simple.onnx",
     recommendedTune: 10,
+    targetF0Hz: 246,
   },
   {
     id: "Amitaro_o",
@@ -80,6 +86,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/amitaro/amitaro_v2_40k_e100_simple.onnx",
     recommendedTune: 12,
+    targetF0Hz: 266,
   },
   {
     id: "JVNV_F1_o",
@@ -90,6 +97,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F1/JVNV_F1_20e_920s_best_epoch.onnx",
     recommendedTune: 10,
+    targetF0Hz: 224,
   },
   {
     id: "JVNV_F2_o",
@@ -100,6 +108,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F2/JVNV_F2_20e_1040s_best_epoch.onnx",
     recommendedTune: 8,
+    targetF0Hz: 204,
   },
   {
     id: "JVNV_M1_o",
@@ -110,6 +119,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M1/JVNV_M1_100e_4600s.onnx",
     recommendedTune: 0,
+    targetF0Hz: 126,
   },
   {
     id: "JVNV_M2_o",
@@ -120,6 +130,7 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M2/JVNV_M2_100e_4900s.onnx",
     recommendedTune: -3,
+    targetF0Hz: 98,
   },
 ];
 
@@ -300,6 +311,18 @@ export const crepeProbsToHz = (probs: Float32Array, frameCount: number, periodic
     f0[f] = hz >= 50 && hz <= 1100 ? hz : 0;
   }
   return medianFilter3(f0);
+};
+
+/** Compute median fundamental frequency across voiced frames (70..380 Hz). */
+export const computeVoicedMedianHz = (f0Frames: Float32Array): number | null => {
+  const voiced: number[] = [];
+  for (let i = 0; i < f0Frames.length; i++) {
+    const hz = f0Frames[i] ?? 0;
+    if (hz >= 70 && hz <= 380) voiced.push(hz);
+  }
+  if (voiced.length < 3) return null;
+  voiced.sort((a, b) => a - b);
+  return voiced[Math.floor(voiced.length * 0.5)] ?? null;
 };
 
 /** Convert F0 Hz sequence into RVC fine pitchf (Hz) and mel-quantized coarse pitch bins (1..255). */
@@ -585,9 +608,18 @@ export class BrowserOnnxRvcEngine {
     opts: {
       transposeSemitones: number;
       pitchMethod: PitchMethod;
+      inputProfile?: InputVoiceProfile;
+      autoTargetF0Hz?: number | null;
+      speakerHintHz?: number | null;
+      fineTuneOffsetSt?: number;
       onStage?: (msg: string) => void;
     },
-  ): Promise<{ audio: Float32Array; sampleRate: number }> {
+  ): Promise<{
+    audio: Float32Array;
+    sampleRate: number;
+    detectedMedianHz: number | null;
+    appliedSemitones: number;
+  }> {
     const cv = this.contentvecSession;
     const rvc = this.rvcSession;
     if (!cv || !rvc) {
@@ -595,10 +627,12 @@ export class BrowserOnnxRvcEngine {
     }
 
     const full16k = resampleFloat32(monoInput, inputSampleRate, 16000);
-    // Split into <= 8s (128,000 samples @ 16k) segments aligned to ContentVec 320-sample stride
-    const segSamples = 16000 * 6; // 6s per pass keeps browser RAM compact
+    // Split into <= 6s segments aligned to ContentVec 320-sample stride
+    const segSamples = 16000 * 6;
     const outSegments: Float32Array[] = [];
     let resolvedOutRate = this.rvcSampleRate;
+    let runningMedianHz: number | null = opts.speakerHintHz ?? null;
+    let lastAppliedSt = opts.transposeSemitones;
     const totalSegments = Math.max(1, Math.ceil(full16k.length / segSamples));
 
     for (let segIdx = 0; segIdx < totalSegments; segIdx++) {
@@ -635,7 +669,26 @@ export class BrowserOnnxRvcEngine {
         opts.pitchMethod === "crepe" && this.crepeSession
           ? await this.extractCrepeF0(audio16k, tFrames)
           : extractYinF0(audio16k, tFrames);
-      const { pitch, pitchf } = quantizeF0Mel(rawF0, opts.transposeSemitones);
+
+      const segMedian = computeVoicedMedianHz(rawF0);
+      if (segMedian !== null) {
+        runningMedianHz = runningMedianHz !== null ? runningMedianHz * 0.45 + segMedian * 0.55 : segMedian;
+      }
+
+      const profile = opts.inputProfile ?? "manual";
+      const effectiveTranspose =
+        profile !== "manual" && opts.autoTargetF0Hz && opts.autoTargetF0Hz > 0
+          ? computeAutoPitchSemitones(
+              opts.autoTargetF0Hz,
+              profile,
+              runningMedianHz,
+              opts.fineTuneOffsetSt ?? 0,
+              opts.transposeSemitones,
+            )
+          : opts.transposeSemitones;
+      lastAppliedSt = effectiveTranspose;
+
+      const { pitch, pitchf } = quantizeF0Mel(rawF0, effectiveTranspose);
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: synthesizing neural RVC voice...`);
       const feeds: Record<string, ort.Tensor> = {};
@@ -717,6 +770,11 @@ export class BrowserOnnxRvcEngine {
       merged.set(seg, offset);
       offset += seg.length;
     }
-    return { audio: merged, sampleRate: resolvedOutRate };
+    return {
+      audio: merged,
+      sampleRate: resolvedOutRate,
+      detectedMedianHz: runningMedianHz,
+      appliedSemitones: lastAppliedSt,
+    };
   }
 }

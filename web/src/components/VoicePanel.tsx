@@ -1,4 +1,4 @@
-import { VOICE_PRESETS } from '../audio/dspCore';
+import { VOICE_PRESETS, type InputVoiceProfile } from '../audio/dspCore';
 import { BROWSER_ONNX_MODELS, type PitchMethod } from '../audio/onnxRvcEngine';
 import { formatDb, meterPercent, type VoiceStudioApi } from '../hooks/useVoiceStudio';
 import { PlayIcon, ServerIcon, StopSquareIcon, VolumeIcon, WaveIcon } from './Icons';
@@ -70,20 +70,22 @@ export function VoicePanel({
           <button
             type="button"
             role="tab"
-            aria-selected={voice.mode === 'browser'}
-            className={`kv-seg-btn ${voice.mode === 'browser' ? 'active' : ''}`}
-            onClick={() => voice.setMode('browser')}
+            aria-selected={voice.mode === 'onnx'}
+            className={`kv-seg-btn ${voice.mode === 'onnx' ? 'active' : ''}`}
+            onClick={() => voice.setMode('onnx')}
+            title="True AI Neural Character Voice (RVC v2 ONNX in browser — Live Mic & Clip)"
           >
-            Live DSP
+            AI Neural
           </button>
           <button
             type="button"
             role="tab"
-            aria-selected={voice.mode === 'onnx'}
-            className={`kv-seg-btn ${voice.mode === 'onnx' ? 'active' : ''}`}
-            onClick={() => voice.setMode('onnx')}
+            aria-selected={voice.mode === 'browser'}
+            className={`kv-seg-btn ${voice.mode === 'browser' ? 'active' : ''}`}
+            onClick={() => voice.setMode('browser')}
+            title="Zero-Latency WSOLA Pitch & Anti-Chipmunk Formant Shaper"
           >
-            Neural ONNX
+            Live DSP
           </button>
           <button
             type="button"
@@ -91,6 +93,7 @@ export function VoicePanel({
             aria-selected={voice.mode === 'server'}
             className={`kv-seg-btn ${voice.mode === 'server' ? 'active' : ''}`}
             onClick={() => voice.setMode('server')}
+            title="Local Python GPU PyTorch RVC Server"
           >
             AI Server
           </button>
@@ -157,17 +160,85 @@ export function VoicePanel({
           </button>
         </div>
 
+        {/* Input Speaker Calibration (Auto / Male / Female / Manual) */}
+        {voice.mode !== 'server' && (
+          <div className="kv-subbox">
+            <div className="kv-slider-top">
+              <span>Your Mic Pitch → Character</span>
+              <span className="mono">
+                {voice.telemetry.detectedF0Hz
+                  ? `${Math.round(voice.telemetry.detectedF0Hz)} Hz → `
+                  : ''}
+                {voice.activeTargetF0Hz ? `${voice.activeTargetF0Hz} Hz · ` : ''}
+                {voice.computedAutoSemitones >= 0 ? '+' : ''}
+                {voice.computedAutoSemitones.toFixed(1)} st
+              </span>
+            </div>
+            <div className="kv-seg subtle" role="group" aria-label="Input speaker voice calibration">
+              {(
+                [
+                  ['auto', 'Auto Pitch'],
+                  ['male', 'Male Mic'],
+                  ['female', 'Female Mic'],
+                  ['manual', 'Manual'],
+                ] as const satisfies readonly [InputVoiceProfile, string][]
+              ).map(([prof, label]) => (
+                <button
+                  key={prof}
+                  type="button"
+                  className={`kv-seg-btn ${voice.inputVoiceProfile === prof ? 'active' : ''}`}
+                  onClick={() => voice.setInputVoiceProfile(prof)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {voice.inputVoiceProfile !== 'manual' && (
+              <label className="kv-slider">
+                <span className="kv-slider-top">
+                  <span>Character Pitch Trim</span>
+                  <span className="mono">
+                    {voice.finePitchOffsetSt >= 0 ? '+' : ''}
+                    {voice.finePitchOffsetSt.toFixed(1)} st
+                  </span>
+                </span>
+                <input
+                  type="range"
+                  className="kv-range"
+                  min={-6}
+                  max={6}
+                  step={0.5}
+                  value={voice.finePitchOffsetSt}
+                  onChange={(e) => voice.setFinePitchOffsetSt(Number(e.target.value))}
+                />
+              </label>
+            )}
+          </div>
+        )}
+
         {/* Transport Actions */}
         <div className="kv-transport-row">
           <button
             type="button"
+            className={`kv-btn flex-1 ${voice.telemetry.running || voice.onnxMicRecording ? 'danger' : 'primary'}`}
+            disabled={voice.mode === 'onnx' && voice.onnxBusy && !voice.telemetry.running}
             className={`kv-btn flex-1 ${voice.telemetry.running || voice.onnxMicRecording || voice.onnxLiveStreaming ? 'danger' : 'primary'}`}
             disabled={voice.mode === 'onnx' && voice.onnxBusy}
             onClick={() => void voice.handleToggleStart()}
           >
             {voice.telemetry.running
-              ? 'Stop Voice'
+              ? voice.mode === 'onnx'
+                ? 'Stop Live AI Mic'
+                : 'Stop Voice'
               : voice.mode === 'onnx'
+                ? voice.onnxMicRecording
+                  ? 'Stop & Convert'
+                  : voice.onnxBusy
+                    ? 'Loading AI Voice...'
+                    : voice.source === 'file'
+                      ? 'Convert & Sync'
+                      : 'Start Live AI Mic'
+                : 'Start Live DSP'}
                 ? voice.onnxLiveStreaming
                   ? 'Stop Live Neural'
                   : voice.onnxMicRecording
@@ -378,9 +449,12 @@ export function VoicePanel({
           <div className={isExpanded ? 'kv-grid-3' : 'kv-stack'}>
             <label className="kv-slider">
               <span className="kv-slider-top">
-                <span>Pitch Tune</span>
+                <span>
+                  {voice.inputVoiceProfile === 'manual' ? 'Manual Pitch Tune' : 'Auto-Locked Pitch'}
+                </span>
                 <span className="mono">
-                  {voice.onnxTune >= 0 ? `+${voice.onnxTune}` : voice.onnxTune} st
+                  {voice.computedAutoSemitones >= 0 ? '+' : ''}
+                  {voice.computedAutoSemitones.toFixed(1)} st
                 </span>
               </span>
               <input
@@ -389,18 +463,43 @@ export function VoicePanel({
                 min={-16}
                 max={16}
                 step={1}
-                value={voice.onnxTune}
-                onChange={(e) => voice.setOnnxTune(Number(e.target.value))}
+                value={
+                  voice.inputVoiceProfile === 'manual'
+                    ? voice.onnxTune
+                    : Math.round(voice.computedAutoSemitones)
+                }
+                onChange={(e) => {
+                  voice.setInputVoiceProfile('manual');
+                  voice.setOnnxTune(Number(e.target.value));
+                }}
               />
               <div className="kv-chip-row">
-                <button type="button" className="kv-chip-btn" onClick={() => voice.setOnnxTune(12)}>
-                  +12 Fem
+                <button
+                  type="button"
+                  className={`kv-chip-btn ${voice.inputVoiceProfile === 'auto' ? 'on' : ''}`}
+                  onClick={() => voice.setInputVoiceProfile('auto')}
+                >
+                  Auto ({voice.activeTargetF0Hz ?? 215}Hz)
                 </button>
-                <button type="button" className="kv-chip-btn" onClick={() => voice.setOnnxTune(0)}>
+                <button
+                  type="button"
+                  className="kv-chip-btn"
+                  onClick={() => {
+                    voice.setInputVoiceProfile('manual');
+                    voice.setOnnxTune(10);
+                  }}
+                >
+                  +10 Male→Fem
+                </button>
+                <button
+                  type="button"
+                  className="kv-chip-btn"
+                  onClick={() => {
+                    voice.setInputVoiceProfile('manual');
+                    voice.setOnnxTune(0);
+                  }}
+                >
                   0 Same
-                </button>
-                <button type="button" className="kv-chip-btn" onClick={() => voice.setOnnxTune(-12)}>
-                  -12 Deep
                 </button>
               </div>
             </label>
@@ -461,10 +560,12 @@ export function VoicePanel({
             <button
               type="button"
               className={`kv-btn ${voice.onnxMicRecording ? 'danger' : ''}`}
+              disabled={voice.onnxBusy || voice.telemetry.running}
               disabled={voice.onnxBusy || voice.onnxLiveStreaming}
               onClick={() => void voice.handleOnnxMicToggle()}
+              title="Record a full phrase offline for maximum studio precision"
             >
-              {voice.onnxMicRecording ? 'Stop Mic' : 'Record'}
+              {voice.onnxMicRecording ? 'Stop Clip' : 'Record Clip'}
             </button>
             <label className="kv-btn" style={{ cursor: 'pointer' }}>
               Upload
@@ -478,6 +579,10 @@ export function VoicePanel({
             <button
               type="button"
               className="kv-btn flex-1"
+              disabled={voice.onnxBusy || voice.telemetry.running}
+              onClick={() => void voice.handleRunOnnxConvert()}
+            >
+              {voice.onnxBusy ? 'Running...' : 'Convert Clip'}
               disabled={voice.onnxBusy || voice.onnxLiveStreaming}
               onClick={() => void voice.handleRunOnnxConvert()}
             >
@@ -574,22 +679,35 @@ export function VoicePanel({
           <div className={isExpanded ? 'kv-grid-4' : 'kv-grid-2'}>
             <label className="kv-slider">
               <span className="kv-slider-top">
-                <span>Pitch</span>
+                <span>{voice.inputVoiceProfile === 'manual' ? 'Pitch' : 'Auto Pitch'}</span>
                 <span className="mono">
-                  {voice.params.semitones >= 0 ? '+' : ''}
-                  {voice.params.semitones.toFixed(1)} st
+                  {(voice.inputVoiceProfile === 'manual'
+                    ? voice.params.semitones
+                    : voice.computedAutoSemitones) >= 0
+                    ? '+'
+                    : ''}
+                  {(voice.inputVoiceProfile === 'manual'
+                    ? voice.params.semitones
+                    : voice.computedAutoSemitones
+                  ).toFixed(1)}{' '}
+                  st
                 </span>
               </span>
               <input
                 type="range"
                 className="kv-range"
-                min={-12}
-                max={12}
+                min={-16}
+                max={16}
                 step={0.5}
-                value={voice.params.semitones}
-                onChange={(e) =>
-                  voice.updateParams({ semitones: Number(e.target.value), bypass: false })
+                value={
+                  voice.inputVoiceProfile === 'manual'
+                    ? voice.params.semitones
+                    : voice.computedAutoSemitones
                 }
+                onChange={(e) => {
+                  voice.setInputVoiceProfile('manual');
+                  voice.updateParams({ semitones: Number(e.target.value), bypass: false });
+                }}
               />
             </label>
 

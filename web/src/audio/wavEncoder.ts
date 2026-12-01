@@ -1,4 +1,4 @@
-import { DSPParams, VoiceProcessor, clamp } from "./dspCore";
+import { DSPParams, VoiceProcessor, clamp, computeFormantCompensationDb } from "./dspCore";
 
 export const concatFloat32 = (chunks: Float32Array[]): Float32Array => {
   let total = 0;
@@ -97,6 +97,29 @@ export const renderOfflineDsp = async (audioBuffer: AudioBuffer, params: DSPPara
   hpf.type = "highpass";
   hpf.frequency.value = params.bypass ? 10 : clamp(params.highpassHz, 20, 400);
 
+  const eq = computeFormantCompensationDb(params.semitones, params.formantShift);
+
+  const formantBody = offline.createBiquadFilter();
+  formantBody.type = "peaking";
+  formantBody.frequency.value = eq.bodyFreq;
+  formantBody.Q.value = 0.85;
+  formantBody.gain.value = params.bypass ? 0 : eq.bodyDb;
+
+  const formantMid = offline.createBiquadFilter();
+  formantMid.type = "peaking";
+  formantMid.frequency.value = 1180;
+  formantMid.Q.value = 0.9;
+  formantMid.gain.value = params.bypass ? 0 : eq.midDb;
+
+  const deChipmunk = offline.createBiquadFilter();
+  deChipmunk.type = "peaking";
+  deChipmunk.frequency.value = eq.deChipFreq;
+  deChipmunk.Q.value = 1.15;
+  deChipmunk.gain.value = params.bypass ? 0 : eq.deChipDb;
+
+  const presence = offline.createBiquadFilter();
+  presence.type = "highshelf";
+  presence.frequency.value = 6200;
   const formantLow = offline.createBiquadFilter();
   formantLow.type = "lowshelf";
   formantLow.frequency.value = clamp(300 + params.formantShift * 22, 160, 480);
@@ -127,6 +150,10 @@ export const renderOfflineDsp = async (audioBuffer: AudioBuffer, params: DSPPara
   comp.release.value = 0.12;
 
   src.connect(hpf);
+  hpf.connect(formantBody);
+  formantBody.connect(formantMid);
+  formantMid.connect(deChipmunk);
+  deChipmunk.connect(presence);
   hpf.connect(formantLow);
   formantLow.connect(formantMid);
   formantMid.connect(formantHigh);
