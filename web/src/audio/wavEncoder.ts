@@ -99,27 +99,37 @@ export const renderOfflineDsp = async (audioBuffer: AudioBuffer, params: DSPPara
 
   const formantLow = offline.createBiquadFilter();
   formantLow.type = "lowshelf";
-  formantLow.frequency.value = 320;
-  formantLow.gain.value = params.bypass ? 0 : -params.formantShift * 1.1;
+  formantLow.frequency.value = clamp(300 + params.formantShift * 22, 160, 480);
+  formantLow.gain.value = params.bypass ? 0 : -params.formantShift * 1.35;
+
+  const formantMid = offline.createBiquadFilter();
+  formantMid.type = "peaking";
+  formantMid.frequency.value = clamp(1550 + params.formantShift * 145, 900, 2600);
+  formantMid.Q.value = 1.2;
+  formantMid.gain.value = params.bypass ? 0 : params.formantShift * 0.85;
 
   const formantHigh = offline.createBiquadFilter();
   formantHigh.type = "peaking";
-  formantHigh.frequency.value = 2600 + params.formantShift * 190;
-  formantHigh.Q.value = 1.1;
-  formantHigh.gain.value = params.bypass ? 0 : params.formantShift * 1.15;
+  formantHigh.frequency.value = clamp(2850 + params.formantShift * 185, 1900, 4400);
+  formantHigh.Q.value = 1.3;
+  formantHigh.gain.value = params.bypass ? 0 : params.formantShift * 1.05;
 
   const presence = offline.createBiquadFilter();
   presence.type = "highshelf";
-  presence.frequency.value = 5200;
+  presence.frequency.value = 6000;
   presence.gain.value = params.bypass ? 0 : params.presenceDb;
 
   const comp = offline.createDynamicsCompressor();
-  comp.threshold.value = -16;
-  comp.ratio.value = 3.2;
+  comp.threshold.value = -18;
+  comp.knee.value = 12;
+  comp.ratio.value = 2.6;
+  comp.attack.value = 0.006;
+  comp.release.value = 0.12;
 
   src.connect(hpf);
   hpf.connect(formantLow);
-  formantLow.connect(formantHigh);
+  formantLow.connect(formantMid);
+  formantMid.connect(formantHigh);
   formantHigh.connect(presence);
   presence.connect(comp);
   comp.connect(offline.destination);

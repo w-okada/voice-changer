@@ -291,6 +291,14 @@ export function AvatarPanel({
             <label className="kv-check">
               <input
                 type="checkbox"
+                checked={trackingTuning.bodyTracking ?? true}
+                onChange={(e) => onChangeTuning({ bodyTracking: e.target.checked })}
+              />
+              <span>Arms &amp; Hands</span>
+            </label>
+            <label className="kv-check">
+              <input
+                type="checkbox"
                 checked={cursorFollow}
                 onChange={(e) => onChangeTuning({ cursorFollow: e.target.checked })}
               />

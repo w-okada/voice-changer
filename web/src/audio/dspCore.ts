@@ -345,9 +345,12 @@ export const dbToLinear = (db: number): number => Math.pow(10, db / 20);
 export const linearToDb = (lin: number): number => 20 * Math.log10(Math.max(lin, 1e-6));
 
 /**
- * Real-time dual-tap OLA granular pitch shifter + RMS noise gate + ring mod + feedback echo.
- * Uses complementary sin^2 / cos^2 Hann grain windows across half-period staggered read taps so
- * amplitude sums cleanly to 1.0 with zero comb-envelope flutter.
+ * Real-time WSOLA cross-correlation phase-aligned dual-tap cubic pitch shifter
+ * + attack/hold/release studio noise gate + ring mod + feedback echo.
+ *
+ * Aligning each grain tap's phase to the currently audible tap at its zero-amplitude
+ * Hann wrap eliminates fixed-window comb-filtering and metallic flanging on speech,
+ * while 4-point Catmull-Rom cubic interpolation keeps upper formants crisp.
  */
 export class VoiceProcessor {
   private readonly bufferSize: number;
@@ -356,9 +359,13 @@ export class VoiceProcessor {
   private readonly echoBuf: Float32Array;
   private writeIdx = 0;
   private echoIdx = 0;
-  private phase = 0;
+  private phaseA = 0;
+  private phaseB = 0.5;
+  private offsetA = 0;
+  private offsetB = 0;
   private robotPhase = 0;
   private gateEnv = 0.03;
+  private gateHoldSamples = 0;
   private rmsEnv = 0;
 
   constructor(private readonly sampleRate = 48000, bufferSeconds = 0.25) {
@@ -373,31 +380,101 @@ export class VoiceProcessor {
     this.echoBuf.fill(0);
     this.writeIdx = 0;
     this.echoIdx = 0;
-    this.phase = 0;
+    this.phaseA = 0;
+    this.phaseB = 0.5;
+    this.offsetA = 0;
+    this.offsetB = 0;
     this.robotPhase = 0;
     this.gateEnv = 0.03;
+    this.gateHoldSamples = 0;
     this.rmsEnv = 0;
   }
 
-  private readFrac(delaySamples: number): number {
+  private readAtInt(delaySamples: number): number {
+    let idx = (this.writeIdx - delaySamples) % this.bufferSize;
+    if (idx < 0) idx += this.bufferSize;
+    return this.buffer[idx] ?? 0;
+  }
+
+  private readCubic(delaySamples: number): number {
     let pos = this.writeIdx - delaySamples;
     while (pos < 0) pos += this.bufferSize;
     while (pos >= this.bufferSize) pos -= this.bufferSize;
     const i0 = Math.floor(pos);
-    const i1 = (i0 + 1) % this.bufferSize;
     const frac = pos - i0;
-    const s0 = this.buffer[i0] ?? 0;
-    const s1 = this.buffer[i1] ?? 0;
-    return s0 + (s1 - s0) * frac;
+    const size = this.bufferSize;
+    const xm1 = this.buffer[(i0 - 1 + size) % size] ?? 0;
+    const x0 = this.buffer[i0] ?? 0;
+    const x1 = this.buffer[(i0 + 1) % size] ?? 0;
+    const x2 = this.buffer[(i0 + 2) % size] ?? 0;
+    const c = (x1 - xm1) * 0.5;
+    const v = x0 - x1;
+    const w = c + v;
+    const a = w + v + (x2 - x0) * 0.5;
+    const bNeg = w + a;
+    return ((a * frac - bNeg) * frac + c) * frac + x0;
+  }
+
+  /**
+   * Find the small lag offset within [-searchHalf, +searchHalf] that maximizes
+   * normalized waveform correlation between the newly-wrapped silent tap and
+   * the currently audible reference tap.
+   */
+  private findAlignedOffset(
+    nominalDelay: number,
+    refDelay: number,
+    searchHalf: number,
+    corrLen: number,
+  ): number {
+    const stride = 4;
+    const step = 4;
+    const refBase = Math.round(refDelay);
+    const nomBase = Math.round(nominalDelay);
+
+    let refEnergy = 0;
+    for (let k = 0; k < corrLen; k += stride) {
+      const r = this.readAtInt(refBase + k);
+      refEnergy += r * r;
+    }
+    if (refEnergy < 1e-7) return 0;
+
+    let bestScore = -Infinity;
+    let bestLag = 0;
+    for (let lag = -searchHalf; lag <= searchHalf; lag += step) {
+      const candBase = nomBase + lag;
+      if (candBase < 4) continue;
+      let dot = 0;
+      let candEnergy = 0;
+      for (let k = 0; k < corrLen; k += stride) {
+        const r = this.readAtInt(refBase + k);
+        const c = this.readAtInt(candBase + k);
+        dot += r * c;
+        candEnergy += c * c;
+      }
+      const denom = Math.sqrt(refEnergy * candEnergy) + 1e-8;
+      const score = dot / denom;
+      if (score > bestScore) {
+        bestScore = score;
+        bestLag = lag;
+      }
+    }
+    return bestLag;
   }
 
   processBlock(input: Float32Array, output: Float32Array, params: DSPParams): { inPeak: number; outPeak: number } {
     const n = Math.min(input.length, output.length);
-    const grainSamples = Math.min(Math.floor(this.sampleRate * 0.042), Math.floor(this.bufferSize * 0.45));
+    const grainSamples = Math.min(Math.floor(this.sampleRate * 0.034), Math.floor(this.bufferSize * 0.35));
+    const searchHalf = Math.min(Math.floor(this.sampleRate * 0.008), Math.floor(grainSamples * 0.45));
+    const corrLen = Math.min(Math.floor(this.sampleRate * 0.006), Math.floor(grainSamples * 0.35));
+    const baseDelay = searchHalf + 6;
+
     const semitones = clamp(params.semitones, -12, 12);
     const pitchRatio = Math.pow(2, semitones / 12);
     const phaseStep = (1 - pitchRatio) / grainSamples;
     const gateThresh = params.gateThresholdDb <= -79 ? 0 : dbToLinear(params.gateThresholdDb);
+    const holdLength = Math.floor(this.sampleRate * 0.14);
+    const gateAttack = 1 - Math.exp(-1 / Math.max(1, this.sampleRate * 0.003));
+    const gateRelease = 1 - Math.exp(-1 / Math.max(1, this.sampleRate * 0.085));
     const inGain = clamp(params.inputGain, 0, 3);
     const outGain = clamp(params.outputGain, 0, 3);
     const robotMix = clamp(params.robotMix, 0, 1);
@@ -413,10 +490,15 @@ export class VoiceProcessor {
       const absRaw = raw < 0 ? -raw : raw;
       if (absRaw > inPeak) inPeak = absRaw;
 
-      // Fast attack / smooth release RMS follower for noise gate
-      this.rmsEnv = this.rmsEnv * 0.992 + absRaw * 0.008;
-      const gateTarget = this.rmsEnv >= gateThresh ? 1 : 0.03;
-      const coeff = gateTarget > this.gateEnv ? 0.08 : 0.003;
+      // Studio vocal noise gate: fast attack + 140ms hold + smooth release so word endings never chop
+      this.rmsEnv = this.rmsEnv * 0.99 + absRaw * 0.01;
+      if (gateThresh <= 0 || this.rmsEnv >= gateThresh) {
+        this.gateHoldSamples = holdLength;
+      } else if (this.gateHoldSamples > 0) {
+        this.gateHoldSamples--;
+      }
+      const gateTarget = this.gateHoldSamples > 0 ? 1 : 0.03;
+      const coeff = gateTarget > this.gateEnv ? gateAttack : gateRelease;
       this.gateEnv += (gateTarget - this.gateEnv) * coeff;
 
       const gated = raw * this.gateEnv;
@@ -426,19 +508,51 @@ export class VoiceProcessor {
       if (params.bypass || Math.abs(semitones) < 0.01) {
         pitched = gated;
       } else {
-        const phaseA = this.phase;
-        const phaseB = (phaseA + 0.5) % 1;
-        const winA = Math.sin(Math.PI * phaseA);
+        const winA = Math.sin(Math.PI * this.phaseA);
         const wA = winA * winA;
-        const wB = 1 - wA;
-        const sA = this.readFrac(2 + phaseA * grainSamples);
-        const sB = this.readFrac(2 + phaseB * grainSamples);
-        pitched = sA * wA + sB * wB;
+        const winB = Math.sin(Math.PI * this.phaseB);
+        const wB = winB * winB;
+        const wSum = wA + wB || 1;
+
+        const delayA = Math.max(4, baseDelay + this.phaseA * grainSamples + this.offsetA);
+        const delayB = Math.max(4, baseDelay + this.phaseB * grainSamples + this.offsetB);
+        const sA = this.readCubic(delayA);
+        const sB = this.readCubic(delayB);
+        pitched = (sA * wA + sB * wB) / wSum;
       }
 
-      this.phase += phaseStep;
-      if (this.phase >= 1) this.phase -= Math.floor(this.phase);
-      else if (this.phase < 0) this.phase += Math.ceil(-this.phase);
+      this.phaseA += phaseStep;
+      let wrappedA = false;
+      if (this.phaseA >= 1) {
+        this.phaseA -= Math.floor(this.phaseA);
+        wrappedA = true;
+      } else if (this.phaseA < 0) {
+        this.phaseA += Math.ceil(-this.phaseA);
+        wrappedA = true;
+      }
+
+      this.phaseB += phaseStep;
+      let wrappedB = false;
+      if (this.phaseB >= 1) {
+        this.phaseB -= Math.floor(this.phaseB);
+        wrappedB = true;
+      } else if (this.phaseB < 0) {
+        this.phaseB += Math.ceil(-this.phaseB);
+        wrappedB = true;
+      }
+
+      if (!params.bypass && Math.abs(semitones) >= 0.01) {
+        if (wrappedA) {
+          const nomA = baseDelay + this.phaseA * grainSamples;
+          const refB = baseDelay + this.phaseB * grainSamples + this.offsetB;
+          this.offsetA = this.findAlignedOffset(nomA, refB, searchHalf, corrLen);
+        }
+        if (wrappedB) {
+          const nomB = baseDelay + this.phaseB * grainSamples;
+          const refA = baseDelay + this.phaseA * grainSamples + this.offsetA;
+          this.offsetB = this.findAlignedOffset(nomB, refA, searchHalf, corrLen);
+        }
+      }
 
       let effected = pitched;
       if (!params.bypass && robotMix > 0) {
