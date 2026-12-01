@@ -159,60 +159,58 @@ export function VoicePanel({
         </div>
 
         {/* Input Speaker Calibration (Auto / Male / Female / Manual) */}
-        {voice.mode !== 'server' && (
-          <div className="kv-subbox">
-            <div className="kv-slider-top">
-              <span>Your Mic Pitch → Character</span>
-              <span className="mono">
-                {voice.telemetry.detectedF0Hz
-                  ? `${Math.round(voice.telemetry.detectedF0Hz)} Hz → `
-                  : ''}
-                {voice.activeTargetF0Hz ? `${voice.activeTargetF0Hz} Hz · ` : ''}
-                {voice.computedAutoSemitones >= 0 ? '+' : ''}
-                {voice.computedAutoSemitones.toFixed(1)} st
-              </span>
-            </div>
-            <div className="kv-seg subtle" role="group" aria-label="Input speaker voice calibration">
-              {(
-                [
-                  ['auto', 'Auto Pitch'],
-                  ['male', 'Male Mic'],
-                  ['female', 'Female Mic'],
-                  ['manual', 'Manual'],
-                ] as const satisfies readonly [InputVoiceProfile, string][]
-              ).map(([prof, label]) => (
-                <button
-                  key={prof}
-                  type="button"
-                  className={`kv-seg-btn ${voice.inputVoiceProfile === prof ? 'active' : ''}`}
-                  onClick={() => voice.setInputVoiceProfile(prof)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {voice.inputVoiceProfile !== 'manual' && (
-              <label className="kv-slider">
-                <span className="kv-slider-top">
-                  <span>Character Pitch Trim</span>
-                  <span className="mono">
-                    {voice.finePitchOffsetSt >= 0 ? '+' : ''}
-                    {voice.finePitchOffsetSt.toFixed(1)} st
-                  </span>
-                </span>
-                <input
-                  type="range"
-                  className="kv-range"
-                  min={-6}
-                  max={6}
-                  step={0.5}
-                  value={voice.finePitchOffsetSt}
-                  onChange={(e) => voice.setFinePitchOffsetSt(Number(e.target.value))}
-                />
-              </label>
-            )}
+        <div className="kv-subbox">
+          <div className="kv-slider-top">
+            <span>Your Mic Pitch → Character</span>
+            <span className="mono">
+              {voice.telemetry.detectedF0Hz
+                ? `${Math.round(voice.telemetry.detectedF0Hz)} Hz → `
+                : ''}
+              {voice.activeTargetF0Hz ? `${voice.activeTargetF0Hz} Hz · ` : ''}
+              {voice.computedAutoSemitones >= 0 ? '+' : ''}
+              {voice.computedAutoSemitones.toFixed(1)} st
+            </span>
           </div>
-        )}
+          <div className="kv-seg subtle" role="group" aria-label="Input speaker voice calibration">
+            {(
+              [
+                ['auto', 'Auto Pitch'],
+                ['male', 'Male Mic'],
+                ['female', 'Female Mic'],
+                ['manual', 'Manual'],
+              ] as const satisfies readonly [InputVoiceProfile, string][]
+            ).map(([prof, label]) => (
+              <button
+                key={prof}
+                type="button"
+                className={`kv-seg-btn ${voice.inputVoiceProfile === prof ? 'active' : ''}`}
+                onClick={() => voice.setInputVoiceProfile(prof)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {voice.inputVoiceProfile !== 'manual' && (
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Character Pitch Trim</span>
+                <span className="mono">
+                  {voice.finePitchOffsetSt >= 0 ? '+' : ''}
+                  {voice.finePitchOffsetSt.toFixed(1)} st
+                </span>
+              </span>
+              <input
+                type="range"
+                className="kv-range"
+                min={-6}
+                max={6}
+                step={0.5}
+                value={voice.finePitchOffsetSt}
+                onChange={(e) => voice.setFinePitchOffsetSt(Number(e.target.value))}
+              />
+            </label>
+          )}
+        </div>
 
         {/* Transport Actions */}
         <div className="kv-transport-row">
@@ -234,7 +232,9 @@ export function VoicePanel({
                     : voice.source === 'file'
                       ? 'Convert & Sync'
                       : 'Start Live AI Mic'
-                : 'Start Live DSP'}
+                : voice.mode === 'server'
+                  ? 'Start Live RVC Voice'
+                  : 'Start Live DSP'}
           </button>
           <button
             type="button"
@@ -379,6 +379,58 @@ export function VoicePanel({
             </a>
           </div>
         )}
+      </div>
+
+      {/* WINDOWS DESKTOP PORT + EXACT CHARACTER PYTORCH RVC CARD */}
+      <div className="kv-card">
+        <div className="kv-section-head">
+          <span className="kv-label">
+            <ServerIcon size={12} />
+            <span>Windows Desktop Port (Exact RVC v2)</span>
+          </span>
+          <span className={`kv-tag ${voice.serverInfo ? 'ok' : 'accent'}`}>
+            {voice.serverInfo ? 'Engine Connected' : 'Nullsoft NSIS .exe'}
+          </span>
+        </div>
+        <p className="kv-hint">
+          {voice.serverInfo
+            ? `Windows / Local PyTorch RVC v2 engine online — runs exact 500-epoch character checkpoints (${voice.personaVoiceName}, RMVPE + FAISS index) with GPU acceleration.`
+            : `For exact character-trained PyTorch RVC v2 + FAISS voices (Yae Miko, Makima, Power, Hinata, Mikasa, Misa, Raiden, Maki, Gojo) with GPU DirectML/CUDA & VB-Cable Virtual Mic, install KageVox for Windows.`}
+        </p>
+        <div className="kv-btn-row">
+          {voice.activeServerSampleId && voice.serverInfo && (
+            <button
+              type="button"
+              className="kv-btn primary flex-1"
+              disabled={voice.busySampleId !== null}
+              onClick={() => void voice.handleActivatePersonaOnServer()}
+            >
+              {voice.busySampleId
+                ? `Installing ${voice.personaVoiceName}...`
+                : `Use Exact ${voice.personaVoiceName} RVC v2`}
+            </button>
+          )}
+          {!voice.isWindowsBundledRuntime && (
+            <a
+              className="kv-btn primary flex-1"
+              href="https://github.com/NimuthuGanegoda/kagevox/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              style={{ textAlign: 'center', textDecoration: 'none' }}
+            >
+              Download Windows Setup (.exe)
+            </a>
+          )}
+          <a
+            className="kv-chip-btn"
+            href="./LICENSE-NULLSOFT.txt"
+            target="_blank"
+            rel="noreferrer"
+            title="View Nullsoft Scriptable Install System (NSIS) & Open-Source Licenses"
+          >
+            NSIS License
+          </a>
+        </div>
       </div>
 
       {/* MODE: BROWSER NEURAL ONNX */}

@@ -22,6 +22,7 @@ from const import (
     NATIVE_CLIENT_FILE_MAC,
     NATIVE_CLIENT_FILE_WIN,
     SSL_KEY_DIR,
+    getStudioPath,
 )
 import subprocess
 import multiprocessing as mp
@@ -149,13 +150,36 @@ def _create_app():
     return voiceChangerManager, app_fastapi, app_socketio
 
 
+def _launch_windows_app_or_browser(url: str) -> None:
+    """On Windows, prefer a native standalone Edge/Chrome --app window before falling back to browser tab."""
+    if sys.platform.startswith("win"):
+        candidates = [
+            os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), r"Google\Chrome\Application\chrome.exe"),
+        ]
+        for exe_path in candidates:
+            if exe_path and os.path.isfile(exe_path):
+                try:
+                    subprocess.Popen(
+                        [exe_path, f"--app={url}", "--window-size=1440,900"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    return
+                except Exception:
+                    pass
+    webbrowser.open(url)
+
+
 def _open_browser_when_ready(url: str, health_url: str, timeout_seconds: int = 60):
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(health_url, timeout=2) as resp:
                 if resp.status == 200:
-                    webbrowser.open(url)
+                    _launch_windows_app_or_browser(url)
                     return
         except Exception:
             pass
@@ -321,9 +345,15 @@ if __name__ == "__main__":
                 p.terminate()
         else:
             if hasattr(sys, "_MEIPASS") and not args.no_browser:
+                studio_index = os.path.join(getStudioPath(), "index.html")
+                launch_url = (
+                    f"http://127.0.0.1:{PORT}/studio/"
+                    if os.path.isfile(studio_index)
+                    else f"http://127.0.0.1:{PORT}/"
+                )
                 threading.Thread(
                     target=_open_browser_when_ready,
-                    args=(f"http://127.0.0.1:{PORT}/", f"http://127.0.0.1:{PORT}/api/hello"),
+                    args=(launch_url, f"http://127.0.0.1:{PORT}/api/hello"),
                     daemon=True,
                 ).start()
             localServer(args.logLevel)

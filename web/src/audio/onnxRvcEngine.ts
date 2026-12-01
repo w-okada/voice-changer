@@ -639,9 +639,32 @@ export class BrowserOnnxRvcEngine {
       const start = segIdx * segSamples;
       const end = Math.min(full16k.length, start + segSamples);
       const rawSeg = full16k.subarray(start, end);
-      const alignedLen = Math.max(1600, Math.ceil(rawSeg.length / 320) * 320);
-      const audio16k = new Float32Array(alignedLen);
-      audio16k.set(rawSeg);
+
+      // Normalize active speech into ContentVec's optimal [-0.7, +0.7] operating envelope so quiet mics
+      // articulate crisp vowels/consonants instead of breathy/muffled embeddings.
+      let segPeak = 0;
+      for (let i = 0; i < rawSeg.length; i++) {
+        const a = Math.abs(rawSeg[i] ?? 0);
+        if (a > segPeak) segPeak = a;
+      }
+      const inScale = segPeak > 0.006 ? clamp(0.68 / segPeak, 0.85, 14.0) : 1.0;
+
+      // Symmetric reflection pad (1600 samples = 100 ms @ 16 kHz) matching server Pipeline.py
+      const pad16k = Math.min(1600, Math.max(320, Math.floor((rawSeg.length - 1) / 320) * 320));
+      const coreAlignedLen = Math.max(1600, Math.ceil(rawSeg.length / 320) * 320);
+      const paddedLen = coreAlignedLen + pad16k * 2;
+      const audio16k = new Float32Array(paddedLen);
+
+      for (let i = 0; i < coreAlignedLen; i++) {
+        const s = i < rawSeg.length ? (rawSeg[i] ?? 0) * inScale : 0;
+        audio16k[pad16k + i] = clamp(s, -0.98, 0.98);
+      }
+      for (let i = 0; i < pad16k; i++) {
+        const leftIdx = Math.min(rawSeg.length - 1, pad16k - i);
+        const rightIdx = Math.max(0, rawSeg.length - 2 - i);
+        audio16k[i] = clamp((rawSeg[Math.max(0, leftIdx)] ?? 0) * inScale, -0.98, 0.98);
+        audio16k[pad16k + coreAlignedLen + i] = clamp((rawSeg[rightIdx] ?? 0) * inScale, -0.98, 0.98);
+      }
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: extracting speech embeddings...`);
       const embedOutName =
@@ -665,10 +688,13 @@ export class BrowserOnnxRvcEngine {
       const tFrames = cvFrames * 2;
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: estimating pitch (${opts.pitchMethod.toUpperCase()})...`);
-      const rawF0 =
+      const fullPFrames = Math.max(tFrames, Math.floor(audio16k.length / 160));
+      const fullRawF0 =
         opts.pitchMethod === "crepe" && this.crepeSession
-          ? await this.extractCrepeF0(audio16k, tFrames)
-          : extractYinF0(audio16k, tFrames);
+          ? await this.extractCrepeF0(audio16k, fullPFrames)
+          : extractYinF0(audio16k, fullPFrames);
+      // Align F0 tail to ContentVec's receptive-field output length (matching server Pipeline.py)
+      const rawF0 = fullRawF0.subarray(fullRawF0.length - tFrames);
 
       const segMedian = computeVoicedMedianHz(rawF0);
       if (segMedian !== null) {
@@ -718,7 +744,15 @@ export class BrowserOnnxRvcEngine {
         feeds["pitch"] = new ort.Tensor("int64", pitch, [1, tFrames]);
       }
       if (rvc.inputNames.includes("pitchf")) {
-        feeds["pitchf"] = new ort.Tensor("float32", pitchf, [1, tFrames]);
+        const pitchfIdx = rvc.inputNames.indexOf("pitchf");
+        const pitchfMeta = pitchfIdx >= 0 ? rvc.inputMetadata?.[pitchfIdx] : undefined;
+        if (pitchfMeta?.isTensor && pitchfMeta.type === "float16") {
+          const pfHalf = new Uint16Array(pitchf.length);
+          for (let i = 0; i < pitchf.length; i++) pfHalf[i] = float32ToFloat16Bits(pitchf[i] ?? 0);
+          feeds["pitchf"] = new ort.Tensor("float16", pfHalf, [1, tFrames]);
+        } else {
+          feeds["pitchf"] = new ort.Tensor("float32", pitchf, [1, tFrames]);
+        }
       }
       if (rvc.inputNames.includes("sid")) {
         feeds["sid"] = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
@@ -744,23 +778,41 @@ export class BrowserOnnxRvcEngine {
       }
 
       let pcmOut: Float32Array;
+      let outPeak = 0;
       if (outTensor.type === "float16") {
         const rawHalf = outTensor.data as Uint16Array;
         pcmOut = new Float32Array(rawHalf.length);
         for (let i = 0; i < rawHalf.length; i++) {
-          pcmOut[i] = clamp(float16BitsToFloat32(rawHalf[i] ?? 0), -1, 1);
+          const v = float16BitsToFloat32(rawHalf[i] ?? 0);
+          pcmOut[i] = Number.isFinite(v) ? v : 0;
+          const av = Math.abs(pcmOut[i]!);
+          if (av > outPeak) outPeak = av;
         }
       } else {
         const rawFloat = outTensor.data as Float32Array;
         pcmOut = new Float32Array(rawFloat.length);
         for (let i = 0; i < rawFloat.length; i++) {
-          pcmOut[i] = clamp(rawFloat[i] ?? 0, -1, 1);
+          const v = rawFloat[i] ?? 0;
+          pcmOut[i] = Number.isFinite(v) ? v : 0;
+          const av = Math.abs(pcmOut[i]!);
+          if (av > outPeak) outPeak = av;
         }
       }
 
+      // Handle RVC ONNX graphs exported with int16-scaled [-32768..32767] outputs AND prevent hard clipping
+      const outScale = outPeak > 2.5 ? 1 / 32768 : outPeak > 0.98 ? 0.92 / outPeak : 1.0;
+      const dynGain = segPeak < 0.08 ? clamp(segPeak / 0.08, 0.25, 1.0) : 1.0;
+      const finalGain = outScale * dynGain;
+      for (let i = 0; i < pcmOut.length; i++) {
+        pcmOut[i] = clamp((pcmOut[i] ?? 0) * finalGain, -1, 1);
+      }
+
       resolvedOutRate = snapSampleRate((pcmOut.length / Math.max(1, tFrames)) * 100);
-      const validOutLen = Math.min(pcmOut.length, Math.round((rawSeg.length / 16000) * resolvedOutRate));
-      outSegments.push(pcmOut.subarray(0, validOutLen));
+      const padOutSamples = Math.round((pad16k / 16000) * resolvedOutRate);
+      const validOutLen = Math.round((rawSeg.length / 16000) * resolvedOutRate);
+      const sliceStart = Math.min(padOutSamples, Math.max(0, pcmOut.length - 1));
+      const sliceEnd = Math.min(pcmOut.length, sliceStart + validOutLen);
+      outSegments.push(pcmOut.subarray(sliceStart, sliceEnd));
     }
 
     const totalOutLen = outSegments.reduce((acc, s) => acc + s.length, 0);

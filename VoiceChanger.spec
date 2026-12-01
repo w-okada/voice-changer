@@ -21,6 +21,9 @@ added_files = [
     ('client/demo/dist', 'dist'),
     ('extension', 'extension'),
     ('setup_virtual_mic_windows.ps1', '.'),
+    ('LICENSE', '.'),
+    ('LICENSE-NOTICE', '.'),
+    ('LICENSE-NULLSOFT', '.'),
 ]
 if os.path.isdir('docs'):
     added_files.append(('docs', 'studio'))

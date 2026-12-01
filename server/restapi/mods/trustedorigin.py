@@ -6,8 +6,8 @@ from starlette.datastructures import Headers
 from starlette.responses import PlainTextResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-_PUBLIC_PREFIXES = ("/front/", "/assets/", "/trainer/", "/recorder/", "/extension/")
-_PUBLIC_PATHS = {"/", "/index.html", "/index.js", "/favicon.ico", "/api/hello", "/api/health", "/buymeacoffee.png", "/ort-wasm-simd.wasm"}
+_PUBLIC_PREFIXES = ("/front/", "/assets/", "/trainer/", "/recorder/", "/extension/", "/studio/")
+_PUBLIC_PATHS = {"/", "/index.html", "/index.js", "/favicon.ico", "/api/hello", "/api/health", "/buymeacoffee.png", "/ort-wasm-simd.wasm", "/studio"}
 _BASE_SECURITY_HEADERS = [
     (b"x-content-type-options", b"nosniff"),
     (b"x-frame-options", b"SAMEORIGIN"),

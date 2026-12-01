@@ -52,6 +52,7 @@ export interface UseVoiceStudioOptions {
   initialOnnxModelId?: string;
   initialOnnxTune?: number;
   initialDspPresetId?: string;
+  initialServerSampleId?: string;
   /** Called right before VoiceChanger opens the microphone so standalone mic lip-sync can yield cleanly. */
   onBeforeMicStart?: () => void;
   /** Called when the user explicitly chooses an ONNX voice model (so linked Avatar can follow). */
@@ -86,6 +87,16 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const [personaVoiceName, setPersonaVoiceName] = useState<string>(
     initialPreset?.name ?? 'Yae Miko',
   );
+  const [activeServerSampleId, setActiveServerSampleId] = useState<string | null>(
+    options?.initialServerSampleId ?? 'YaeMiko_RVC',
+  );
+  const isWindowsBundledRuntime = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return (
+      window.location.port === '18888' ||
+      window.location.pathname.startsWith('/studio')
+    );
+  }, []);
 
   const [monitorEnabled, setMonitorEnabled] = useState<boolean>(true);
   const [monitorVolume, setMonitorVolume] = useState<number>(1.0);
@@ -124,7 +135,16 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Server Bridge State
-  const [serverUrl, setServerUrl] = useState<string>('http://127.0.0.1:18888');
+  const [serverUrl, setServerUrl] = useState<string>(() => {
+    if (
+      typeof window !== 'undefined' &&
+      window.location.origin.startsWith('http') &&
+      (window.location.port === '18888' || window.location.pathname.startsWith('/studio'))
+    ) {
+      return window.location.origin;
+    }
+    return 'http://127.0.0.1:18888';
+  });
   const [accessToken, setAccessToken] = useState<string>('');
   const [serverConnecting, setServerConnecting] = useState<boolean>(false);
   const [serverHealth, setServerHealth] = useState<ServerHealth | null>(null);
@@ -317,6 +337,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       }
       setPersonaTargetF0Hz(persona.targetF0Hz);
       setPersonaVoiceName(persona.shortName);
+      setActiveServerSampleId(persona.serverSampleId ?? null);
       setFinePitchOffsetSt(0);
       setOnnxCustomName('');
       setSelectedOnnxId(persona.onnxModelId);
@@ -1121,6 +1142,146 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     return `bash start_local.sh --allowed-origins ${origin}`;
   }, []);
 
+  // Auto-connect to the KageVox Windows Engine / local AI server when running inside KageVox.exe (:18888/studio) or localhost
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const isLocalDesktop =
+      isWindowsBundledRuntime ||
+      window.location.hostname === '127.0.0.1' ||
+      window.location.hostname === 'localhost';
+    if (!isLocalDesktop) return;
+
+    let cancelled = false;
+    void (async () => {
+      try {
+        const client = new VCServerClient(serverUrl, '');
+        const health = await client.getHealth();
+        if (cancelled) return;
+        const info = await client.getInfo();
+        if (cancelled) return;
+        serverClientRef.current = client;
+        setServerHealth(health);
+        setServerInfo(info);
+        if (isWindowsBundledRuntime) {
+          setModeState('server');
+        }
+        if (info.f0Detector && info.f0Detector !== 'rmvpe_onnx' && info.f0Detector !== 'rmvpe') {
+          try {
+            const updated = await client.updateSetting('f0Detector', 'rmvpe_onnx');
+            if (!cancelled) setServerInfo(updated);
+          } catch {
+            // keep server default if rmvpe_onnx isn't downloaded yet
+          }
+        }
+      } catch {
+        // Not running alongside local server yet — stay cleanly in Browser AI Neural mode
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isWindowsBundledRuntime, serverUrl]);
+
+  const handleActivatePersonaOnServer = useCallback(
+    async (sampleIdOverride?: string) => {
+      const sampleId = sampleIdOverride ?? activeServerSampleId;
+      if (!sampleId) return;
+      let client = serverClientRef.current;
+      let info = serverInfo;
+      if (!client || !info) {
+        try {
+          client = new VCServerClient(serverUrl, accessToken);
+          const health = await client.getHealth();
+          info = await client.getInfo();
+          serverClientRef.current = client;
+          setServerHealth(health);
+          setServerInfo(info);
+        } catch (err) {
+          setErrorMsg(
+            `Start KageVox Windows Engine (KageVoxSetup.exe or start_kagevox.bat) first: ${err instanceof Error ? err.message : String(err)}`,
+          );
+          return;
+        }
+      }
+
+      const sample =
+        CURATED_AI_MODELS.find((m) => m.id === sampleId) ??
+        (info.sampleModels ?? []).find((m) => m.id === sampleId);
+      if (!sample) return;
+
+      const needle = sample.id.replace(/_RVC$/i, '').toLowerCase();
+      const existingSlot = (info.modelSlots ?? []).find((s) => {
+        if (!s.modelFile) return false;
+        const hay = `${s.name ?? ''} ${s.modelFile ?? ''}`.toLowerCase().replace(/[^a-z0-9]/g, '');
+        return hay.includes(needle);
+      });
+
+      setErrorMsg(null);
+      try {
+        if (existingSlot && typeof existingSlot.slotIndex === 'number') {
+          setServerNote(`Activating ${sample.name} on Slot #${existingSlot.slotIndex}...`);
+          await client.updateSetting('modelSlotIndex', existingSlot.slotIndex);
+          await client.updateSetting('f0Detector', 'rmvpe_onnx').catch(() => {});
+          const refreshed = await client.getInfo();
+          setServerInfo(refreshed);
+          setModeState('server');
+          setServerNote(`Active: ${sample.name} (PyTorch RVC v2 + RMVPE).`);
+          return;
+        }
+
+        const rawFreeSlot = (info.modelSlots ?? []).find((s) => !s.modelFile)?.slotIndex;
+        const freeSlot =
+          typeof rawFreeSlot === 'number'
+            ? rawFreeSlot
+            : typeof rawFreeSlot === 'string' && rawFreeSlot.trim() !== ''
+              ? Number(rawFreeSlot)
+              : targetSlot;
+        setBusySampleId(sample.id);
+        setServerNote(`Downloading exact ${sample.name} RVC v2 + FAISS voice into Slot #${freeSlot}...`);
+        await client.installSampleModel({
+          slot: freeSlot,
+          sampleId: sample.id,
+          voiceChangerType: sample.voiceChangerType || 'RVC',
+          useIndex: true,
+        });
+        await client.updateSetting('modelSlotIndex', freeSlot);
+        await client.updateSetting('f0Detector', 'rmvpe_onnx').catch(() => {});
+        const refreshed = await client.getInfo();
+        setServerInfo(refreshed);
+        setModeState('server');
+        setServerNote(`Installed & activated exact "${sample.name}" RVC v2 voice on Slot #${freeSlot}!`);
+      } catch (err) {
+        setErrorMsg(err instanceof Error ? err.message : String(err));
+      } finally {
+        setBusySampleId(null);
+      }
+    },
+    [accessToken, activeServerSampleId, serverInfo, serverUrl, targetSlot],
+  );
+
+  // When already in AI Server mode with a connected Windows/local engine, switching character personas
+  // automatically switches to that character's installed RVC slot (if already downloaded)!
+  useEffect(() => {
+    if (mode !== 'server' || !serverInfo || !serverClientRef.current || !activeServerSampleId) return;
+    const needle = activeServerSampleId.replace(/_RVC$/i, '').toLowerCase();
+    const existingSlot = (serverInfo.modelSlots ?? []).find((s) => {
+      if (!s.modelFile) return false;
+      const hay = `${s.name ?? ''} ${s.modelFile ?? ''}`.toLowerCase().replace(/[^a-z0-9]/g, '');
+      return hay.includes(needle);
+    });
+    if (
+      existingSlot &&
+      typeof existingSlot.slotIndex === 'number' &&
+      existingSlot.slotIndex !== serverInfo.modelSlotIndex
+    ) {
+      const client = serverClientRef.current;
+      void client
+        .updateSetting('modelSlotIndex', existingSlot.slotIndex)
+        .then((updated) => setServerInfo(updated))
+        .catch(() => {});
+    }
+  }, [activeServerSampleId, mode, serverInfo]);
+
   const validServerHref = useMemo(() => {
     try {
       return normalizeServerUrl(serverUrl);
@@ -1182,6 +1343,29 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     telemetry.detectedF0Hz,
   ]);
 
+  // Keep connected Windows / Local AI Server RVC `tran` (f0_up_key) synchronized with speaker Auto/Male/Female pitch!
+  const lastSyncedServerTranRef = useRef<number | null>(null);
+  useEffect(() => {
+    if (mode !== 'server' || !serverInfo || !serverClientRef.current || inputVoiceProfile === 'manual') {
+      return;
+    }
+    const targetTran = Math.round(computedAutoSemitones);
+    if (lastSyncedServerTranRef.current === targetTran || serverInfo.tran === targetTran) {
+      lastSyncedServerTranRef.current = targetTran;
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const client = serverClientRef.current;
+      if (!client) return;
+      lastSyncedServerTranRef.current = targetTran;
+      void client
+        .updateSetting('tran', targetTran)
+        .then((updated) => setServerInfo(updated))
+        .catch(() => {});
+    }, 260);
+    return () => window.clearTimeout(timer);
+  }, [computedAutoSemitones, inputVoiceProfile, mode, serverInfo]);
+
   const lipSyncActive = telemetry.running || clipPlaying;
   const lipSyncLabel = clipPlaying
     ? 'Converted Voice (Neural ONNX)'
@@ -1219,6 +1403,8 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     setFinePitchOffsetSt,
     activeTargetF0Hz,
     personaVoiceName,
+    activeServerSampleId,
+    isWindowsBundledRuntime,
     computedAutoSemitones,
     activePresetId,
     applyPreset,
@@ -1300,6 +1486,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     hasOnnxClip,
     // Actions
     applyPersonaVoice,
+    handleActivatePersonaOnServer,
     handleQuickTestVoice,
     handleToggleStart,
     handleToggleRecord,

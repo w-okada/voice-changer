@@ -382,6 +382,7 @@ function App() {
     initialOnnxModelId: initialPersona.onnxModelId,
     initialOnnxTune: initialPersona.recommendedPitch,
     initialDspPresetId: initialPersona.dspPresetId,
+    initialServerSampleId: initialPersona.serverSampleId,
     onBeforeMicStart: () => stopStandaloneMicRef.current(),
     onOnnxModelSelected: (modelId) => {
       if (!linkAvatarAndVoiceRef.current) return;

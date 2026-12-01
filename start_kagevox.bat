@@ -57,7 +57,13 @@ if exist "%~dp0desktop\.venv\Scripts\python.exe" (
     echo           To install the local THA4/TensorRT desktop VTuber backend, run desktop\install_reqs.bat
 )
 
-start "" cmd /c "timeout /t 4 /nobreak >nul & start http://127.0.0.1:18888/studio/"
+if exist "%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe" (
+    start "" cmd /c "timeout /t 4 /nobreak >nul & start """" ""%ProgramFiles(x86)%\Microsoft\Edge\Application\msedge.exe"" --app=http://127.0.0.1:18888/studio/ --window-size=1440,900"
+) else if exist "%ProgramFiles%\Microsoft\Edge\Application\msedge.exe" (
+    start "" cmd /c "timeout /t 4 /nobreak >nul & start """" ""%ProgramFiles%\Microsoft\Edge\Application\msedge.exe"" --app=http://127.0.0.1:18888/studio/ --window-size=1440,900"
+) else (
+    start "" cmd /c "timeout /t 4 /nobreak >nul & start http://127.0.0.1:18888/studio/"
+)
 call "%~dp0start_local.bat" %*
 exit /b %ERRORLEVEL%
 

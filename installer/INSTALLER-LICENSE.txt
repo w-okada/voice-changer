@@ -1,0 +1,87 @@
+KAGEVOX STUDIO FOR WINDOWS — SOFTWARE & INSTALLER LICENSE AGREEMENT
+===================================================================
+
+PART I — KAGEVOX STUDIO & VOICECHANGER APPLICATION LICENSE (MIT)
+----------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2022 Wataru Okada
+Copyright (c) 2022 Isle Tennos
+Copyright (c) 2021 Jaehyeon Kim
+Copyright (c) 2023 liujing04, 源文雨, yxlllc
+Copyright (c) 2024-2026 KageVox Contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+
+PART II — NULLSOFT SCRIPTABLE INSTALL SYSTEM (NSIS) LICENSES
+------------------------------------------------------------
+
+This Windows setup package is generated with the Nullsoft Scriptable Install System (NSIS).
+The NSIS runtime, Modern UI 2, bzip2, and LZMA SDK licenses apply to the installer stub
+and uninstaller components:
+
+1. NSIS Main License (zlib/libpng)
+   Copyright (C) 1999-2023 Contributors (originally Nullsoft, Inc.)
+
+   This software is provided 'as-is', without any express or implied
+   warranty. In no event will the authors be held liable for any damages
+   arising from the use of this software.
+
+   Permission is granted to anyone to use this software for any purpose,
+   including commercial applications, and to alter it and redistribute it
+   freely, subject to the following restrictions:
+
+   1. The origin of this software must not be misrepresented; you must not
+      claim that you wrote the original software. If you use this software
+      in a product, an acknowledgment in the product documentation would be
+      appreciated but is not required.
+   2. Altered source versions must be plainly marked as such, and must not
+      be misrepresented as being the original software.
+   3. This notice may not be removed or altered from any source distribution.
+
+2. Modern UI 2 (MUI2) License (zlib/libpng)
+   Copyright (C) 2002-2023 Joost Verburg — distributed under the same
+   zlib/libpng terms stated above.
+
+3. bzip2 Compression Library Notice
+   Copyright (C) 1996-2010 Julian R Seward. All rights reserved.
+   Redistribution and use in source and binary forms, with or without
+   modification, are permitted subject to the standard bzip2 4-clause notice
+   included in LICENSE-NULLSOFT.txt.
+
+4. LZMA SDK Compression Notice
+   LZMA SDK is written and placed in the public domain by Igor Pavlov
+   (Copyright (C) 1999-2023 Igor Pavlov), with the NSIS LZMA linking
+   exception by Igor Pavlov and Amir Szekely.
+
+
+PART III — THIRD-PARTY VOCODER, AVATAR & ENGINE NOTICES
+-------------------------------------------------------
+
+- DiffSinger Community Vocoders (Diffusion SVC / DDSP SVC):
+  https://openvpi.github.io/vocoders/
+- Beatrice JVS Corpus Edition:
+  https://github.com/w-okada/voice-changer/blob/master/server/voice_changer/Beatrice/
+- @pixiv/three-vrm & VRM Consortium Sample Models (MIT / VRM Public License 1.0)
+- Live2D Cubism Core & Sample Models — subject to the Live2D Proprietary
+  Software License Agreement and Live2D Free Material License Agreement:
+  https://www.live2d.com/en/terms/live2d-free-material-license-agreement/
+- ONNX Runtime (MIT License) & PyTorch (BSD-3-Clause License)
