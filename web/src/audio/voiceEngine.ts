@@ -141,6 +141,9 @@ export class BrowserVoiceEngine {
   private formantBodyNode: BiquadFilterNode | null = null;
   private formantMidNode: BiquadFilterNode | null = null;
   private deChipmunkNode: BiquadFilterNode | null = null;
+  private formantLowNode: BiquadFilterNode | null = null;
+  private formantMidNode: BiquadFilterNode | null = null;
+  private formantHighNode: BiquadFilterNode | null = null;
   private presenceNode: BiquadFilterNode | null = null;
   private compNode: DynamicsCompressorNode | null = null;
   private monitorGainNode: GainNode | null = null;
@@ -418,6 +421,21 @@ export class BrowserVoiceEngine {
       this.hpfNode.frequency.setTargetAtTime(next.bypass ? 10 : clamp(next.highpassHz, 20, 400), ctx.currentTime, 0.02);
     }
     this.recomputeEffectivePitch();
+    if (this.formantLowNode) {
+      this.formantLowNode.frequency.setTargetAtTime(clamp(300 + next.formantShift * 22, 160, 480), ctx.currentTime, 0.02);
+      this.formantLowNode.gain.setTargetAtTime(next.bypass ? 0 : -next.formantShift * 1.35, ctx.currentTime, 0.02);
+    }
+    if (this.formantMidNode) {
+      this.formantMidNode.frequency.setTargetAtTime(clamp(1550 + next.formantShift * 145, 900, 2600), ctx.currentTime, 0.02);
+      this.formantMidNode.gain.setTargetAtTime(next.bypass ? 0 : next.formantShift * 0.85, ctx.currentTime, 0.02);
+    }
+    if (this.formantHighNode) {
+      this.formantHighNode.frequency.setTargetAtTime(clamp(2850 + next.formantShift * 185, 1900, 4400), ctx.currentTime, 0.02);
+      this.formantHighNode.gain.setTargetAtTime(next.bypass ? 0 : next.formantShift * 1.05, ctx.currentTime, 0.02);
+    }
+    if (this.presenceNode) {
+      this.presenceNode.gain.setTargetAtTime(next.bypass ? 0 : next.presenceDb, ctx.currentTime, 0.02);
+    }
   }
 
   startRecording(): void {
@@ -621,12 +639,38 @@ export class BrowserVoiceEngine {
     const presence = ctx.createBiquadFilter();
     presence.type = "highshelf";
     presence.frequency.value = 6200;
+    const formantLow = ctx.createBiquadFilter();
+    formantLow.type = "lowshelf";
+    formantLow.frequency.value = clamp(300 + this.params.formantShift * 22, 160, 480);
+    formantLow.gain.value = this.params.bypass ? 0 : -this.params.formantShift * 1.35;
+    this.formantLowNode = formantLow;
+
+    const formantMid = ctx.createBiquadFilter();
+    formantMid.type = "peaking";
+    formantMid.frequency.value = clamp(1550 + this.params.formantShift * 145, 900, 2600);
+    formantMid.Q.value = 1.2;
+    formantMid.gain.value = this.params.bypass ? 0 : this.params.formantShift * 0.85;
+    this.formantMidNode = formantMid;
+
+    const formantHigh = ctx.createBiquadFilter();
+    formantHigh.type = "peaking";
+    formantHigh.frequency.value = clamp(2850 + this.params.formantShift * 185, 1900, 4400);
+    formantHigh.Q.value = 1.3;
+    formantHigh.gain.value = this.params.bypass ? 0 : this.params.formantShift * 1.05;
+    this.formantHighNode = formantHigh;
+
+    const presence = ctx.createBiquadFilter();
+    presence.type = "highshelf";
+    presence.frequency.value = 6000;
     presence.gain.value = this.params.bypass ? 0 : this.params.presenceDb;
     this.presenceNode = presence;
 
     const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -16;
-    comp.ratio.value = 3.2;
+    comp.threshold.value = -18;
+    comp.knee.value = 12;
+    comp.ratio.value = 2.6;
+    comp.attack.value = 0.006;
+    comp.release.value = 0.12;
     this.compNode = comp;
 
     let processorNode: AudioNode | null = null;
@@ -697,6 +741,10 @@ export class BrowserVoiceEngine {
     formantBody.connect(formantMid);
     formantMid.connect(deChipmunk);
     deChipmunk.connect(presence);
+    processorNode.connect(formantLow);
+    formantLow.connect(formantMid);
+    formantMid.connect(formantHigh);
+    formantHigh.connect(presence);
     presence.connect(comp);
     comp.connect(this.outputAnalyser);
     this.outputAnalyser.connect(this.monitorGainNode);
@@ -1046,6 +1094,12 @@ export class BrowserVoiceEngine {
     this.formantMidNode = null;
     this.deChipmunkNode?.disconnect();
     this.deChipmunkNode = null;
+    this.formantLowNode?.disconnect();
+    this.formantLowNode = null;
+    this.formantMidNode?.disconnect();
+    this.formantMidNode = null;
+    this.formantHighNode?.disconnect();
+    this.formantHighNode = null;
     this.presenceNode?.disconnect();
     this.presenceNode = null;
     this.compNode?.disconnect();

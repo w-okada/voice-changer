@@ -46,8 +46,10 @@ export function VoicePanel({
             <span>Voice Changer</span>
           </span>
           <div className="kv-inline-tags">
-            <span className={`kv-tag ${voice.telemetry.running || voice.clipPlaying ? 'ok' : ''}`}>
-              {voice.clipPlaying
+            <span
+              className={`kv-tag ${voice.telemetry.running || voice.clipPlaying || voice.onnxLiveStreaming ? 'ok' : ''}`}
+            >
+              {voice.clipPlaying || voice.onnxLiveStreaming
                 ? 'ONNX Live'
                 : voice.telemetry.running
                   ? `${voice.telemetry.latencyMs}ms`
@@ -220,6 +222,8 @@ export function VoicePanel({
             type="button"
             className={`kv-btn flex-1 ${voice.telemetry.running || voice.onnxMicRecording ? 'danger' : 'primary'}`}
             disabled={voice.mode === 'onnx' && voice.onnxBusy && !voice.telemetry.running}
+            className={`kv-btn flex-1 ${voice.telemetry.running || voice.onnxMicRecording || voice.onnxLiveStreaming ? 'danger' : 'primary'}`}
+            disabled={voice.mode === 'onnx' && voice.onnxBusy}
             onClick={() => void voice.handleToggleStart()}
           >
             {voice.telemetry.running
@@ -235,6 +239,16 @@ export function VoicePanel({
                       ? 'Convert & Sync'
                       : 'Start Live AI Mic'
                 : 'Start Live DSP'}
+                ? voice.onnxLiveStreaming
+                  ? 'Stop Live Neural'
+                  : voice.onnxMicRecording
+                    ? 'Stop & Convert'
+                    : voice.onnxBusy
+                      ? 'Loading Neural...'
+                      : voice.source === 'mic'
+                        ? 'Start Live Neural'
+                        : 'Convert & Sync'
+                : 'Start Live Voice'}
           </button>
           <button
             type="button"
@@ -536,8 +550,18 @@ export function VoicePanel({
           <div className="kv-btn-row">
             <button
               type="button"
+              className={`kv-btn ${voice.onnxLiveStreaming ? 'danger' : 'primary'}`}
+              disabled={voice.onnxBusy || voice.onnxMicRecording}
+              onClick={() => void voice.handleOnnxLiveToggle()}
+              title="Hands-free live neural voice conversion: speak naturally and each phrase synthesizes automatically"
+            >
+              {voice.onnxLiveStreaming ? 'Stop Live' : 'Live Mic'}
+            </button>
+            <button
+              type="button"
               className={`kv-btn ${voice.onnxMicRecording ? 'danger' : ''}`}
               disabled={voice.onnxBusy || voice.telemetry.running}
+              disabled={voice.onnxBusy || voice.onnxLiveStreaming}
               onClick={() => void voice.handleOnnxMicToggle()}
               title="Record a full phrase offline for maximum studio precision"
             >
@@ -559,6 +583,10 @@ export function VoicePanel({
               onClick={() => void voice.handleRunOnnxConvert()}
             >
               {voice.onnxBusy ? 'Running...' : 'Convert Clip'}
+              disabled={voice.onnxBusy || voice.onnxLiveStreaming}
+              onClick={() => void voice.handleRunOnnxConvert()}
+            >
+              {voice.onnxBusy ? 'Running...' : 'Convert'}
             </button>
           </div>
 
@@ -601,8 +629,24 @@ export function VoicePanel({
         <div className="kv-card">
           <div className="kv-section-head">
             <span className="kv-label">Live DSP Shaper ({VOICE_PRESETS.length})</span>
-            <span className="kv-tag">Zero Latency</span>
+            <span className="kv-tag">WSOLA Zero-Lag</span>
           </div>
+
+          {activeOnnxModel && (
+            <div className="kv-slot-row" style={{ gap: '8px' }}>
+              <span className="kv-hint" style={{ margin: 0 }}>
+                Pitch + 3-formant shaper · For true neural anime voice ({activeOnnxModel.name.split(' — ')[0]}):
+              </span>
+              <button
+                type="button"
+                className="kv-chip-btn on"
+                onClick={() => voice.setMode('onnx')}
+                title="Switch to Browser Neural ONNX RVC v2 for authentic anime vocal timbre"
+              >
+                Neural ONNX
+              </button>
+            </div>
+          )}
 
           {isExpanded && (
             <input

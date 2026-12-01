@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { BodyLandmark, BodyTrackingFrame } from '../utils/bodyTracking';
 import type { Landmark } from '../utils/poseExtractor';
 import { XIcon } from './Icons';
 
@@ -14,13 +15,25 @@ const LIPS_OUTER = [
 ];
 const LEFT_BROW = [70, 63, 105, 66, 107];
 const RIGHT_BROW = [336, 296, 334, 293, 300];
+const POSE_ARMS: number[][] = [
+  [11, 12],
+  [11, 13, 15],
+  [12, 14, 16],
+];
+const HAND_FINGERS: number[][] = [
+  [0, 1, 2, 3, 4],
+  [0, 5, 6, 7, 8],
+  [0, 9, 10, 11, 12],
+  [0, 13, 14, 15, 16],
+  [0, 17, 18, 19, 20],
+];
 
 const PREVIEW_W = 192;
 const PREVIEW_H = 144;
 
 function drawPolyline(
   ctx: CanvasRenderingContext2D,
-  landmarks: Landmark[],
+  landmarks: readonly (Landmark | BodyLandmark)[],
   indices: number[],
   w: number,
   h: number,
@@ -46,10 +59,12 @@ function drawPolyline(
 export function WebcamPreview({
   videoRef,
   landmarksRef,
+  bodyTrackingRef,
   onClose,
 }: {
   videoRef: React.RefObject<HTMLVideoElement | null>;
   landmarksRef: React.MutableRefObject<Landmark[] | null>;
+  bodyTrackingRef?: React.MutableRefObject<BodyTrackingFrame | null>;
   onClose: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -97,17 +112,40 @@ export function WebcamPreview({
         drawPolyline(ctx, landmarks, LIPS_OUTER, PREVIEW_W, PREVIEW_H);
       }
 
+      const body = bodyTrackingRef?.current;
+      if (body) {
+        if (body.poseLandmarks && body.poseLandmarks.length >= 17) {
+          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.85)';
+          for (const chain of POSE_ARMS) {
+            drawPolyline(ctx, body.poseLandmarks, chain, PREVIEW_W, PREVIEW_H);
+          }
+        }
+        ctx.lineWidth = 1.25;
+        ctx.strokeStyle = 'rgba(34, 211, 238, 0.95)';
+        if (body.leftHandLandmarks) {
+          for (const finger of HAND_FINGERS) {
+            drawPolyline(ctx, body.leftHandLandmarks, finger, PREVIEW_W, PREVIEW_H);
+          }
+        }
+        if (body.rightHandLandmarks) {
+          for (const finger of HAND_FINGERS) {
+            drawPolyline(ctx, body.rightHandLandmarks, finger, PREVIEW_W, PREVIEW_H);
+          }
+        }
+      }
+
       rafId = requestAnimationFrame(draw);
     };
 
     rafId = requestAnimationFrame(draw);
     return () => cancelAnimationFrame(rafId);
-  }, [videoRef, landmarksRef]);
+  }, [videoRef, landmarksRef, bodyTrackingRef]);
 
   return (
-    <div className="webcam-pip" role="region" aria-label="Webcam face mesh preview">
+    <div className="webcam-pip" role="region" aria-label="Webcam face and hand tracking preview">
       <div className="webcam-pip-bar">
-        <span>Face Mesh</span>
+        <span>Face &amp; Hands</span>
         <button
           type="button"
           className="perf-close"

@@ -74,6 +74,8 @@ export interface TrackingTuning {
   idleMotion?: number;
   /** Continuous rhythmic idol sway / groove mode. */
   grooveMode?: boolean;
+  /** Track upper-body arms, shoulders & fingers via MediaPipe Pose + Hand landmarkers. */
+  bodyTracking?: boolean;
 }
 
 export type AvatarMode = 'live2d' | 'vrm' | 'png' | 'studio';
