@@ -489,6 +489,33 @@ const extractMetadataNumber = (meta: Record<string, string> | undefined, key: st
   }
 };
 
+const getSessionInputType = (session: ort.InferenceSession, inputName: string): string | undefined => {
+  const idx = session.inputNames.indexOf(inputName);
+  if (idx < 0) return undefined;
+  const meta = session.inputMetadata?.[idx];
+  return meta && meta.isTensor ? meta.type : undefined;
+};
+
+const toFloat16Tensor = (values: Float32Array, dims: number[]): ort.Tensor => {
+  const half = new Uint16Array(values.length);
+  for (let i = 0; i < values.length; i++) {
+    half[i] = float32ToFloat16Bits(values[i] ?? 0);
+  }
+  return new ort.Tensor("float16", half, dims);
+};
+
+const extractFloat32TensorData = (tensor: ort.Tensor): Float32Array => {
+  if (tensor.type === "float16") {
+    const rawHalf = tensor.data as Uint16Array;
+    const out = new Float32Array(rawHalf.length);
+    for (let i = 0; i < rawHalf.length; i++) {
+      out[i] = float16BitsToFloat32(rawHalf[i] ?? 0);
+    }
+    return out;
+  }
+  return tensor.data as Float32Array;
+};
+
 const snapSampleRate = (derivedRate: number): number => {
   const standard = [16000, 32000, 40000, 44100, 48000];
   let best = 40000;
@@ -739,10 +766,12 @@ export class BrowserOnnxRvcEngine {
             ? "unit12"
             : (cv.outputNames[0] ?? "unit12");
       const cvInName = cv.inputNames[0] ?? "audio";
-      const cvRes = await cv.run(
-        { [cvInName]: new ort.Tensor("float32", audio16k, [1, audio16k.length]) },
-        [embedOutName],
-      );
+      const cvInType = getSessionInputType(cv, cvInName);
+      const cvInputTensor =
+        cvInType === "float16"
+          ? toFloat16Tensor(audio16k, [1, audio16k.length])
+          : new ort.Tensor("float32", audio16k, [1, audio16k.length]);
+      const cvRes = await cv.run({ [cvInName]: cvInputTensor }, [embedOutName]);
       const cvTensor = cvRes[embedOutName];
       if (!cvTensor) {
         throw new Error(`ContentVec output '${embedOutName}' missing.`);
@@ -750,7 +779,8 @@ export class BrowserOnnxRvcEngine {
       const cvDims = cvTensor.dims;
       const cvFrames = cvDims[1] ?? Math.floor(audio16k.length / 320);
       const cvCh = cvDims[2] ?? this.rvcChannels;
-      const upsampled = upsample2xFeatures(cvTensor.data as Float32Array, cvFrames, cvCh);
+      const cvDataF32 = extractFloat32TensorData(cvTensor);
+      const upsampled = upsample2xFeatures(cvDataF32, cvFrames, cvCh);
       const tFrames = cvFrames * 2;
 
       opts.onStage?.(`Segment ${segIdx + 1}/${totalSegments}: estimating pitch (${opts.pitchMethod.toUpperCase()})...`);
@@ -791,15 +821,11 @@ export class BrowserOnnxRvcEngine {
         : rvc.inputNames.includes("phone")
           ? "phone"
           : (rvc.inputNames[0] ?? "feats");
-      if (this.rvcIsHalf) {
-        const half = new Uint16Array(upsampled.length);
-        for (let i = 0; i < upsampled.length; i++) {
-          half[i] = float32ToFloat16Bits(upsampled[i] ?? 0);
-        }
-        feeds[featsName] = new ort.Tensor("float16", half, [1, tFrames, cvCh]);
-      } else {
-        feeds[featsName] = new ort.Tensor("float32", upsampled, [1, tFrames, cvCh]);
-      }
+      const featsType = getSessionInputType(rvc, featsName);
+      const featsHalf = featsType ? featsType === "float16" : this.rvcIsHalf;
+      feeds[featsName] = featsHalf
+        ? toFloat16Tensor(upsampled, [1, tFrames, cvCh])
+        : new ort.Tensor("float32", upsampled, [1, tFrames, cvCh]);
       const lenName = rvc.inputNames.includes("p_len")
         ? "p_len"
         : rvc.inputNames.includes("phone_lengths")
@@ -812,15 +838,11 @@ export class BrowserOnnxRvcEngine {
         feeds["pitch"] = new ort.Tensor("int64", pitch, [1, tFrames]);
       }
       if (rvc.inputNames.includes("pitchf")) {
-        const pitchfIdx = rvc.inputNames.indexOf("pitchf");
-        const pitchfMeta = pitchfIdx >= 0 ? rvc.inputMetadata?.[pitchfIdx] : undefined;
-        if (pitchfMeta?.isTensor && pitchfMeta.type === "float16") {
-          const pfHalf = new Uint16Array(pitchf.length);
-          for (let i = 0; i < pitchf.length; i++) pfHalf[i] = float32ToFloat16Bits(pitchf[i] ?? 0);
-          feeds["pitchf"] = new ort.Tensor("float16", pfHalf, [1, tFrames]);
-        } else {
-          feeds["pitchf"] = new ort.Tensor("float32", pitchf, [1, tFrames]);
-        }
+        const pitchfType = getSessionInputType(rvc, "pitchf");
+        feeds["pitchf"] =
+          pitchfType === "float16"
+            ? toFloat16Tensor(pitchf, [1, tFrames])
+            : new ort.Tensor("float32", pitchf, [1, tFrames]);
       }
       if (rvc.inputNames.includes("sid")) {
         feeds["sid"] = new ort.Tensor("int64", BigInt64Array.from([0n]), [1]);
@@ -829,13 +851,11 @@ export class BrowserOnnxRvcEngine {
       }
       if (rvc.inputNames.includes("rnd")) {
         const rndData = createGaussianNoise(192 * tFrames);
-        if (this.rvcIsHalf) {
-          const rndHalf = new Uint16Array(rndData.length);
-          for (let i = 0; i < rndData.length; i++) rndHalf[i] = float32ToFloat16Bits(rndData[i] ?? 0);
-          feeds["rnd"] = new ort.Tensor("float16", rndHalf, [1, 192, tFrames]);
-        } else {
-          feeds["rnd"] = new ort.Tensor("float32", rndData, [1, 192, tFrames]);
-        }
+        const rndType = getSessionInputType(rvc, "rnd");
+        const rndHalf = rndType ? rndType === "float16" : this.rvcIsHalf;
+        feeds["rnd"] = rndHalf
+          ? toFloat16Tensor(rndData, [1, 192, tFrames])
+          : new ort.Tensor("float32", rndData, [1, 192, tFrames]);
       }
 
       const rvcOutName = rvc.outputNames[0] ?? "audio";
@@ -887,6 +907,9 @@ export class BrowserOnnxRvcEngine {
       const sliceStart = Math.min(padOutSamples, Math.max(0, pcmOut.length - 1));
       const sliceEnd = Math.min(pcmOut.length, sliceStart + validOutLen);
       outSegments.push(pcmOut.subarray(sliceStart, sliceEnd));
+      if (segIdx + 1 < totalSegments) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      }
     }
 
     const overlapOut = overlap16k > 0 ? Math.round((overlap16k / 16000) * resolvedOutRate) : 0;

@@ -65,7 +65,7 @@ describe('KageVox unified characterPersonas registry', () => {
     expect(findPersonaByAvatarPreset('makima')?.dspPresetId).toBe('makima-dsp');
     expect(findPersonaByAvatarPreset('custom')).toBeUndefined();
     expect(findPersonaByOnnxModel('JVNV_M1_o')?.avatarPresetId).toBe('gojo');
-    expect(findPersonaByOnnxModel('KikotoMahiro_o', 'maki')?.id).toBe('maki');
+    expect(findPersonaByOnnxModel('KikotoKurage_o', 'maki')?.id).toBe('maki');
     expect(findPersonaByDspPreset('raiden-dsp')?.id).toBe('raiden');
     expect(findPersonaByServerSample('GojoSatoru_RVC')?.avatarPresetId).toBe('gojo');
   });

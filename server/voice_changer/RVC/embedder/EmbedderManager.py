@@ -39,7 +39,10 @@ class EmbedderManager:
         if embedderType in ("hubert_base", "contentvec"):
             return cls.params.content_vec_500_onnx if cls.params.content_vec_500_onnx_on else cls.params.hubert_base
         if embedderType == "hubert-base-japanese":
-            return cls.params.hubert_base_jp
+            if cls.params.hubert_base_jp and Path(cls.params.hubert_base_jp).is_file():
+                return cls.params.hubert_base_jp
+            # Optional gated JP HuBERT weight missing: fall back to standard ContentVec/HuBERT
+            return cls.params.content_vec_500_onnx if cls.params.content_vec_500_onnx_on else cls.params.hubert_base
         if embedderType == "whisper":
             return cls.params.whisper_tiny
         raise ValueError(f"unknown embedder type: {embedderType}")
@@ -51,7 +54,15 @@ class EmbedderManager:
         if embedderType == "hubert_base":
             return FairseqHubert().loadModel(cls.params.hubert_base, dev, isHalf)
         if embedderType == "hubert-base-japanese":
-            return FairseqHubertJp().loadModel(cls.params.hubert_base_jp, dev, isHalf)
+            if cls.params.hubert_base_jp and Path(cls.params.hubert_base_jp).is_file():
+                return FairseqHubertJp().loadModel(cls.params.hubert_base_jp, dev, isHalf)
+            print(
+                "[Voice Changer] hubert_base_jp weight is not installed locally; "
+                "falling back to ContentVec/HuBERT embedder."
+            )
+            if cls.params.content_vec_500_onnx_on and cls.params.content_vec_500_onnx and Path(cls.params.content_vec_500_onnx).is_file():
+                return OnnxContentvec().loadModel(cls.params.content_vec_500_onnx, dev)
+            return FairseqHubert().loadModel(cls.params.hubert_base, dev, isHalf)
         if embedderType == "contentvec":
             return FairseqContentvec().loadModel(cls.params.hubert_base, dev, isHalf)
         if embedderType == "whisper":

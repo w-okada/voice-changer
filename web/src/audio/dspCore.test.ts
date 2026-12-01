@@ -193,6 +193,8 @@ describe("VoiceProcessor DSP pitch & noise gate", () => {
     const downEq = computeFormantCompensationDb(-9.2, -0.6);
     expect(downEq.bodyDb).toBeLessThan(-2.0);
     expect(downEq.deChipDb).toBeGreaterThan(2.0);
+  });
+
   it("holds noise gate open across brief inter-syllable gaps so speech does not chop", () => {
     const proc = new VoiceProcessor(sr);
     const total = Math.floor(sr * 0.25); // 250ms

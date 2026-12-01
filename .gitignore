@@ -100,3 +100,6 @@ desktop/profiles.json
 
 # KageVox model downloads (node scripts/fetch_models.mjs)
 models/
+
+# Self-hosted Fish Speech runtime & checkpoints
+fish-speech/

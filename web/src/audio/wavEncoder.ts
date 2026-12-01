@@ -120,26 +120,6 @@ export const renderOfflineDsp = async (audioBuffer: AudioBuffer, params: DSPPara
   const presence = offline.createBiquadFilter();
   presence.type = "highshelf";
   presence.frequency.value = 6200;
-  const formantLow = offline.createBiquadFilter();
-  formantLow.type = "lowshelf";
-  formantLow.frequency.value = clamp(300 + params.formantShift * 22, 160, 480);
-  formantLow.gain.value = params.bypass ? 0 : -params.formantShift * 1.35;
-
-  const formantMid = offline.createBiquadFilter();
-  formantMid.type = "peaking";
-  formantMid.frequency.value = clamp(1550 + params.formantShift * 145, 900, 2600);
-  formantMid.Q.value = 1.2;
-  formantMid.gain.value = params.bypass ? 0 : params.formantShift * 0.85;
-
-  const formantHigh = offline.createBiquadFilter();
-  formantHigh.type = "peaking";
-  formantHigh.frequency.value = clamp(2850 + params.formantShift * 185, 1900, 4400);
-  formantHigh.Q.value = 1.3;
-  formantHigh.gain.value = params.bypass ? 0 : params.formantShift * 1.05;
-
-  const presence = offline.createBiquadFilter();
-  presence.type = "highshelf";
-  presence.frequency.value = 6000;
   presence.gain.value = params.bypass ? 0 : params.presenceDb;
 
   const comp = offline.createDynamicsCompressor();
@@ -154,10 +134,6 @@ export const renderOfflineDsp = async (audioBuffer: AudioBuffer, params: DSPPara
   formantBody.connect(formantMid);
   formantMid.connect(deChipmunk);
   deChipmunk.connect(presence);
-  hpf.connect(formantLow);
-  formantLow.connect(formantMid);
-  formantMid.connect(formantHigh);
-  formantHigh.connect(presence);
   presence.connect(comp);
   comp.connect(offline.destination);
 

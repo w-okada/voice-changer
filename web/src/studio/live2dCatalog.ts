@@ -354,15 +354,20 @@ function joinDir(dir: string, rel: string): string {
   return normalizePath(`${dir}/${rel}`);
 }
 
-function resolveRelativeUrl(baseUrl: string, relPath: string): string {
+export function resolveRelativeUrl(baseUrl: string, relPath: string): string {
   if (/^https?:\/\//i.test(relPath)) return relPath;
   const qIdx = baseUrl.indexOf('?');
   const query = qIdx >= 0 ? baseUrl.slice(qIdx) : '';
   const cleanBase = qIdx >= 0 ? baseUrl.slice(0, qIdx) : baseUrl;
-  const slashIdx = cleanBase.lastIndexOf('/');
-  const dir = slashIdx >= 0 ? cleanBase.slice(0, slashIdx) : cleanBase;
-  const cleanedRel = relPath.replace(/^\.\//, '');
-  return `${dir}/${cleanedRel}${query}`;
+  try {
+    const resolved = new URL(relPath.replace(/\\/g, '/'), cleanBase);
+    return `${resolved.origin}${resolved.pathname}${resolved.search || query}`;
+  } catch {
+    const slashIdx = cleanBase.lastIndexOf('/');
+    const dir = slashIdx >= 0 ? cleanBase.slice(0, slashIdx) : cleanBase;
+    const cleanedRel = relPath.replace(/\\/g, '/').replace(/^\.\//, '');
+    return `${dir}/${cleanedRel}${query}`;
+  }
 }
 
 async function fetchCachedBytes(urlCandidates: string[], signal?: AbortSignal): Promise<ArrayBuffer> {
@@ -547,9 +552,45 @@ export async function loadLive2DBundleFromUrl(
   };
 }
 
+function decodeZipEntryVariants(rawKey: string): string[] {
+  const variants = new Set<string>([rawKey]);
+  let hasHighByte = false;
+  let allByte = true;
+  for (let i = 0; i < rawKey.length; i++) {
+    const code = rawKey.charCodeAt(i);
+    if (code > 0xff) {
+      allByte = false;
+      break;
+    }
+    if (code >= 0x80) hasHighByte = true;
+  }
+  if (!hasHighByte || !allByte) return [rawKey];
+
+  const rawBytes = new Uint8Array(rawKey.length);
+  for (let i = 0; i < rawKey.length; i++) {
+    rawBytes[i] = rawKey.charCodeAt(i);
+  }
+
+  // Prefer valid UTF-8 (tools that omit ZIP UTF-8 flag), then GB18030/GBK (Chinese VTS packs), then Shift-JIS (Japanese Booth packs)
+  const preferred: string[] = [];
+  for (const enc of ['utf-8', 'gb18030', 'shift_jis'] as const) {
+    try {
+      const dec = new TextDecoder(enc, { fatal: true }).decode(rawBytes);
+      if (dec && !dec.includes('\uFFFD') && !variants.has(dec)) {
+        preferred.push(dec);
+        variants.add(dec);
+      }
+    } catch {
+      // Encoding mismatch or unavailable in runtime — try next
+    }
+  }
+  return [...preferred, rawKey];
+}
+
 /**
  * Load a VTube Studio / Live2D Cubism `.zip` archive completely offline in-browser.
- * Automatically locates `*.vtube.json` and `*.model3.json` anywhere in the archive.
+ * Automatically locates `*.vtube.json` and `*.model3.json` anywhere in the archive,
+ * including non-UTF8 Windows GBK/GB18030 and Shift-JIS ZIP filenames.
  */
 export function loadLive2DBundleFromZipBytes(
   zipBytes: Uint8Array,
@@ -557,26 +598,54 @@ export function loadLive2DBundleFromZipBytes(
 ): LoadedLive2DBundle {
   const entries = unzipSync(zipBytes);
   const fileMap = new Map<string, Uint8Array>();
+  const aliasMap = new Map<string, Uint8Array>();
   const lowerIndex = new Map<string, string>();
 
   for (const [rawKey, data] of Object.entries(entries)) {
-    const clean = normalizePath(rawKey);
-    if (!clean || clean.endsWith('/') || clean.includes('__MACOSX/') || data.byteLength === 0) {
+    const decodedList = decodeZipEntryVariants(rawKey);
+    const primary = normalizePath(decodedList[0] ?? rawKey);
+    if (!primary || primary.endsWith('/') || primary.includes('__MACOSX/') || data.byteLength === 0) {
       continue;
     }
-    fileMap.set(clean, data);
-    lowerIndex.set(clean.toLowerCase(), clean);
+    fileMap.set(primary, data);
+    for (const variant of decodedList) {
+      const clean = normalizePath(variant);
+      if (!clean || clean.endsWith('/')) continue;
+      aliasMap.set(clean, data);
+      if (!lowerIndex.has(clean.toLowerCase())) {
+        lowerIndex.set(clean.toLowerCase(), clean);
+      }
+    }
   }
 
   const lookupFile = (baseDir: string, relPath: string): Uint8Array | null => {
     const joined = joinDir(baseDir, relPath);
-    const exact = fileMap.get(joined) ?? fileMap.get(lowerIndex.get(joined.toLowerCase()) ?? '');
+    const exact = aliasMap.get(joined) ?? aliasMap.get(lowerIndex.get(joined.toLowerCase()) ?? '');
     if (exact) return exact;
-    // Fallback: match by suffix if a VTube Studio zip has slightly different relative nesting
+    // Fallback 1: match by relative suffix (handles different root folder nesting)
     const suffix = normalizePath(relPath).toLowerCase();
-    for (const [k, v] of fileMap.entries()) {
+    for (const [k, v] of aliasMap.entries()) {
       if (k.toLowerCase().endsWith(`/${suffix}`) || k.toLowerCase() === suffix) {
         return v;
+      }
+    }
+    // Fallback 2: match by basename within the same model directory (handles exotic legacy ZIP codepages)
+    const baseName = suffix.split('/').pop() ?? '';
+    if (baseName) {
+      const dirPrefix = baseDir ? `${baseDir.toLowerCase()}/` : '';
+      for (const [k, v] of fileMap.entries()) {
+        const kl = k.toLowerCase();
+        if ((!dirPrefix || kl.startsWith(dirPrefix)) && (kl.endsWith(`/${baseName}`) || kl === baseName)) {
+          return v;
+        }
+      }
+      if (baseName.endsWith('.moc3')) {
+        for (const [k, v] of fileMap.entries()) {
+          const kl = k.toLowerCase();
+          if ((!dirPrefix || kl.startsWith(dirPrefix)) && kl.endsWith('.moc3')) {
+            return v;
+          }
+        }
       }
     }
     return null;
@@ -633,7 +702,9 @@ export function loadLive2DBundleFromZipBytes(
 
   const slashIdx = model3Path.lastIndexOf('/');
   const modelDir = slashIdx >= 0 ? model3Path.slice(0, slashIdx) : '';
-  const model3 = decodeJson<CubismModel3Json>(fileMap.get(model3Path) ?? null);
+  const model3 = decodeJson<CubismModel3Json>(
+    fileMap.get(model3Path) ?? aliasMap.get(model3Path) ?? null,
+  );
   if (!model3?.FileReferences?.Moc || !Array.isArray(model3?.FileReferences?.Textures)) {
     throw new Error(`Invalid ${model3Path}: missing Moc or Textures references.`);
   }
@@ -694,14 +765,16 @@ export function loadLive2DBundleFromZipBytes(
   }
 
   for (const entry of expEntries) {
-    const normKey = normalizePath(entry.file).toLowerCase();
-    if (seenExpFiles.has(normKey)) continue;
-    seenExpFiles.add(normKey);
+    const resolvedKey = joinDir(modelDir, entry.file).toLowerCase();
+    const baseKey = (normalizePath(entry.file).split('/').pop() ?? '').toLowerCase();
+    if (seenExpFiles.has(resolvedKey) || (baseKey && seenExpFiles.has(baseKey))) continue;
+    seenExpFiles.add(resolvedKey);
+    if (baseKey) seenExpFiles.add(baseKey);
     const expData = decodeJson<CubismExp3Json>(lookupFile(modelDir, entry.file));
     if (expData?.Parameters) {
       expressions.push({ id: entry.id, name: entry.name, data: expData });
     }
-    if (expressions.length >= 20) break;
+    if (expressions.length >= 48) break;
   }
 
   const cleanFallback = fallbackName.replace(/\.(zip|vtube\.json|model3\.json)$/i, '').trim();

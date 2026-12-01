@@ -1,7 +1,9 @@
 import { VOICE_PRESETS, type InputVoiceProfile } from '../audio/dspCore';
 import { BROWSER_ONNX_MODELS, type PitchMethod } from '../audio/onnxRvcEngine';
+import type { CompanionEmotion } from '../audio/vtuberCompanion';
 import { formatDb, meterPercent, type VoiceStudioApi } from '../hooks/useVoiceStudio';
 import type { CharacterPersona } from '../studio/characterPersonas';
+import { HololiveTtsSection } from './HololiveTtsSection';
 import { PlayIcon, ServerIcon, StopSquareIcon, VolumeIcon, WaveIcon } from './Icons';
 import { Oscilloscope } from './Oscilloscope';
 
@@ -13,6 +15,8 @@ interface VoicePanelProps {
   lipSyncLabel?: string;
   lipSyncSynced?: boolean;
   onOpenExpanded?: () => void;
+  onTtsMouthLevel?: (level01: number) => void;
+  onCompanionEmotion?: (emotion: CompanionEmotion) => void;
 }
 
 export function VoicePanel({
@@ -23,6 +27,8 @@ export function VoicePanel({
   lipSyncLabel,
   lipSyncSynced,
   onOpenExpanded,
+  onTtsMouthLevel,
+  onCompanionEmotion,
 }: VoicePanelProps) {
   const isExpanded = variant === 'expanded';
   const activeOnnxModel = BROWSER_ONNX_MODELS.find((m) => m.id === voice.selectedOnnxId);
@@ -234,10 +240,8 @@ export function VoicePanel({
         <div className="kv-transport-row">
           <button
             type="button"
-            className={`kv-btn flex-1 ${voice.telemetry.running || voice.onnxMicRecording ? 'danger' : 'primary'}`}
-            disabled={voice.mode === 'onnx' && voice.onnxBusy && !voice.telemetry.running}
             className={`kv-btn flex-1 ${voice.telemetry.running || voice.onnxMicRecording || voice.onnxLiveStreaming ? 'danger' : 'primary'}`}
-            disabled={voice.mode === 'onnx' && voice.onnxBusy}
+            disabled={voice.mode === 'onnx' && voice.onnxBusy && !voice.telemetry.running}
             onClick={() => void voice.handleToggleStart()}
           >
             {voice.telemetry.running
@@ -245,27 +249,18 @@ export function VoicePanel({
                 ? 'Stop Live AI Mic'
                 : 'Stop Voice'
               : voice.mode === 'onnx'
-                ? voice.onnxMicRecording
-                  ? 'Stop & Convert'
-                  : voice.onnxBusy
-                    ? 'Loading AI Voice...'
-                    : voice.source === 'file'
-                      ? 'Convert & Sync'
-                      : 'Start Live AI Mic'
-                : voice.mode === 'server'
-                  ? 'Start Live RVC Voice'
-                  : 'Start Live DSP'}
-                : 'Start Live DSP'}
                 ? voice.onnxLiveStreaming
                   ? 'Stop Live Neural'
                   : voice.onnxMicRecording
                     ? 'Stop & Convert'
                     : voice.onnxBusy
-                      ? 'Loading Neural...'
-                      : voice.source === 'mic'
-                        ? 'Start Live Neural'
-                        : 'Convert & Sync'
-                : 'Start Live Voice'}
+                      ? 'Loading AI Voice...'
+                      : voice.source === 'file'
+                        ? 'Convert & Sync'
+                        : 'Start Live AI Mic'
+                : voice.mode === 'server'
+                  ? 'Start Live RVC Voice'
+                  : 'Start Live DSP'}
           </button>
           <button
             type="button"
@@ -694,8 +689,7 @@ export function VoicePanel({
             <button
               type="button"
               className={`kv-btn ${voice.onnxMicRecording ? 'danger' : ''}`}
-              disabled={voice.onnxBusy || voice.telemetry.running}
-              disabled={voice.onnxBusy || voice.onnxLiveStreaming}
+              disabled={voice.onnxBusy || voice.telemetry.running || voice.onnxLiveStreaming}
               onClick={() => void voice.handleOnnxMicToggle()}
               title="Record a full phrase offline for maximum studio precision"
             >
@@ -713,14 +707,10 @@ export function VoicePanel({
             <button
               type="button"
               className="kv-btn flex-1"
-              disabled={voice.onnxBusy || voice.telemetry.running}
+              disabled={voice.onnxBusy || voice.telemetry.running || voice.onnxLiveStreaming}
               onClick={() => void voice.handleRunOnnxConvert()}
             >
               {voice.onnxBusy ? 'Running...' : 'Convert Clip'}
-              disabled={voice.onnxBusy || voice.onnxLiveStreaming}
-              onClick={() => void voice.handleRunOnnxConvert()}
-            >
-              {voice.onnxBusy ? 'Running...' : 'Convert'}
             </button>
           </div>
 
@@ -1322,6 +1312,15 @@ export function VoicePanel({
           </div>
         </div>
       )}
+
+      <HololiveTtsSection
+        activeModelName={activeModelName}
+        serverUrl={voice.serverUrl}
+        accessToken={voice.accessToken}
+        serverConnected={Boolean(voice.serverInfo)}
+        onMouthLevel={onTtsMouthLevel}
+        onEmotion={onCompanionEmotion}
+      />
     </div>
   );
 }

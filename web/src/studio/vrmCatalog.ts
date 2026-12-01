@@ -36,6 +36,19 @@ const GITHUB_RAW_OR_JSDELIVR_RE =
   /^https:\/\/(?:cdn\.jsdelivr\.net\/gh|raw\.githubusercontent\.com)\/([^/@]+)\/([^/@]+)(?:@([^/]+)|\/([^/]+))\/(.+)$/;
 
 /**
+ * Derive a `cdn.jsdelivr.net/gh` mirror URL for any `raw.githubusercontent.com` asset
+ * so users avoid GitHub Raw blocks and `api.github.com`'s 60 req/hr unauthenticated limit.
+ */
+export function buildJsDelivrMirror(url: string): string | null {
+  const match = GITHUB_RAW_OR_JSDELIVR_RE.exec(url);
+  if (!match || url.startsWith('https://cdn.jsdelivr.net/')) return null;
+  const [, owner, repo, jsdelivrRef, rawRef, path] = match;
+  if (!owner || !repo || !path) return null;
+  const ref = jsdelivrRef || rawRef || 'master';
+  return `https://cdn.jsdelivr.net/gh/${owner}/${repo}@${encodeURIComponent(ref)}/${path}`;
+}
+
+/**
  * Derive an `api.github.com` raw-media fallback URL for any `raw.githubusercontent.com`
  * or `cdn.jsdelivr.net/gh` asset so corporate proxies or ISPs blocking `raw.githubusercontent.com`
  * still resolve the exact binary cleanly over CORS (`Access-Control-Allow-Origin: *`).
@@ -226,9 +239,10 @@ export async function fetchCachedVrmBlobUrl(
   signal?: AbortSignal,
   fallbackUrl?: string,
 ): Promise<string> {
+  const derivedJsDelivr = buildJsDelivrMirror(url);
   const derivedApiFallback = buildGithubApiRawFallback(url);
   const candidates = Array.from(
-    new Set([url, fallbackUrl, derivedApiFallback].filter((u): u is string => Boolean(u))),
+    new Set([url, derivedJsDelivr, fallbackUrl, derivedApiFallback].filter((u): u is string => Boolean(u))),
   );
 
   if (typeof caches !== 'undefined') {

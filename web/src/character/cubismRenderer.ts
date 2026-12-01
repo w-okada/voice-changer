@@ -621,6 +621,38 @@ function loadImageFromBlob(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
+function computeSafeAtlasMaxDim(textureCount: number, glMaxTextureSize: number): number {
+  const hwCap = Math.max(1024, Math.min(glMaxTextureSize || 4096, 4096));
+  // Keep multi-atlas VTube Studio packs (e.g. 17x 4096px or 8192px) safely inside WebGL VRAM
+  if (textureCount > 8) return Math.min(hwCap, 2048);
+  return hwCap;
+}
+
+function resizeAtlasIfNeeded(
+  img: HTMLImageElement,
+  maxDim: number,
+): { source: HTMLImageElement | HTMLCanvasElement; width: number; height: number; tempCanvas: HTMLCanvasElement | null } {
+  const w = img.naturalWidth;
+  const h = img.naturalHeight;
+  if (w <= maxDim && h <= maxDim) {
+    return { source: img, width: w, height: h, tempCanvas: null };
+  }
+  const scale = maxDim / Math.max(w, h);
+  const dstW = Math.max(16, Math.round(w * scale));
+  const dstH = Math.max(16, Math.round(h * scale));
+  const canvas = document.createElement('canvas');
+  canvas.width = dstW;
+  canvas.height = dstH;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    return { source: img, width: w, height: h, tempCanvas: null };
+  }
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(img, 0, 0, dstW, dstH);
+  return { source: canvas, width: dstW, height: dstH, tempCanvas: canvas };
+}
+
 export class Live2DCubismRenderer {
   private canvas: HTMLCanvasElement;
   private gl: WebGLRenderingContext | WebGL2RenderingContext | null = null;
@@ -857,7 +889,6 @@ export class Live2DCubismRenderer {
     this.lastError = null;
     try {
       const core = await ensureCubismCoreLoaded();
-      const images = await Promise.all(bundle.textureBlobs.map((b) => loadImageFromBlob(b)));
 
       const moc = core.Moc.fromArrayBuffer(bundle.mocBytes);
       if (!moc) {
@@ -875,18 +906,31 @@ export class Live2DCubismRenderer {
       this.model = model;
       this.loadedKey = modelKey ?? bundle.name;
 
-      // Upload premultiplied-alpha mipmapped WebGL textures
+      // Upload premultiplied-alpha mipmapped WebGL textures sequentially with automatic
+      // 8K / multi-atlas VRAM clamping so 8192px and 17-atlas VTube Studio packs never OOM.
       const gl = this.gl;
-      for (const img of images) {
+      const glMaxTex = (gl.getParameter(gl.MAX_TEXTURE_SIZE) as number) || 4096;
+      const maxAtlasDim = computeSafeAtlasMaxDim(bundle.textureBlobs.length, glMaxTex);
+      for (const blob of bundle.textureBlobs) {
+        const img = await loadImageFromBlob(blob);
+        const { source, width, height, tempCanvas } = resizeAtlasIfNeeded(img, maxAtlasDim);
         const tex = gl.createTexture();
-        if (!tex) throw new Error('Failed to allocate WebGL texture for Live2D atlas');
+        if (!tex) {
+          if (tempCanvas) {
+            tempCanvas.width = 0;
+            tempCanvas.height = 0;
+          }
+          throw new Error('Failed to allocate WebGL texture for Live2D atlas');
+        }
         gl.bindTexture(gl.TEXTURE_2D, tex);
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 1);
         gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
-        const isPot =
-          (img.naturalWidth & (img.naturalWidth - 1)) === 0 &&
-          (img.naturalHeight & (img.naturalHeight - 1)) === 0;
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        if (tempCanvas) {
+          tempCanvas.width = 0;
+          tempCanvas.height = 0;
+        }
+        const isPot = (width & (width - 1)) === 0 && (height & (height - 1)) === 0;
         if (gl instanceof WebGL2RenderingContext || isPot) {
           gl.generateMipmap(gl.TEXTURE_2D);
           gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
@@ -995,6 +1039,10 @@ export class Live2DCubismRenderer {
     let maxY = -Infinity;
     let faceSumX = 0;
     let faceSumY = 0;
+    let faceMinX = Infinity;
+    let faceMaxX = -Infinity;
+    let faceMinY = Infinity;
+    let faceMaxY = -Infinity;
     let faceCount = 0;
 
     for (let i = 0; i < d.count; i++) {
@@ -1003,17 +1051,32 @@ export class Live2DCubismRenderer {
       const id = (d.ids[i] ?? '').toLowerCase();
       const isFaceFeature =
         d.maskCounts[i]! > 0 || id.includes('eye') || id.includes('iris') || id.includes('mouth');
+      // Exclude detached floating props/FX/backgrounds from skewing bust bounds
+      const isEffectMesh =
+        id.includes('effect') ||
+        id.includes('magic') ||
+        id.includes('aura') ||
+        id.includes('sparkle') ||
+        id.includes('bg_') ||
+        id.includes('background') ||
+        id.includes('shadow_floor');
 
       for (let j = 0; j < vp.length; j += 2) {
         const vx = vp[j]!;
         const vy = vp[j + 1]!;
-        if (vx < minX) minX = vx;
-        if (vx > maxX) maxX = vx;
-        if (vy < minY) minY = vy;
-        if (vy > maxY) maxY = vy;
+        if (!isEffectMesh) {
+          if (vx < minX) minX = vx;
+          if (vx > maxX) maxX = vx;
+          if (vy < minY) minY = vy;
+          if (vy > maxY) maxY = vy;
+        }
         if (isFaceFeature) {
           faceSumX += vx;
           faceSumY += vy;
+          if (vx < faceMinX) faceMinX = vx;
+          if (vx > faceMaxX) faceMaxX = vx;
+          if (vy < faceMinY) faceMinY = vy;
+          if (vy > faceMaxY) faceMaxY = vy;
           faceCount += 1;
         }
       }
@@ -1030,16 +1093,22 @@ export class Live2DCubismRenderer {
     const totalW = Math.max(0.1, maxX - minX);
     const faceX = faceCount > 0 ? faceSumX / faceCount : (minX + maxX) * 0.5;
     const faceY = faceCount > 0 ? faceSumY / faceCount : minY + totalH * 0.78;
+    const faceSpan =
+      faceCount > 0 && Number.isFinite(faceMaxY - faceMinY)
+        ? Math.max(faceMaxY - faceMinY, (faceMaxX - faceMinX) * 0.65)
+        : 0;
 
-    // Frame from top of crown/hat (`maxY`) down through upper chest (`bustBottomY`)
-    const crownSpan = Math.max(maxY - faceY, totalH * 0.18);
+    // Clamp crown span relative to face size so tall hats/floating props never shrink the character
+    const rawCrown = Math.max(maxY - faceY, totalH * 0.18);
+    const crownSpan = faceSpan > 0.04 ? Math.min(rawCrown, faceSpan * 2.1) : rawCrown;
+    const framedTopY = Math.min(maxY, faceY + crownSpan * 1.08);
     const bustBottomY = Math.max(minY, faceY - crownSpan * 1.48);
-    const visibleH = Math.max(0.25, maxY - bustBottomY);
-    const visibleW = Math.min(totalW, visibleH * 1.15);
+    const visibleH = Math.max(0.25, framedTopY - bustBottomY);
+    const visibleW = Math.min(totalW, visibleH * 1.12);
 
     this.baseScale = Math.min(1.86 / visibleH, 1.88 / Math.max(0.2, visibleW));
     this.baseCenterX = faceX;
-    this.baseCenterY = (maxY + bustBottomY) * 0.5;
+    this.baseCenterY = (framedTopY + bustBottomY) * 0.5;
   }
 
   private applyExpressionOverlay(exp: CubismExp3Json, weight: number): void {
@@ -1388,12 +1457,10 @@ export class Live2DCubismRenderer {
       const constFlags = d.constantFlags[i]!;
       const maskCount = d.maskCounts[i]!;
 
-      if (core.Utils.hasIsDoubleSidedBit(constFlags)) {
-        gl.disable(gl.CULL_FACE);
-      } else {
-        gl.enable(gl.CULL_FACE);
-        gl.cullFace(gl.BACK);
-      }
+      // Live2D Cubism 2D ArtMeshes frequently contain mixed CCW/CW triangle winding
+      // (and Cubism SDK defaults to FRONT culling when enabled, never BACK). Disabling
+      // face culling guarantees single-sided parts never vanish on custom VTube Studio rigs.
+      gl.disable(gl.CULL_FACE);
 
       // Stencil mask pass when this drawable is clipped to one or more ArtMeshes (irises, mouth inside)
       if (maskCount > 0) {
@@ -1403,7 +1470,6 @@ export class Live2DCubismRenderer {
         gl.colorMask(false, false, false, false);
         gl.stencilFunc(gl.ALWAYS, 1, 0xff);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
-        gl.disable(gl.CULL_FACE);
 
         gl.useProgram(this.maskProg);
         gl.uniform2f(maskLocs.uScale, scale, scale);
@@ -1421,13 +1487,6 @@ export class Live2DCubismRenderer {
         const inverted = core.Utils.hasIsInvertedMaskBit(constFlags);
         gl.stencilFunc(inverted ? gl.NOTEQUAL : gl.EQUAL, 1, 0xff);
         gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
-
-        if (core.Utils.hasIsDoubleSidedBit(constFlags)) {
-          gl.disable(gl.CULL_FACE);
-        } else {
-          gl.enable(gl.CULL_FACE);
-          gl.cullFace(gl.BACK);
-        }
       } else {
         gl.disable(gl.STENCIL_TEST);
       }

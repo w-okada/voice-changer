@@ -45,7 +45,6 @@ export const DEFAULT_MALE_SPEAKER_HZ = 122;
 export const DEFAULT_FEMALE_SPEAKER_HZ = 212;
 
 export const VOICE_PRESETS: VoicePreset[] = [
-  // ---- Matched Cast Character Voices (Live DSP, zero latency) ----
   // ---- Hololive-class stream voice archetypes (Live DSP, zero latency) ----
   {
     id: "hololive-idol-bright",
@@ -203,8 +202,6 @@ export const VOICE_PRESETS: VoicePreset[] = [
   },
   {
     id: "raiden-dsp",
-    name: "Raiden Shogun",
-    badge: "+2.0 st",
     name: "Raiden",
     badge: "198 Hz",
     category: "character",
@@ -221,8 +218,6 @@ export const VOICE_PRESETS: VoicePreset[] = [
   },
   {
     id: "maki-dsp",
-    name: "Zenin Maki",
-    badge: "+3.5 st",
     name: "Maki",
     badge: "210 Hz",
     category: "character",
@@ -238,8 +233,6 @@ export const VOICE_PRESETS: VoicePreset[] = [
   },
   {
     id: "gojo-dsp",
-    name: "Gojo Satoru",
-    badge: "-1.5 st",
     name: "Gojo",
     badge: "126 Hz",
     category: "character",
@@ -251,67 +244,6 @@ export const VOICE_PRESETS: VoicePreset[] = [
       formantShift: -0.6,
       highpassHz: 75,
       presenceDb: 3.2,
-    },
-  },
-  // ---- Hololive-class stream voice archetypes (Live DSP, zero latency) ----
-  {
-    id: "hololive-idol-bright",
-    name: "Idol Bright (Hololive-class)",
-    badge: "+6.0 st",
-    category: "character",
-    description: "Sparkly high idol soprano with airy presence — shark-idol / idol-stream archetype",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 6.0,
-      formantShift: 4.5,
-      highpassHz: 140,
-      presenceDb: 4.5,
-      gateThresholdDb: -50,
-    },
-  },
-  {
-    id: "hololive-healer-soft",
-    name: "Nature Healer Soft (Hololive-class)",
-    badge: "+3.0 st",
-    category: "character",
-    description: "Gentle ASMR healer alto — kirin/nature-healer stream archetype",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 3.0,
-      formantShift: 2.0,
-      highpassHz: 90,
-      presenceDb: 2.0,
-      gateThresholdDb: -56,
-    },
-  },
-  {
-    id: "hololive-genki-host",
-    name: "Genki Host (Hololive-class)",
-    badge: "+5.0 st",
-    category: "character",
-    description: "Energetic variety-stream host — bright, punchy, slightly nasal",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 5.0,
-      formantShift: 3.0,
-      highpassHz: 120,
-      presenceDb: 5.0,
-      gateThresholdDb: -48,
-    },
-  },
-  {
-    id: "hololive-cool-diva",
-    name: "Cool Diva (Hololive-class)",
-    badge: "+1.5 st",
-    category: "character",
-    description: "Low, calm diva register — gothic/jazz stream archetype",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 1.5,
-      formantShift: 1.0,
-      highpassHz: 80,
-      presenceDb: 1.5,
-      gateThresholdDb: -58,
     },
   },
   {
@@ -626,10 +558,6 @@ export class VoiceProcessor {
   private readonly echoBuf: Float32Array;
   private writeIdx = 0;
   private echoIdx = 0;
-  private phase = 0;
-  private offsetA = 0;
-  private offsetB = 0;
-  private prevHalf = 0;
   private phaseA = 0;
   private phaseB = 0.5;
   private offsetA = 0;
@@ -654,10 +582,6 @@ export class VoiceProcessor {
     this.echoBuf.fill(0);
     this.writeIdx = 0;
     this.echoIdx = 0;
-    this.phase = 0;
-    this.offsetA = 0;
-    this.offsetB = 0;
-    this.prevHalf = 0;
     this.phaseA = 0;
     this.phaseB = 0.5;
     this.offsetA = 0;
@@ -739,41 +663,14 @@ export class VoiceProcessor {
     return bestLag;
   }
 
-  /** Find glottal-cycle offset that phase-locks the incoming grain to the active grain. */
-  private findBestPhaseOffset(refDelay: number, nominalNewDelay: number, maxSeek: number): number {
-    let bestOffset = 0;
-    let bestScore = -1e9;
-    const corrPoints = 24;
-    const corrStride = 3;
-    for (let off = -maxSeek; off <= maxSeek; off += 4) {
-      const candDelay = nominalNewDelay + off;
-      if (candDelay < 4 || candDelay + corrPoints * corrStride >= this.bufferSize - 4) continue;
-      let score = 0;
-      for (let k = 0; k < corrPoints; k++) {
-        const d = k * corrStride;
-        score += this.readFrac(refDelay + d) * this.readFrac(candDelay + d);
-      }
-      if (score > bestScore) {
-        bestScore = score;
-        bestOffset = off;
-      }
-    }
-    return bestOffset;
-  }
-
   processBlock(input: Float32Array, output: Float32Array, params: DSPParams): { inPeak: number; outPeak: number } {
     const n = Math.min(input.length, output.length);
-    const grainSamples = Math.min(Math.floor(this.sampleRate * 0.036), Math.floor(this.bufferSize * 0.35));
-    const maxSeek = Math.min(280, Math.floor(this.sampleRate / 170));
-    const baseDelay = maxSeek + 8;
-
-    const semitones = clamp(params.semitones, -16, 16);
     const grainSamples = Math.min(Math.floor(this.sampleRate * 0.034), Math.floor(this.bufferSize * 0.35));
     const searchHalf = Math.min(Math.floor(this.sampleRate * 0.008), Math.floor(grainSamples * 0.45));
     const corrLen = Math.min(Math.floor(this.sampleRate * 0.006), Math.floor(grainSamples * 0.35));
     const baseDelay = searchHalf + 6;
 
-    const semitones = clamp(params.semitones, -12, 12);
+    const semitones = clamp(params.semitones, -16, 16);
     const pitchRatio = Math.pow(2, semitones / 12);
     const phaseStep = (1 - pitchRatio) / grainSamples;
     const gateThresh = params.gateThresholdDb <= -79 ? 0 : dbToLinear(params.gateThresholdDb);
@@ -795,9 +692,6 @@ export class VoiceProcessor {
       const absRaw = raw < 0 ? -raw : raw;
       if (absRaw > inPeak) inPeak = absRaw;
 
-      this.rmsEnv = this.rmsEnv * 0.992 + absRaw * 0.008;
-      const gateTarget = this.rmsEnv >= gateThresh ? 1 : 0.03;
-      const coeff = gateTarget > this.gateEnv ? 0.08 : 0.003;
       // Studio vocal noise gate: fast attack + 140ms hold + smooth release so word endings never chop
       this.rmsEnv = this.rmsEnv * 0.99 + absRaw * 0.01;
       if (gateThresh <= 0 || this.rmsEnv >= gateThresh) {
@@ -816,31 +710,6 @@ export class VoiceProcessor {
       if (params.bypass || Math.abs(semitones) < 0.01) {
         pitched = gated;
       } else {
-        const phaseA = this.phase;
-        const phaseB = (phaseA + 0.5) % 1;
-        const curHalf = phaseA < 0.5 ? 0 : 1;
-
-        if (curHalf !== this.prevHalf) {
-          if (curHalf === 0) {
-            const refDelay = baseDelay + 0.5 * grainSamples + this.offsetB;
-            const nomDelay = baseDelay + phaseA * grainSamples;
-            this.offsetA = this.findBestPhaseOffset(refDelay, nomDelay, maxSeek);
-          } else {
-            const refDelay = baseDelay + 0.5 * grainSamples + this.offsetA;
-            const nomDelay = baseDelay + phaseB * grainSamples;
-            this.offsetB = this.findBestPhaseOffset(refDelay, nomDelay, maxSeek);
-          }
-          this.prevHalf = curHalf;
-        }
-
-        const winA = Math.sin(Math.PI * phaseA);
-        const wA = winA * winA;
-        const wB = 1 - wA;
-        const delayA = clamp(baseDelay + phaseA * grainSamples + this.offsetA, 2, this.bufferSize - 4);
-        const delayB = clamp(baseDelay + phaseB * grainSamples + this.offsetB, 2, this.bufferSize - 4);
-        const sA = this.readFrac(delayA);
-        const sB = this.readFrac(delayB);
-        pitched = sA * wA + sB * wB;
         const winA = Math.sin(Math.PI * this.phaseA);
         const wA = winA * winA;
         const winB = Math.sin(Math.PI * this.phaseB);

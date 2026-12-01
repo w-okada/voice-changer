@@ -362,7 +362,6 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
   const inputProfileRef = useRef<InputVoiceProfile>(inputVoiceProfile);
   const activeTargetF0Ref = useRef<number | null>(activeTargetF0Hz);
   const finePitchOffsetRef = useRef<number>(finePitchOffsetSt);
-  const onnxTuneRef = useRef<number>(onnxTune);
 
   useEffect(() => {
     inputProfileRef.current = inputVoiceProfile;
@@ -376,7 +375,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     });
   }, [activeTargetF0Hz, finePitchOffsetSt, inputVoiceProfile, onnxTune]);
 
-  const applyPreset = useCallback((id: string) => {
+  const applyPreset = useCallback((id: string, notify = true) => {
     const preset = VOICE_PRESETS.find((p) => p.id === id);
     if (!preset) return;
     setActivePresetId(preset.id);
@@ -719,15 +718,6 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
         const mb = (loaded / (1024 * 1024)).toFixed(1);
         const tot = total ? `${(total / (1024 * 1024)).toFixed(0)} MB` : '~378 MB';
         setOnnxStatus(`Downloading ContentVec encoder: ${mb} / ${tot} (cached once)...`);
-  const ensureOnnxModelsLoaded = useCallback(async () => {
-    const onnxEngine = onnxEngineRef.current;
-    if (!onnxEngine) throw new Error('Neural ONNX engine is not initialized.');
-    if (!onnxEngine.hasContentVec()) {
-      setOnnxStatus('Downloading & caching ContentVec ONNX (~378 MB, one-time)...');
-      await onnxEngine.ensureContentVec(CONTENTVEC_ONNX_URL, (loaded, total) => {
-        const mb = (loaded / (1024 * 1024)).toFixed(1);
-        const tot = total ? `${(total / (1024 * 1024)).toFixed(0)} MB` : '? MB';
-        setOnnxStatus(`Downloading ContentVec ONNX: ${mb} / ${tot} (cached once)...`);
       });
       setContentVecReady(true);
     }
@@ -742,7 +732,6 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       const chosen: OnnxVoiceModel =
         BROWSER_ONNX_MODELS.find((m) => m.id === selectedOnnxId) ?? BROWSER_ONNX_MODELS[0]!;
       setOnnxStatus(`Loading neural RVC character voice ${chosen.name}...`);
-      setOnnxStatus(`Loading neural RVC voice ${chosen.name}...`);
       await onnxEngine.ensureRvcModel(
         chosen.id,
         chosen.modelUrls ?? chosen.modelUrl,
@@ -757,6 +746,7 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     }
     return onnxEngine;
   }, [crepeReady, onnxCustomName, onnxPitchMethod, selectedOnnxId]);
+  const ensureOnnxModelsLoaded = ensureOnnxModelsReady;
 
   const handleOnnxLiveToggle = useCallback(async () => {
     if (onnxLiveActiveRef.current) {
@@ -962,7 +952,6 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       setErrorMsg(null);
       try {
         const onnxEngine = await ensureOnnxModelsReady();
-        const onnxEngine = await ensureOnnxModelsLoaded();
         const mono = extractMonoFloat32(buf);
         const { audio, sampleRate, detectedMedianHz, appliedSemitones } =
           await onnxEngine.convertMonoAudio(mono, buf.sampleRate, {
@@ -1015,7 +1004,6 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       onnxTune,
       source,
     ],
-    [ensureOnnxModelsLoaded, monitorVolume, onnxPitchMethod, onnxTune, source],
   );
 
   useEffect(() => {
@@ -1109,12 +1097,6 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     // In Neural ONNX mode: File source runs full-file conversion; Mic / Sample runs continuous LIVE Neural RVC streaming!
     if (mode === 'onnx' && source === 'file') {
       await handleRunOnnxConvert();
-    if (mode === 'onnx') {
-      if (source === 'mic') {
-        await handleOnnxLiveToggle();
-      } else {
-        await handleRunOnnxConvert();
-      }
       return;
     }
 
@@ -1187,7 +1169,6 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     ensureOnnxModelsReady,
     finePitchOffsetSt,
     handleConnectServer,
-    handleOnnxLiveToggle,
     handleRunOnnxConvert,
     inputVoiceProfile,
     mode,
@@ -1881,25 +1862,17 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     return () => window.clearTimeout(timer);
   }, [computedAutoSemitones, inputVoiceProfile, mode, serverInfo]);
 
-  const lipSyncActive = telemetry.running || clipPlaying;
-  const lipSyncLabel = clipPlaying
-    ? 'Converted Voice (Neural ONNX)'
-    : telemetry.running
-      ? mode === 'onnx'
-        ? 'Live AI Voice (Neural ONNX)'
-        : mode === 'server'
-          ? 'Converted Voice (AI Server)'
-          : 'Converted Voice (DSP)'
-      : 'Voice Idle';
   const lipSyncActive = telemetry.running || clipPlaying || onnxLiveStreaming;
   const lipSyncLabel = clipPlaying
     ? 'Converted Voice (Neural ONNX)'
     : onnxLiveStreaming
       ? 'Live Neural ONNX (Listening)'
       : telemetry.running
-        ? mode === 'server'
-          ? 'Converted Voice (AI Server)'
-          : 'Converted Voice (DSP)'
+        ? mode === 'onnx'
+          ? 'Live AI Voice (Neural ONNX)'
+          : mode === 'server'
+            ? 'Converted Voice (AI Server)'
+            : 'Converted Voice (DSP)'
         : 'Voice Idle';
 
   const activeVoiceLabel = useMemo(() => {
