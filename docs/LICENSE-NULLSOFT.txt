@@ -1,9 +1,8 @@
 Nullsoft Scriptable Install System (NSIS) License Notices
 =========================================================
 
-The Windows installer packages for KageVox Studio / VoiceChanger
-(KageVoxSetup.exe and VoiceChangerSetup.exe) are built with the
-Nullsoft Scriptable Install System (NSIS). In accordance with the
+The Windows installer package for KageVox (KageVoxSetup.exe) is built with
+the Nullsoft Scriptable Install System (NSIS). In accordance with the
 official NSIS license terms, the applicable open-source licenses and
 compression module notices are reproduced in full below.
 

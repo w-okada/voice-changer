@@ -1,8 +1,8 @@
 KAGEVOX STUDIO FOR WINDOWS — SOFTWARE & INSTALLER LICENSE AGREEMENT
 ===================================================================
 
-PART I — KAGEVOX STUDIO & VOICECHANGER APPLICATION LICENSE (MIT)
-----------------------------------------------------------------
+PART I — KAGEVOX APPLICATION LICENSE (MIT)
+------------------------------------------
 
 MIT License
 

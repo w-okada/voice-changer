@@ -94,7 +94,7 @@ exe = EXE(
     a.datas,
     [],
     exclude_binaries=False,
-    name='VoiceChanger',
+    name='KageVox',
     icon='docs/favicon.ico' if os.path.exists('docs/favicon.ico') else None,
     debug=False,
     bootloader_ignore_signals=False,

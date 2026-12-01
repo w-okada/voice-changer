@@ -128,7 +128,7 @@ export function PersonasPanel({
             type="button"
             className={`kv-pill-toggle ${linkAvatarAndVoice ? 'on' : ''}`}
             onClick={() => onToggleLink(!linkAvatarAndVoice)}
-            title="Auto-sync paired Voice Changer model when switching characters"
+            title="Auto-sync paired KageVox AI voice model when switching characters"
           >
             {linkAvatarAndVoice ? <LinkIcon size={11} /> : <UnlinkIcon size={11} />}
             <span>{linkAvatarAndVoice ? 'Voice Linked' : 'Unlinked'}</span>
@@ -259,7 +259,7 @@ export function PersonasPanel({
           {live2dLoadingLabel ??
             vrmLoadingLabel ??
             (avatarMode === 'live2d' && activeLive2d
-              ? `${activeLive2d.archetype} · synced to Voice Changer lip-sync & gaze`
+              ? `${activeLive2d.archetype} · synced to KageVox lip-sync & gaze`
               : activePersona.tagline)}
         </p>
       </div>

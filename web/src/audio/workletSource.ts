@@ -1,8 +1,8 @@
-export const WORKLET_PROCESSOR_NAME = "vc-dsp-processor";
+export const WORKLET_PROCESSOR_NAME = "kagevox-dsp-processor";
 
 export const createWorkletModuleUrl = (): string => {
   const source = `
-class VoiceChangerDspWorklet extends AudioWorkletProcessor {
+class KageVoxDspWorklet extends AudioWorkletProcessor {
   static get parameterDescriptors() {
     return [
       { name: "semitones", defaultValue: 3.5, minValue: -16, maxValue: 16, automationRate: "k-rate" },
@@ -197,7 +197,7 @@ class VoiceChangerDspWorklet extends AudioWorkletProcessor {
     return true;
   }
 }
-registerProcessor("${WORKLET_PROCESSOR_NAME}", VoiceChangerDspWorklet);
+registerProcessor("${WORKLET_PROCESSOR_NAME}", KageVoxDspWorklet);
 `;
   const blob = new Blob([source], { type: "application/javascript" });
   return URL.createObjectURL(blob);

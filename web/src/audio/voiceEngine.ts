@@ -45,12 +45,40 @@ export const extractMonoFloat32 = (buf: AudioBuffer): Float32Array => {
   return mono;
 };
 
-/** Sequential chunked conversion via VC Server /test so slow CPUs never drop frames. */
+/**
+ * Estimate a speaker's median vocal fundamental frequency (Hz) across an uploaded AudioBuffer
+ * so Male/Female -> Character auto-pitch calibration works immediately on uploaded audio files.
+ */
+export const estimateBufferSpeakerF0Hz = (buf: AudioBuffer): number | null => {
+  const mono = extractMonoFloat32(buf);
+  const winLen = 2048;
+  if (mono.length < winLen) return null;
+  const maxProbes = 28;
+  const step = Math.max(winLen, Math.floor((mono.length - winLen) / maxProbes));
+  const detected: number[] = [];
+  for (let pos = 0; pos + winLen <= mono.length && detected.length < maxProbes; pos += step) {
+    const f0 = detectVocalFundamentalHz(mono.subarray(pos, pos + winLen), buf.sampleRate);
+    if (f0 !== null && f0 >= 65 && f0 <= 520) {
+      detected.push(f0);
+    }
+  }
+  if (detected.length === 0) return null;
+  detected.sort((a, b) => a - b);
+  const mid = Math.floor(detected.length * 0.5);
+  const median =
+    detected.length % 2 === 1
+      ? detected[mid]!
+      : ((detected[mid - 1] ?? detected[mid]!) + detected[mid]!) * 0.5;
+  return Math.round(median * 10) / 10;
+};
+
+/** Sequential chunked conversion via KageVox Server /test so slow CPUs never drop frames. */
 export const convertBufferViaServer = async (
   mono: Float32Array,
   sampleRate: number,
   convertFn: ServerConvertFn,
   onProgress?: (doneBlocks: number, totalBlocks: number) => void,
+  onDecodedAudio?: (samples: Float32Array, sampleRate: number) => void,
 ): Promise<Blob> => {
   const at48k = resampleFloat32(mono, sampleRate, 48000);
   const blockSize = 9600; // 200 ms @ 48 kHz per request
@@ -69,7 +97,9 @@ export const convertBufferViaServer = async (
     outChunks.push(f32.subarray(0, Math.min(f32.length, chunk.length)));
     onProgress?.(idx + 1, totalBlocks);
   }
-  return encodeWav(concatFloat32(outChunks), 48000);
+  const fullPcm = concatFloat32(outChunks);
+  onDecodedAudio?.(fullPcm, 48000);
+  return encodeWav(fullPcm, 48000);
 };
 
 export type TelemetrySnapshot = {
@@ -372,7 +402,9 @@ export class BrowserVoiceEngine {
     return this.cachedSampleBuffer;
   }
 
-  async decodeUploadedFile(file: File): Promise<{ buffer: AudioBuffer; duration: number }> {
+  async decodeUploadedFile(
+    file: File,
+  ): Promise<{ buffer: AudioBuffer; duration: number; detectedF0Hz: number | null }> {
     const ctx = this.ctx ?? new AudioContext();
     if (!this.ctx) {
       this.ctx = ctx;
@@ -380,7 +412,13 @@ export class BrowserVoiceEngine {
     const raw = await file.arrayBuffer();
     const decoded = await ctx.decodeAudioData(raw);
     this.uploadedBuffer = decoded;
-    return { buffer: decoded, duration: decoded.duration };
+    const detectedF0Hz = estimateBufferSpeakerF0Hz(decoded);
+    if (detectedF0Hz !== null) {
+      this.telemetry.detectedF0Hz = detectedF0Hz;
+      this.recomputeEffectivePitch();
+      this.emitTelemetry();
+    }
+    return { buffer: decoded, duration: decoded.duration, detectedF0Hz };
   }
 
   setMonitor(enabled: boolean, volume = this.monitorVolume): void {

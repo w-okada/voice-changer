@@ -2968,7 +2968,7 @@ function App() {
                   disabled={audioLipSync.usingExternal}
                   title={
                     audioLipSync.usingExternal
-                      ? 'Lip-Sync driven automatically by Voice Changer'
+                      ? 'Lip-Sync driven automatically by KageVox Voice'
                       : 'Toggle Direct Microphone Lip-Sync'
                   }
                 >
@@ -3111,9 +3111,9 @@ function App() {
           </div>
         </main>
 
-        {/* RIGHT RAIL: ALWAYS-LIVE VOICE CHANGER RACK & OSCILLOSCOPE */}
+        {/* RIGHT RAIL: ALWAYS-LIVE KAGEVOX VOICE RACK & OSCILLOSCOPE */}
         {!cleanMode && viewMode === 'studio' && (
-          <aside className="kv-rail right" aria-label="Voice Changer Rack">
+          <aside className="kv-rail right" aria-label="KageVox Voice Rack">
             <div className="kv-rail-body">
               <VoicePanel
                 voice={voice}

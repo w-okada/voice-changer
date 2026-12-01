@@ -621,12 +621,18 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
         const url = URL.createObjectURL(wavBlob);
         onnxResultUrlRef.current = url;
         setOnnxResultUrl(url);
+        if (source === 'file') {
+          if (exportedUrlRef.current) URL.revokeObjectURL(exportedUrlRef.current);
+          const fileUrl = URL.createObjectURL(wavBlob);
+          exportedUrlRef.current = fileUrl;
+          setExportedFileUrl(fileUrl);
+        }
         const pitchSummary =
           detectedMedianHz !== null
-            ? ` · Mic ${Math.round(detectedMedianHz)} Hz -> ${appliedSemitones >= 0 ? `+${appliedSemitones}` : appliedSemitones} st`
+            ? ` · Speaker ${Math.round(detectedMedianHz)} Hz -> ${appliedSemitones >= 0 ? `+${appliedSemitones}` : appliedSemitones} st`
             : ` · ${appliedSemitones >= 0 ? `+${appliedSemitones}` : appliedSemitones} st`;
         setOnnxStatus(
-          `Neural conversion complete (${sampleRate} Hz${pitchSummary} · synced to avatar).`,
+          `KageVox neural conversion complete (${sampleRate} Hz${pitchSummary} · synced to avatar).`,
         );
         if (autoPlayOnAvatar && engineRef.current) {
           setMonitorEnabled(true);
@@ -831,13 +837,12 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     telemetry.running,
   ]);
 
-  const handleFileUpload = useCallback(
-    async (ev: ChangeEvent<HTMLInputElement>) => {
-      const file = ev.target.files?.[0];
-      if (!file || !engineRef.current) return;
+  const ingestUploadedAudioFile = useCallback(
+    async (file: File) => {
+      if (!engineRef.current) return;
       setErrorMsg(null);
       try {
-        const { duration } = await engineRef.current.decodeUploadedFile(file);
+        const { buffer, duration, detectedF0Hz } = await engineRef.current.decodeUploadedFile(file);
         setUploadedName(file.name);
         setUploadedDuration(duration);
         handleSourceSwitch('file');
@@ -846,32 +851,103 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
           exportedUrlRef.current = null;
         }
         setExportedFileUrl(null);
+        const pitchBadge = detectedF0Hz !== null ? ` · speaker ~${Math.round(detectedF0Hz)} Hz` : '';
+        if (mode === 'onnx') {
+          setOnnxStatus(
+            `Uploaded "${file.name}" (${duration.toFixed(1)}s${pitchBadge}) — ready to convert.`,
+          );
+          if (onnxEngineRef.current?.hasContentVec()) {
+            await handleRunOnnxConvert(buffer, true);
+          }
+        } else if (mode === 'server') {
+          setServerNote(
+            `Uploaded "${file.name}" (${duration.toFixed(1)}s${pitchBadge}) — click Convert Uploaded Audio below.`,
+          );
+        }
       } catch (err) {
         setErrorMsg(
-          `Failed to decode audio file: ${err instanceof Error ? err.message : String(err)}`,
+          `Failed to decode uploaded audio file: ${err instanceof Error ? err.message : String(err)}`,
         );
       }
     },
-    [handleSourceSwitch],
+    [handleRunOnnxConvert, handleSourceSwitch, mode],
+  );
+
+  const handleFileUpload = useCallback(
+    async (ev: ChangeEvent<HTMLInputElement>) => {
+      const file = ev.target.files?.[0];
+      ev.target.value = '';
+      if (!file) return;
+      await ingestUploadedAudioFile(file);
+    },
+    [ingestUploadedAudioFile],
+  );
+
+  const handleDropAudioFile = useCallback(
+    async (file: File) => {
+      await ingestUploadedAudioFile(file);
+    },
+    [ingestUploadedAudioFile],
   );
 
   const handleOfflineExport = useCallback(async () => {
-    const buf = engineRef.current?.getUploadedBuffer();
-    if (!buf) return;
+    const engine = engineRef.current;
+    const buf = engine?.getUploadedBuffer();
+    if (!engine || !buf) {
+      setErrorMsg('Upload an audio file (.wav/.mp3/.m4a/.ogg) first.');
+      return;
+    }
     setExportBusy(true);
     setErrorMsg(null);
     try {
-      const wav = await renderOfflineDsp(buf, params);
+      const calibratedSemitones =
+        inputVoiceProfile !== 'manual' && activeTargetF0Hz !== null
+          ? computeAutoPitchSemitones(
+              activeTargetF0Hz,
+              inputVoiceProfile,
+              engine.getDetectedSpeakerHz(),
+              finePitchOffsetSt,
+              params.semitones,
+            )
+          : params.semitones;
+      const wav = await renderOfflineDsp(buf, {
+        ...params,
+        bypass: false,
+        semitones: calibratedSemitones,
+      });
       if (exportedUrlRef.current) URL.revokeObjectURL(exportedUrlRef.current);
       const url = URL.createObjectURL(wav);
       exportedUrlRef.current = url;
       setExportedFileUrl(url);
+      try {
+        const renderedArr = await wav.arrayBuffer();
+        const tmpCtx = new AudioContext();
+        try {
+          const decodedOut = await tmpCtx.decodeAudioData(renderedArr);
+          setMonitorEnabled(true);
+          engine.setMonitor(true, monitorVolume);
+          await engine.playConvertedClip(
+            extractMonoFloat32(decodedOut),
+            decodedOut.sampleRate,
+          );
+        } finally {
+          void tmpCtx.close().catch(() => {});
+        }
+      } catch {
+        // Non-fatal if browser blocks autoplay
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
       setExportBusy(false);
     }
-  }, [params]);
+  }, [
+    activeTargetF0Hz,
+    finePitchOffsetSt,
+    inputVoiceProfile,
+    monitorVolume,
+    params,
+  ]);
 
   const handleLoadLocalOnnxEncoder = useCallback(async (ev: ChangeEvent<HTMLInputElement>) => {
     const file = ev.target.files?.[0];
@@ -916,39 +992,84 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
 
   const handleServerConvertFile = useCallback(async () => {
     const client = serverClientRef.current;
-    const buf = engineRef.current?.getUploadedBuffer();
+    const engine = engineRef.current;
+    const buf = engine?.getUploadedBuffer();
     if (!client || !serverInfo) {
       setErrorMsg('Connect to your KageVox AI server first.');
       return;
     }
-    if (!buf) {
+    if (!engine || !buf) {
       setErrorMsg('Upload or record an audio file first.');
       return;
     }
     setServerConvertBusy(true);
     setErrorMsg(null);
-    setServerNote('Converting full file cleanly via local AI server (no live frame drops)...');
+    const calibratedSt =
+      inputVoiceProfile !== 'manual' && activeTargetF0Hz !== null
+        ? Math.round(
+            computeAutoPitchSemitones(
+              activeTargetF0Hz,
+              inputVoiceProfile,
+              engine.getDetectedSpeakerHz(),
+              finePitchOffsetSt,
+              onnxTune,
+            ),
+          )
+        : Math.round(onnxTune);
+    setServerNote(
+      `Converting uploaded file via KageVox RVC v2 (${calibratedSt >= 0 ? `+${calibratedSt}` : calibratedSt} st)...`,
+    );
     try {
+      await client.updateSetting('tran', calibratedSt).catch(() => {});
       const mono = extractMonoFloat32(buf);
+      let convertedPcm: { samples: Float32Array; sr: number } | null = null;
       const wav = await convertBufferViaServer(
         mono,
         buf.sampleRate,
         (pcm) => client.convertVoicePcm16(pcm),
         (done, total) => {
-          setServerNote(`Server neural RVC progress: block ${done}/${total}...`);
+          setServerNote(`KageVox RVC v2 upload conversion: block ${done}/${total}...`);
+        },
+        (samples, sr) => {
+          convertedPcm = { samples, sr };
         },
       );
       if (exportedUrlRef.current) URL.revokeObjectURL(exportedUrlRef.current);
       const url = URL.createObjectURL(wav);
       exportedUrlRef.current = url;
       setExportedFileUrl(url);
-      setServerNote('Server neural conversion complete — play or download below.');
+      setServerNote(
+        `KageVox RVC v2 conversion complete (${calibratedSt >= 0 ? `+${calibratedSt}` : calibratedSt} st) — synced to avatar & ready to save!`,
+      );
+      if (convertedPcm !== null) {
+        const { samples, sr } = convertedPcm as { samples: Float32Array; sr: number };
+        setMonitorEnabled(true);
+        engine.setMonitor(true, monitorVolume);
+        await engine.playConvertedClip(samples, sr);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : String(err));
     } finally {
       setServerConvertBusy(false);
     }
-  }, [serverInfo]);
+  }, [
+    activeTargetF0Hz,
+    finePitchOffsetSt,
+    inputVoiceProfile,
+    monitorVolume,
+    onnxTune,
+    serverInfo,
+  ]);
+
+  const handleConvertUploadedFile = useCallback(async () => {
+    if (mode === 'onnx') {
+      await handleRunOnnxConvert(undefined, true);
+    } else if (mode === 'server') {
+      await handleServerConvertFile();
+    } else {
+      await handleOfflineExport();
+    }
+  }, [handleOfflineExport, handleRunOnnxConvert, handleServerConvertFile, mode]);
 
   const handleExportSlotToBrowserOnnx = useCallback(async () => {
     const client = serverClientRef.current;
@@ -1079,8 +1200,32 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
       ev.target.value = '';
       if (files.length === 0) return;
       const client = serverClientRef.current;
+      // Smart fallback: if the user uploads a standalone .onnx voice model while not connected to AI Server,
+      // load it directly into KageVox's in-browser Neural ONNX engine!
+      const singleOnnx =
+        files.length === 1 && files[0]!.name.toLowerCase().endsWith('.onnx') ? files[0]! : null;
+      if ((!client || !serverInfo) && singleOnnx && onnxEngineRef.current) {
+        setOnnxBusy(true);
+        setErrorMsg(null);
+        setOnnxStatus(`Loading uploaded ONNX voice ${singleOnnx.name} into KageVox...`);
+        try {
+          const bytes = await singleOnnx.arrayBuffer();
+          const meta = await onnxEngineRef.current.ensureRvcModel(`local:${singleOnnx.name}`, bytes);
+          setOnnxVoiceReady(true);
+          setOnnxCustomName(singleOnnx.name);
+          setModeState('onnx');
+          setOnnxStatus(
+            `Uploaded "${singleOnnx.name}" (${meta.sampleRate} Hz, ${meta.embChannels} ch) — ready in KageVox AI Neural!`,
+          );
+        } catch (err) {
+          setErrorMsg(err instanceof Error ? err.message : String(err));
+        } finally {
+          setOnnxBusy(false);
+        }
+        return;
+      }
       if (!client || !serverInfo) {
-        setErrorMsg('Connect to your local KageVox server first to upload RVC .zip / .pth files.');
+        setErrorMsg('Start KageVox Windows Engine (KageVoxSetup.exe) first to upload RVC .zip / .pth models, or upload a .onnx voice model.');
         return;
       }
       setErrorMsg(null);
@@ -1491,6 +1636,8 @@ export function useVoiceStudio(options?: UseVoiceStudioOptions) {
     handleToggleStart,
     handleToggleRecord,
     handleFileUpload,
+    handleDropAudioFile,
+    handleConvertUploadedFile,
     handleOfflineExport,
     handleLoadLocalOnnxEncoder,
     handleLoadLocalOnnxVoice,

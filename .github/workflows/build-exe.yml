@@ -1,4 +1,4 @@
-name: Build Windows EXE
+name: Build KageVox Windows EXE
 
 permissions:
   contents: write
@@ -57,15 +57,15 @@ jobs:
         run: |
           python -m pytest server/tests -q
 
-      - name: Build EXE
+      - name: Build KageVox.exe
         run: |
-          pyinstaller VoiceChanger.spec --noconfirm
+          pyinstaller KageVox.spec --noconfirm
 
-      - name: Smoke Test Windows EXE
+      - name: Smoke Test KageVox.exe
         shell: pwsh
         run: |
-          $exe = (Resolve-Path "dist\VoiceChanger.exe").Path
-          $work = Join-Path $env:RUNNER_TEMP "vc-exe-smoke"
+          $exe = (Resolve-Path "dist\KageVox.exe").Path
+          $work = Join-Path $env:RUNNER_TEMP "kagevox-exe-smoke"
           New-Item -ItemType Directory -Force -Path $work | Out-Null
           $stdoutLog = Join-Path $work "stdout.log"
           $stderrLog = Join-Path $work "stderr.log"
@@ -76,7 +76,7 @@ jobs:
             $ready = $false
             for ($i = 0; $i -lt 60; $i++) {
               if ($proc.HasExited) {
-                throw "VoiceChanger.exe exited early with code $($proc.ExitCode)"
+                throw "KageVox.exe exited early with code $($proc.ExitCode)"
               }
               try {
                 $hello = Invoke-RestMethod -Uri "http://127.0.0.1:18888/api/hello" -TimeoutSec 2
@@ -84,7 +84,7 @@ jobs:
               } catch {}
               Start-Sleep -Seconds 2
             }
-            if (-not $ready) { throw "VoiceChanger.exe did not become ready in time" }
+            if (-not $ready) { throw "KageVox.exe did not become ready in time" }
 
             $health = Invoke-RestMethod -Uri "http://127.0.0.1:18888/api/health"
             if ($health.status -ne "OK") { throw "Health check failed" }
@@ -136,52 +136,48 @@ jobs:
       - name: Install NSIS
         run: choco install nsis -y --no-progress
 
-      - name: Build Nullsoft NSIS Windows Installers
+      - name: Build Nullsoft NSIS KageVox Windows Installer
         run: |
           $makensis = Get-ChildItem -Path "C:\Program Files*\NSIS\makensis.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
           if (-not $makensis) { $makensis = (Get-Command makensis -ErrorAction SilentlyContinue).Source }
           if (-not $makensis) { throw "makensis.exe not found after 'choco install nsis' - install location may have changed." }
           Write-Host "Using $makensis"
-          & $makensis "-DVERSION=${{ steps.version.outputs.version }}" installer\VoiceChanger.nsi
           & $makensis "-DVERSION=${{ steps.version.outputs.version }}" installer\KageVox.nsi
           Copy-Item "LICENSE-NULLSOFT" "dist\LICENSE-NULLSOFT.txt" -Force
 
-      - name: Upload Windows Installer & EXE Artifacts
+      - name: Upload KageVox Windows Installer & EXE Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: KageVox-Windows-x64-NSIS
           path: |
             dist/KageVoxSetup.exe
-            dist/VoiceChangerSetup.exe
-            dist/VoiceChanger.exe
+            dist/KageVox.exe
             dist/LICENSE-NULLSOFT.txt
             LICENSE
             LICENSE-NOTICE
 
-      - name: Release (tagged version)
+      - name: Release KageVox Assets (tagged version)
         uses: softprops/action-gh-release@v2
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')
         with:
           files: |
             dist/KageVoxSetup.exe
-            dist/VoiceChanger.exe
-            dist/VoiceChangerSetup.exe
+            dist/KageVox.exe
             dist/LICENSE-NULLSOFT.txt
 
-      - name: Release (rolling build from master)
+      - name: Release KageVox Assets (rolling build from master)
         uses: softprops/action-gh-release@v2
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
         with:
           tag_name: latest-build
-          name: "Latest build (auto, unstable)"
+          name: "KageVox Latest Windows Build (auto)"
           body: |
-            Automatic Windows x64 port build from the latest push to master (commit ${{ github.sha }}).
-            Includes KageVoxSetup.exe (Nullsoft NSIS installer with MIT + Nullsoft licenses), VoiceChanger.exe, and KageVoxVtuberClient.exe.
+            Automatic KageVox Windows x64 port build from the latest push to master (commit ${{ github.sha }}).
+            Includes KageVoxSetup.exe (Nullsoft NSIS installer with MIT + Nullsoft licenses), KageVox.exe, and KageVoxVtuberClient.exe.
           prerelease: true
           files: |
             dist/KageVoxSetup.exe
-            dist/VoiceChanger.exe
-            dist/VoiceChangerSetup.exe
+            dist/KageVox.exe
             dist/LICENSE-NULLSOFT.txt
 
   build-vtuber-exe:
@@ -257,6 +253,14 @@ jobs:
           }
           Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
           Write-Host "KageVoxVtuberClient.exe smoke test PASSED!"
+
+      - name: Upload KageVox VTuber Desktop Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KageVox-VTuber-Windows-x64
+          path: |
+            desktop/dist/KageVoxVtuberClient.exe
+            desktop/dist/KageVox-WebStudio.zip
 
       - name: Release VTuber Assets (tagged version)
         uses: softprops/action-gh-release@v2

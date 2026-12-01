@@ -43,7 +43,7 @@ export function VoicePanel({
         <div className="kv-section-head">
           <span className="kv-label">
             <WaveIcon size={12} />
-            <span>Voice Changer</span>
+            <span>KageVox Voice</span>
           </span>
           <div className="kv-inline-tags">
             <span className={`kv-tag ${voice.telemetry.running || voice.clipPlaying ? 'ok' : ''}`}>
@@ -327,44 +327,82 @@ export function VoicePanel({
           </div>
         )}
 
-        {/* File Options */}
+        {/* File Options (Audio Upload + Auto-Pitch + All-Engine Conversion) */}
         {voice.source === 'file' && (
-          <div className="kv-subbox">
+          <div
+            className="kv-subbox"
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const dropped = e.dataTransfer?.files?.[0];
+              if (dropped) void voice.handleDropAudioFile(dropped);
+            }}
+          >
             <input
               type="file"
-              accept="audio/*"
+              accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm"
               className="kv-file-input"
               onChange={(e) => void voice.handleFileUpload(e)}
             />
-            {voice.mode === 'browser' && voice.uploadedName && (
+            {voice.uploadedName ? (
+              <div className="kv-section-head" style={{ marginTop: 4 }}>
+                <span className="kv-hint" style={{ margin: 0 }}>
+                  <strong>{voice.uploadedName}</strong> ({voice.uploadedDuration.toFixed(1)}s)
+                </span>
+                <span className="kv-tag accent">
+                  {voice.telemetry.detectedF0Hz
+                    ? `${Math.round(voice.telemetry.detectedF0Hz)} Hz -> ${
+                        (voice.telemetry.effectiveSemitones ?? 0) >= 0
+                          ? `+${(voice.telemetry.effectiveSemitones ?? 0).toFixed(1)}`
+                          : (voice.telemetry.effectiveSemitones ?? 0).toFixed(1)
+                      } st`
+                    : `${voice.personaVoiceName}`}
+                </span>
+              </div>
+            ) : (
+              <p className="kv-hint" style={{ marginTop: 4 }}>
+                Upload or drop any voice recording (.wav, .mp3, .m4a, .ogg, .flac) to auto-detect
+                speaker pitch &amp; convert into {voice.personaVoiceName}.
+              </p>
+            )}
+            {voice.uploadedName && (
               <button
                 type="button"
                 className="kv-btn primary"
-                disabled={voice.exportBusy}
-                onClick={() => void voice.handleOfflineExport()}
+                disabled={
+                  voice.onnxBusy ||
+                  voice.exportBusy ||
+                  voice.serverConvertBusy ||
+                  (voice.mode === 'server' && !voice.serverInfo)
+                }
+                onClick={() => void voice.handleConvertUploadedFile()}
               >
-                {voice.exportBusy ? 'Rendering...' : 'Export DSP WAV'}
+                {voice.onnxBusy || voice.exportBusy || voice.serverConvertBusy
+                  ? 'Converting Uploaded Audio...'
+                  : voice.mode === 'onnx'
+                    ? `Convert Upload -> ${voice.personaVoiceName} (AI Neural)`
+                    : voice.mode === 'server'
+                      ? `Convert Upload -> ${voice.personaVoiceName} (RVC v2)`
+                      : `Convert Upload -> ${voice.personaVoiceName} (DSP WAV)`}
               </button>
             )}
-            {voice.mode === 'server' && voice.uploadedName && (
-              <button
-                type="button"
-                className="kv-btn primary"
-                disabled={!voice.serverInfo || voice.serverConvertBusy}
-                onClick={() => void voice.handleServerConvertFile()}
-              >
-                {voice.serverConvertBusy ? 'Converting...' : 'Convert via Server'}
-              </button>
-            )}
-            {voice.exportedFileUrl && (
+            {(voice.exportedFileUrl || (voice.mode === 'onnx' && voice.onnxResultUrl)) && (
               <div className="kv-audio-wrap">
-                <audio controls src={voice.exportedFileUrl} className="kv-audio" />
+                <audio
+                  controls
+                  src={voice.exportedFileUrl ?? voice.onnxResultUrl ?? undefined}
+                  className="kv-audio"
+                />
                 <a
-                  className="kv-chip-btn"
-                  href={voice.exportedFileUrl}
-                  download={`kagevox_${voice.uploadedName.replace(/\.[^.]+$/, '')}.wav`}
+                  className="kv-chip-btn on"
+                  href={voice.exportedFileUrl ?? voice.onnxResultUrl ?? undefined}
+                  download={`kagevox_${(voice.uploadedName || 'converted').replace(/\.[^.]+$/, '')}.wav`}
                 >
-                  Save
+                  Save WAV
                 </a>
               </div>
             )}
@@ -418,7 +456,7 @@ export function VoicePanel({
               rel="noreferrer"
               style={{ textAlign: 'center', textDecoration: 'none' }}
             >
-              Download Windows Setup (.exe)
+              Download KageVoxSetup.exe
             </a>
           )}
           <a

@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0"
 
-rem KageVox Unified Windows Launcher — EasyVtuber + VC Client (VoiceChanger)
+rem KageVox Unified Windows Launcher — AI Voice Engine + VTuber Studio
 rem Usage:
 rem   start_kagevox.bat [--both | --voice | --vtuber | --vtuber-web] [extra args...]
 
@@ -44,8 +44,8 @@ if /i "%MODE%"=="vtuber-web" (
 )
 
 echo ============================================================================
-echo   KageVox Unified Studio (EasyVtuber + VoiceChanger)
-echo   - VoiceChanger AI Server : http://127.0.0.1:18888
+echo   KageVox Unified Studio (AI Voice + 3D VRM / Live2D / 2.5D)
+echo   - KageVox AI Server      : http://127.0.0.1:18888
 echo   - KageVox Unified Web UI : http://127.0.0.1:18888/studio/
 echo ============================================================================
 
@@ -71,8 +71,8 @@ exit /b %ERRORLEVEL%
 echo KageVox Unified Studio Launcher (EasyVtuber + VC Client)
 echo.
 echo Usage: start_kagevox.bat [--both ^| --voice ^| --vtuber ^| --vtuber-web] [args...]
-echo   --both        Start VoiceChanger AI Server + EasyVtuber Desktop Launcher (default)
-echo   --voice       Start only VoiceChanger AI Server (:18888 + /studio/)
+echo   --both        Start KageVox AI Server + KageVox Desktop Launcher (default)
+echo   --voice       Start only KageVox AI Server (:18888 + /studio/)
 echo   --vtuber      Start only EasyVtuber Desktop GUI Launcher
 echo   --vtuber-web  Start only EasyVtuber Desktop MJPEG Output (:8000)
 exit /b 0

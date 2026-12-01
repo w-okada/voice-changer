@@ -12,7 +12,7 @@
   Please check here for the license of the Beatrice JVS Corpus Edition.
   [readme](https://github.com/w-okada/voice-changer/blob/master/server/voice_changer/Beatrice/)
 
-3. Windows Installer packages (KageVoxSetup.exe / VoiceChangerSetup.exe) are built with the
+3. Windows Installer package (KageVoxSetup.exe) is built with the
    Nullsoft Scriptable Install System (NSIS). Please see LICENSE-NULLSOFT and
    installer/INSTALLER-LICENSE.txt for the full Nullsoft (zlib/libpng), Modern UI 2,
    bzip2, and LZMA SDK license notices.

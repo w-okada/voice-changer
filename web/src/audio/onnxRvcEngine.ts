@@ -627,18 +627,30 @@ export class BrowserOnnxRvcEngine {
     }
 
     const full16k = resampleFloat32(monoInput, inputSampleRate, 16000);
-    // Split into <= 6s segments aligned to ContentVec 320-sample stride
+    // Split into <= 6s segments with 100ms overlap on multi-segment uploads so boundaries crossfade seamlessly
     const segSamples = 16000 * 6;
+    const overlap16k = full16k.length > segSamples ? 1600 : 0;
+    const hopSamples = segSamples - overlap16k;
     const outSegments: Float32Array[] = [];
     let resolvedOutRate = this.rvcSampleRate;
     let runningMedianHz: number | null = opts.speakerHintHz ?? null;
+    if (runningMedianHz === null && full16k.length > segSamples) {
+      // Pre-compute whole-file speaker median F0 so pitch transpose stays 100% uniform across all segments
+      const stride = Math.max(1, Math.ceil(full16k.length / (16000 * 24)));
+      const probe = stride === 1 ? full16k : full16k.subarray(0, Math.min(full16k.length, 16000 * 24));
+      runningMedianHz = computeVoicedMedianHz(extractYinF0(probe, Math.max(1, Math.floor(probe.length / 160))));
+    }
     let lastAppliedSt = opts.transposeSemitones;
-    const totalSegments = Math.max(1, Math.ceil(full16k.length / segSamples));
+    const totalSegments =
+      full16k.length <= segSamples
+        ? 1
+        : 1 + Math.ceil((full16k.length - segSamples) / hopSamples);
 
     for (let segIdx = 0; segIdx < totalSegments; segIdx++) {
-      const start = segIdx * segSamples;
+      const start = segIdx * hopSamples;
       const end = Math.min(full16k.length, start + segSamples);
       const rawSeg = full16k.subarray(start, end);
+      if (rawSeg.length === 0) break;
 
       // Normalize active speech into ContentVec's optimal [-0.7, +0.7] operating envelope so quiet mics
       // articulate crisp vowels/consonants instead of breathy/muffled embeddings.
@@ -697,8 +709,10 @@ export class BrowserOnnxRvcEngine {
       const rawF0 = fullRawF0.subarray(fullRawF0.length - tFrames);
 
       const segMedian = computeVoicedMedianHz(rawF0);
-      if (segMedian !== null) {
+      if (segMedian !== null && totalSegments === 1) {
         runningMedianHz = runningMedianHz !== null ? runningMedianHz * 0.45 + segMedian * 0.55 : segMedian;
+      } else if (segMedian !== null && runningMedianHz === null) {
+        runningMedianHz = segMedian;
       }
 
       const profile = opts.inputProfile ?? "manual";
@@ -815,15 +829,53 @@ export class BrowserOnnxRvcEngine {
       outSegments.push(pcmOut.subarray(sliceStart, sliceEnd));
     }
 
-    const totalOutLen = outSegments.reduce((acc, s) => acc + s.length, 0);
+    const overlapOut = overlap16k > 0 ? Math.round((overlap16k / 16000) * resolvedOutRate) : 0;
+    if (outSegments.length <= 1 || overlapOut <= 0) {
+      const totalOutLen = outSegments.reduce((acc, s) => acc + s.length, 0);
+      const merged = new Float32Array(totalOutLen);
+      let offset = 0;
+      for (const seg of outSegments) {
+        merged.set(seg, offset);
+        offset += seg.length;
+      }
+      return {
+        audio: merged,
+        sampleRate: resolvedOutRate,
+        detectedMedianHz: runningMedianHz,
+        appliedSemitones: lastAppliedSt,
+      };
+    }
+
+    let totalOutLen = outSegments[0]?.length ?? 0;
+    for (let i = 1; i < outSegments.length; i++) {
+      const segLen = outSegments[i]?.length ?? 0;
+      const xfade = Math.min(overlapOut, totalOutLen, segLen);
+      totalOutLen += segLen - xfade;
+    }
     const merged = new Float32Array(totalOutLen);
-    let offset = 0;
-    for (const seg of outSegments) {
-      merged.set(seg, offset);
-      offset += seg.length;
+    let writePos = 0;
+    for (let i = 0; i < outSegments.length; i++) {
+      const seg = outSegments[i]!;
+      if (i === 0) {
+        merged.set(seg, 0);
+        writePos = seg.length;
+        continue;
+      }
+      const xfade = Math.min(overlapOut, writePos, seg.length);
+      const fadeStart = writePos - xfade;
+      for (let k = 0; k < xfade; k++) {
+        const theta = ((k + 0.5) / xfade) * (Math.PI * 0.5);
+        const wOut = Math.cos(theta);
+        const wIn = Math.sin(theta);
+        merged[fadeStart + k] = (merged[fadeStart + k] ?? 0) * wOut + (seg[k] ?? 0) * wIn;
+      }
+      if (seg.length > xfade) {
+        merged.set(seg.subarray(xfade), writePos);
+        writePos += seg.length - xfade;
+      }
     }
     return {
-      audio: merged,
+      audio: merged.subarray(0, writePos),
       sampleRate: resolvedOutRate,
       detectedMedianHz: runningMedianHz,
       appliedSemitones: lastAppliedSt,
