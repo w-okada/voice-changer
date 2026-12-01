@@ -47,6 +47,81 @@ const l2dMirrors = (dir: string) => ({
 
 export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
   {
+    id: 'l2d-camellya',
+    name: 'Camellya · 椿 (Bundled)',
+    archetype: 'Wuthering Waves · 5 Expressions & Full Physics',
+    license: 'Bundled Local',
+    sizeLabel: '4.7 MB',
+    gender: 'feminine',
+    physicsLabel: 'Twin-locks, ribbons & dress chains',
+    expressionCount: 5,
+    defaultOnnxModelId: 'TokinaShigure_o',
+    defaultDspPresetId: 'yae-miko-dsp',
+    defaultPitch: 10,
+    url: './live2d/models/camellya.zip',
+    fallbackUrl: './live2d/models/camellya.zip',
+  },
+  {
+    id: 'l2d-ellen-joe',
+    name: 'Ellen Joe · 艾莲 (Bundled)',
+    archetype: 'Zenless Zone Zero · Shark Maid & 6 Expressions',
+    license: 'Bundled Local',
+    sizeLabel: '4.8 MB',
+    gender: 'feminine',
+    physicsLabel: 'Shark tail, hair & maid outfit physics',
+    expressionCount: 6,
+    defaultOnnxModelId: 'KikotoKurage_o',
+    defaultDspPresetId: 'mikasa-dsp',
+    defaultPitch: 8,
+    url: './live2d/models/ellen-joe.zip',
+    fallbackUrl: './live2d/models/ellen-joe.zip',
+  },
+  {
+    id: 'l2d-changli',
+    name: 'Changli · 长离 (Bundled)',
+    archetype: 'Wuthering Waves · Coat Toggle & 7 Expressions',
+    license: 'Bundled Local',
+    sizeLabel: '6.3 MB',
+    gender: 'feminine',
+    physicsLabel: 'Phoenix hair, sleeves & coat physics',
+    expressionCount: 7,
+    defaultOnnxModelId: 'JVNV_F1_o',
+    defaultDspPresetId: 'raiden-dsp',
+    defaultPitch: 8,
+    url: './live2d/models/changli.zip',
+    fallbackUrl: './live2d/models/changli.zip',
+  },
+  {
+    id: 'l2d-retrynow-miku',
+    name: 'Retrynow Miku (Bundled)',
+    archetype: 'Hatsune Miku · 36 Expressions & Props',
+    license: 'Bundled Local',
+    sizeLabel: '7.5 MB',
+    gender: 'feminine',
+    physicsLabel: 'Twin-tails, poses & 36 toggle expressions',
+    expressionCount: 36,
+    defaultOnnxModelId: 'Amitaro_o',
+    defaultDspPresetId: 'misa-dsp',
+    defaultPitch: 12,
+    url: './live2d/models/retrynow-miku.zip',
+    fallbackUrl: './live2d/models/retrynow-miku.zip',
+  },
+  {
+    id: 'l2d-witch',
+    name: 'Witch · 魔女 (Bundled)',
+    archetype: 'Gothic Witch · Ghost Toggle & 12 Expressions',
+    license: 'Bundled Local',
+    sizeLabel: '8.1 MB',
+    gender: 'feminine',
+    physicsLabel: 'Witch hat, ghost pet & layered dress',
+    expressionCount: 12,
+    defaultOnnxModelId: 'JVNV_F2_o',
+    defaultDspPresetId: 'makima-dsp',
+    defaultPitch: 8,
+    url: './live2d/models/witch.zip',
+    fallbackUrl: './live2d/models/witch.zip',
+  },
+  {
     id: 'l2d-mao',
     name: 'Mao (VTube Live2D)',
     archetype: 'Arcane Witch · Hat, Wand & 8 Expressions',
@@ -457,6 +532,17 @@ export async function loadLive2DBundleFromUrl(
   displayName?: string,
 ): Promise<LoadedLive2DBundle> {
   const primaryBases = [model3Url, fallbackModel3Url].filter((u): u is string => Boolean(u));
+
+  // Bundled or remote VTube Studio `.zip` archive fast path (cached in Cache API)
+  if (model3Url.toLowerCase().split('?')[0]!.endsWith('.zip')) {
+    onProgress?.('Fetching Live2D archive…', 20);
+    const zipBuf = await fetchCachedBytes(primaryBases, signal);
+    onProgress?.('Unpacking Live2D rig…', 75);
+    const bundle = loadLive2DBundleFromZipBytes(new Uint8Array(zipBuf), displayName);
+    onProgress?.('Live2D ready', 100);
+    return bundle;
+  }
+
   onProgress?.('Fetching model3.json…', 8);
 
   const model3Buf = await fetchCachedBytes(primaryBases, signal);
