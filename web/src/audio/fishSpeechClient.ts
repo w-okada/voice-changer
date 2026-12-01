@@ -18,7 +18,31 @@ export interface LocalVoiceReference {
   suggestedText: string;
   sizeBytes: number;
   sourceDir: string;
+  /** Optional relative public URL for bundled browser-ready voice reference clips. */
+  bundledUrl?: string;
 }
+
+/** Bundled Fish Audio voice reference clips shipped in `web/public/voices/` (zero cloud credits). */
+export const BUNDLED_VOICE_REFERENCES: readonly LocalVoiceReference[] = [
+  {
+    id: "bundled-hinata",
+    name: "Hinata Hyuga (Bundled)",
+    filename: "hinata-ref.mp3",
+    suggestedText: "Hi Neo Red, I am Hinata Hyuga.",
+    sizeBytes: 93272,
+    sourceDir: "Bundled",
+    bundledUrl: "./voices/hinata-ref.mp3",
+  },
+  {
+    id: "bundled-makima",
+    name: "Makima (Bundled)",
+    filename: "makima-ref.mp3",
+    suggestedText: "Hi Neo Red, I am Makima.",
+    sizeBytes: 91601,
+    sourceDir: "Bundled",
+    bundledUrl: "./voices/makima-ref.mp3",
+  },
+];
 
 export interface LocalVoiceReferencesResponse {
   status?: string;
@@ -83,6 +107,8 @@ export interface FishSpeechSynthOptions {
   kagevoxAccessToken?: string;
   /** Reference ID discovered from ~/Music via KageVox server. */
   referenceId?: string;
+  /** Optional bundled public URL (e.g. `./voices/hinata-ref.mp3`) fetched in-browser. */
+  referenceUrl?: string;
   /** Uploaded browser File reference audio (zero-shot voice clone). */
   referenceFile?: File | null;
   referenceText?: string;
@@ -102,6 +128,12 @@ export async function synthesizeLocalFishSpeech(
   if (opts.referenceFile) {
     const ab = await opts.referenceFile.arrayBuffer();
     referenceAudioBase64 = encodeBase64(ab);
+  } else if (opts.referenceUrl) {
+    const refRes = await fetch(opts.referenceUrl, { signal: opts.signal });
+    if (!refRes.ok) {
+      throw new Error(`Failed loading bundled voice reference (${refRes.status}).`);
+    }
+    referenceAudioBase64 = encodeBase64(await refRes.arrayBuffer());
   }
 
   // Prefer KageVox server proxy when connected (resolves ~/Music reference IDs & avoids CORS)

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  BUNDLED_VOICE_REFERENCES,
   DEFAULT_LOCAL_FISH_SPEECH_URL,
   inferReferenceHintFromFilename,
   listLocalFishReferences,
@@ -41,10 +42,10 @@ export function HololiveTtsSection({
   // Free Self-Hosted Fish Speech (Zero-Shot Voice Cloning — $0 / 0 credits)
   const [fishUrl, setFishUrl] = useState(DEFAULT_LOCAL_FISH_SPEECH_URL);
   const [fishOnline, setFishOnline] = useState<boolean | null>(null);
-  const [fishRefs, setFishRefs] = useState<LocalVoiceReference[]>([]);
-  const [selectedRefId, setSelectedRefId] = useState<string>('');
+  const [fishRefs, setFishRefs] = useState<LocalVoiceReference[]>([...BUNDLED_VOICE_REFERENCES]);
+  const [selectedRefId, setSelectedRefId] = useState<string>(BUNDLED_VOICE_REFERENCES[0]!.id);
   const [uploadedRefFile, setUploadedRefFile] = useState<File | null>(null);
-  const [referenceText, setReferenceText] = useState('');
+  const [referenceText, setReferenceText] = useState(BUNDLED_VOICE_REFERENCES[0]!.suggestedText);
 
   // Hololive Style-Bert-VITS2 (Free Cloud Space)
   const [voiceId, setVoiceId] = useState(HOLOLIVE_TTS_VOICES[0]!.id);
@@ -80,7 +81,7 @@ export function HololiveTtsSection({
     try {
       const res = await listLocalFishReferences(serverUrl, accessToken, fishUrl);
       setFishOnline(res.fishSpeechOnline);
-      setFishRefs(res.references);
+      setFishRefs([...BUNDLED_VOICE_REFERENCES, ...res.references]);
       if (res.references.length > 0 && !selectedRefId) {
         const first = res.references[0]!;
         setSelectedRefId(first.id);
@@ -98,7 +99,7 @@ export function HololiveTtsSection({
       .then((res) => {
         if (cancelled) return;
         setFishOnline(res.fishSpeechOnline);
-        setFishRefs(res.references);
+        setFishRefs([...BUNDLED_VOICE_REFERENCES, ...res.references]);
         if (res.references.length > 0 && !selectedRefId) {
           const first = res.references[0]!;
           setSelectedRefId(first.id);
@@ -147,7 +148,9 @@ export function HololiveTtsSection({
           fishSpeechUrl: fishUrl,
           kagevoxServerUrl: serverConnected ? serverUrl : undefined,
           kagevoxAccessToken: accessToken,
-          referenceId: uploadedRefFile ? undefined : selectedRefId || undefined,
+          referenceId:
+            uploadedRefFile || selectedFishRef?.bundledUrl ? undefined : selectedRefId || undefined,
+          referenceUrl: uploadedRefFile ? undefined : selectedFishRef?.bundledUrl,
           referenceFile: uploadedRefFile,
           referenceText,
           signal: ctrl.signal,

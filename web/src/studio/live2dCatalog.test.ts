@@ -23,14 +23,23 @@ function makeDummyMoc3Bytes(size = 128): Uint8Array {
 }
 
 describe('live2dCatalog & VTube Studio bundle loader', () => {
-  it('exposes 8 verified built-in Live2D Cubism models with CDN + GitHub fallbacks', () => {
-    expect(BUILTIN_LIVE2D_MODELS.length).toBe(8);
+  it('exposes verified bundled & CDN Live2D Cubism models', () => {
+    expect(BUILTIN_LIVE2D_MODELS.length).toBe(13);
     const ids = new Set<string>();
     for (const m of BUILTIN_LIVE2D_MODELS) {
       expect(ids.has(m.id)).toBe(false);
       ids.add(m.id);
-      expect(m.url).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/gh\/Live2D\/CubismWebSamples@develop\/.+\.model3\.json$/);
-      expect(m.fallbackUrl).toMatch(/^https:\/\/raw\.githubusercontent\.com\/Live2D\/CubismWebSamples\/develop\/.+\.model3\.json$/);
+      if (m.url.startsWith('./live2d/models/')) {
+        const diskPath = path.resolve(__dirname, '../../public', m.url.slice(2));
+        expect(fs.existsSync(diskPath), `Missing bundled Live2D archive ${diskPath}`).toBe(true);
+        const raw = new Uint8Array(fs.readFileSync(diskPath));
+        const bundle = loadLive2DBundleFromZipBytes(raw, m.name);
+        expect(bundle.mocBytes.byteLength).toBeGreaterThan(1024);
+        expect(bundle.textureBlobs.length).toBeGreaterThan(0);
+      } else {
+        expect(m.url).toMatch(/^https:\/\/cdn\.jsdelivr\.net\/gh\/Live2D\/CubismWebSamples@develop\/.+\.model3\.json$/);
+        expect(m.fallbackUrl).toMatch(/^https:\/\/raw\.githubusercontent\.com\/Live2D\/CubismWebSamples\/develop\/.+\.model3\.json$/);
+      }
       expect(getBuiltInLive2DById(m.id)).toBe(m);
     }
   });
