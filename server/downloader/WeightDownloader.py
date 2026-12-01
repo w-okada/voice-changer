@@ -151,6 +151,7 @@ def downloadWeight(voiceChangerParams: VoiceChangerParams):
             candidate = item["url"].rstrip("/").split("/")[-2]
             if len(candidate) == 64:
                 item["sha256"] = candidate
+    optional_weights = {whisper_tiny, hubert_base_jp}
     failures = []
     with ThreadPoolExecutor(max_workers=4) as pool:
         futures = [(item, pool.submit(download, item)) for item in downloadParams]
@@ -160,6 +161,12 @@ def downloadWeight(voiceChangerParams: VoiceChangerParams):
         except Exception as exc:
             if item["saveTo"] == whisper_tiny:
                 logger.warning("Optional Whisper weight unavailable: %s. Set VCCLIENT_WEIGHT_URL_WHISPER_TINY to a mirror if needed.", exc)
+            elif item["saveTo"] == hubert_base_jp:
+                logger.warning(
+                    "Optional Japanese HuBERT weight unavailable (%s). Standard ContentVec/HuBERT RVC models still work; "
+                    "set VCCLIENT_WEIGHT_URL_HUBERT_BASE_JP if you use Japanese-HuBERT DDPN models.",
+                    exc,
+                )
             else:
                 failures.append(str(exc))
     if failures:
@@ -167,5 +174,5 @@ def downloadWeight(voiceChangerParams: VoiceChangerParams):
     for weight in weight_files:
         if os.path.isfile(weight):
             logger.debug("weight file [%s]: %s bytes", weight, os.path.getsize(weight))
-        elif weight != whisper_tiny:
+        elif weight not in optional_weights:
             raise WeightDownladException(f"required weight is missing: {weight}")

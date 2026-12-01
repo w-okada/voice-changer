@@ -135,6 +135,8 @@ def test_community_samples_available_and_downloadable_from_zip(tmp_path, monkeyp
         "Power_RVC",
         "Makima_RVC",
         "RaidenShogun_RVC",
+        "GawrGura_RVC",
+        "CeresFauna_RVC",
     }.issubset(ids)
 
     buf = io.BytesIO()

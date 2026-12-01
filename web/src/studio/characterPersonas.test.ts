@@ -8,10 +8,12 @@ import {
   CHARACTER_PERSONAS,
   ILLUSTRATED_PORTRAITS,
   findPersonaByAvatarPreset,
+  findPersonaByDspPreset,
   findPersonaByOnnxModel,
   findPersonaByServerSample,
   getPersonaById,
 } from './characterPersonas';
+import { BUILTIN_LIVE2D_MODELS } from './live2dCatalog';
 
 describe('KageVox unified characterPersonas registry', () => {
   it('pairs every persona with a real 3D VRM rig, AvatarPreset, verified ONNX voice, and Live DSP preset', () => {
@@ -56,11 +58,36 @@ describe('KageVox unified characterPersonas registry', () => {
     expect(getPersonaById('yae-miko')?.vrmModelId).toBe('sendagaya-shino');
     expect(getPersonaById('yae-miko')?.dspPresetId).toBe('yae-miko-dsp');
     expect(getPersonaById('yae-miko')?.onnxModelId).toBe('TokinaShigure_o');
+    expect(getPersonaById('raiden')?.onnxModelId).toBe('JVNV_F1_o');
+    expect(getPersonaById('mikasa')?.onnxModelId).toBe('KikotoKurage_o');
     expect(getPersonaById('gojo')?.vrmModelId).toBe('avatar-sample-c');
     expect(getPersonaById('gojo')?.onnxModelId).toBe('JVNV_M1_o');
     expect(findPersonaByAvatarPreset('makima')?.dspPresetId).toBe('makima-dsp');
     expect(findPersonaByAvatarPreset('custom')).toBeUndefined();
     expect(findPersonaByOnnxModel('JVNV_M1_o')?.avatarPresetId).toBe('gojo');
+    expect(findPersonaByOnnxModel('KikotoMahiro_o', 'maki')?.id).toBe('maki');
+    expect(findPersonaByDspPreset('raiden-dsp')?.id).toBe('raiden');
     expect(findPersonaByServerSample('GojoSatoru_RVC')?.avatarPresetId).toBe('gojo');
+  });
+
+  it('pairs every built-in VRM and Live2D model with a valid gender-matched voice binding', () => {
+    const onnxIds = new Set(BROWSER_ONNX_MODELS.map((m) => m.id));
+    const dspIds = new Set(VOICE_PRESETS.map((p) => p.id));
+
+    for (const vrm of BUILTIN_VRM_MODELS) {
+      expect(onnxIds.has(vrm.defaultOnnxModelId), `${vrm.id} onnx`).toBe(true);
+      expect(dspIds.has(vrm.defaultDspPresetId), `${vrm.id} dsp`).toBe(true);
+      if (vrm.gender === 'masculine') {
+        expect(vrm.defaultOnnxModelId).toMatch(/^JVNV_M/);
+      }
+    }
+
+    for (const l2d of BUILTIN_LIVE2D_MODELS) {
+      expect(onnxIds.has(l2d.defaultOnnxModelId), `${l2d.id} onnx`).toBe(true);
+      expect(dspIds.has(l2d.defaultDspPresetId), `${l2d.id} dsp`).toBe(true);
+      if (l2d.gender === 'masculine') {
+        expect(l2d.defaultOnnxModelId).toMatch(/^JVNV_M/);
+      }
+    }
   });
 });

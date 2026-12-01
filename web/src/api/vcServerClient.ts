@@ -37,6 +37,7 @@ export const CURATED_AI_MODELS: SampleModelEntry[] = queryFetchJobs({
 export type ServerModelSlot = {
   slotIndex: number | string;
   voiceChangerType?: string | null;
+  sampleId?: string;
   name?: string;
   modelFile?: string;
   f0?: boolean;

@@ -71,7 +71,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     series: 'Chainsaw Man',
     group: 'anime',
     avatarPresetId: 'makima',
-    vrmModelId: 'sendagaya-shino',
+    vrmModelId: 'avatar-sample-a',
     live2dModelId: 'l2d-haru',
     vrmStyle: {
       hairColor: '#d9655b',
@@ -163,7 +163,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
       accessory: 'none',
     },
     portraitUrl: './avatars/mikasa.webp',
-    onnxModelId: 'TokinaShigure_o',
+    onnxModelId: 'KikotoKurage_o',
     serverSampleId: 'MikasaAckerman_RVC',
     dspPresetId: 'mikasa-dsp',
     recommendedPitch: 8,
@@ -179,7 +179,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     series: 'Death Note',
     group: 'anime',
     avatarPresetId: 'misa',
-    vrmModelId: 'victoria-rubin',
+    vrmModelId: 'avatar-sample-b',
     live2dModelId: 'l2d-mao',
     vrmStyle: {
       hairColor: '#f5d77a',
@@ -206,7 +206,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
     series: 'Genshin Impact',
     group: 'anime',
     avatarPresetId: 'raiden',
-    vrmModelId: 'sendagaya-shino',
+    vrmModelId: 'darkness-shibu',
     live2dModelId: 'l2d-rice',
     vrmStyle: {
       hairColor: '#5c3c99',
@@ -217,7 +217,7 @@ export const CHARACTER_PERSONAS: readonly CharacterPersona[] = [
       accessory: 'none',
     },
     portraitUrl: './avatars/raiden.webp',
-    onnxModelId: 'JVNV_F2_o',
+    onnxModelId: 'JVNV_F1_o',
     serverSampleId: 'RaidenShogun_RVC',
     dspPresetId: 'raiden-dsp',
     recommendedPitch: 8,
@@ -417,8 +417,21 @@ export function findPersonaByAvatarPreset(
   return CHARACTER_PERSONAS.find((p) => p.avatarPresetId === avatarPresetId);
 }
 
-export function findPersonaByOnnxModel(onnxModelId: string): CharacterPersona | undefined {
+export function findPersonaByOnnxModel(
+  onnxModelId: string,
+  preferredPersonaId?: string | null,
+): CharacterPersona | undefined {
+  if (preferredPersonaId) {
+    const preferred = CHARACTER_PERSONAS.find(
+      (p) => p.id === preferredPersonaId && p.onnxModelId === onnxModelId,
+    );
+    if (preferred) return preferred;
+  }
   return CHARACTER_PERSONAS.find((p) => p.onnxModelId === onnxModelId);
+}
+
+export function findPersonaByDspPreset(dspPresetId: string): CharacterPersona | undefined {
+  return CHARACTER_PERSONAS.find((p) => p.dspPresetId === dspPresetId);
 }
 
 export function findPersonaByServerSample(serverSampleId: string): CharacterPersona | undefined {

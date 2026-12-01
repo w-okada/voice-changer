@@ -25,6 +25,12 @@ export interface BuiltInLive2DModel {
   gender: 'feminine' | 'masculine' | 'mascot';
   physicsLabel: string;
   expressionCount: number;
+  /** Matched Browser ONNX RVC v2 voice model ID when wearing this Live2D rig directly. */
+  defaultOnnxModelId: string;
+  /** Matched Live DSP preset ID when wearing this Live2D rig directly. */
+  defaultDspPresetId: string;
+  /** Recommended pitch transposition in semitones for Neural ONNX. */
+  defaultPitch: number;
   url: string;
   fallbackUrl: string;
 }
@@ -49,6 +55,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'feminine',
     physicsLabel: 'Multi-link hat, twin-locks & wand',
     expressionCount: 8,
+    defaultOnnxModelId: 'KikotoMahiro_o',
+    defaultDspPresetId: 'power-dsp',
+    defaultPitch: 10,
     ...l2dMirrors('Mao'),
   },
   {
@@ -60,6 +69,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'feminine',
     physicsLabel: '11-rig bangs, ribbons, bust & skirt',
     expressionCount: 0,
+    defaultOnnxModelId: 'Tsukuyomi-chan_o',
+    defaultDspPresetId: 'hinata-dsp',
+    defaultPitch: 12,
     ...l2dMirrors('Hiyori'),
   },
   {
@@ -71,6 +83,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'feminine',
     physicsLabel: 'Long layered hair & collar ribbon',
     expressionCount: 8,
+    defaultOnnxModelId: 'JVNV_F2_o',
+    defaultDspPresetId: 'makima-dsp',
+    defaultPitch: 8,
     ...l2dMirrors('Haru'),
   },
   {
@@ -82,6 +97,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'feminine',
     physicsLabel: 'Floating talismans, sleeves & hair',
     expressionCount: 0,
+    defaultOnnxModelId: 'TokinaShigure_o',
+    defaultDspPresetId: 'yae-miko-dsp',
+    defaultPitch: 10,
     ...l2dMirrors('Rice'),
   },
   {
@@ -93,6 +111,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'masculine',
     physicsLabel: 'Cape, bangs & vest chains',
     expressionCount: 11,
+    defaultOnnxModelId: 'JVNV_M1_o',
+    defaultDspPresetId: 'gojo-dsp',
+    defaultPitch: 0,
     ...l2dMirrors('Natori'),
   },
   {
@@ -104,6 +125,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'masculine',
     physicsLabel: 'Layered bangs, jacket & earrings',
     expressionCount: 5,
+    defaultOnnxModelId: 'JVNV_M1_o',
+    defaultDspPresetId: 'studio-clean',
+    defaultPitch: 0,
     ...l2dMirrors('Ren'),
   },
   {
@@ -115,6 +139,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'masculine',
     physicsLabel: 'Hair tuft & hoodie physics',
     expressionCount: 0,
+    defaultOnnxModelId: 'JVNV_M2_o',
+    defaultDspPresetId: 'deep-baritone',
+    defaultPitch: -3,
     ...l2dMirrors('Mark'),
   },
   {
@@ -126,6 +153,9 @@ export const BUILTIN_LIVE2D_MODELS: readonly BuiltInLive2DModel[] = [
     gender: 'mascot',
     physicsLabel: 'Floppy dog ears & tail wag',
     expressionCount: 0,
+    defaultOnnxModelId: 'Amitaro_o',
+    defaultDspPresetId: 'anime-bright',
+    defaultPitch: 12,
     ...l2dMirrors('Wanko'),
   },
 ];

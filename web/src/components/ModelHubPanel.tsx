@@ -167,14 +167,19 @@ export function ModelHubPanel({
           });
           return;
         }
-        patchRow(job.id, { status: 'fetching', percent: null, message: 'Starting…', probe: null });
+        patchRow(job.id, { status: 'fetching', percent: null, message: 'Installing on AI server…', probe: null });
         try {
-          await installServerVoiceModel(job, {
-            client,
-            slot: voice.targetSlot,
-            useIndex: voice.useIndexOnInstall,
-            onProgress: (label) => patchRow(job.id, { message: label }),
-          });
+          const sampleEntry = voice.aiCatalog?.find((s) => s.id === job.id);
+          if (sampleEntry && typeof voice.handleInstallSample === 'function') {
+            await voice.handleInstallSample(sampleEntry);
+          } else {
+            await installServerVoiceModel(job, {
+              client,
+              slot: voice.targetSlot,
+              useIndex: voice.useIndexOnInstall,
+              onProgress: (label) => patchRow(job.id, { message: label }),
+            });
+          }
           patchRow(job.id, {
             status: 'downloaded',
             percent: 100,
@@ -510,10 +515,31 @@ export function ModelHubPanel({
                         className="kv-chip-btn on"
                         onClick={() => {
                           onSelectOnnx(onnxEntry.id);
-                          setHubNote(`Selected “${onnxEntry.name}” in the Neural ONNX voice deck.`);
+                          setHubNote(`Activated “${onnxEntry.name}” in Neural ONNX mode.`);
                         }}
                       >
                         <WaveIcon size={11} /> <span>Use voice</span>
+                      </button>
+                    )}
+                    {job.kind === 'voice' && job.id.startsWith('piper-') && (
+                      <button
+                        type="button"
+                        className="kv-chip-btn on"
+                        onClick={() => {
+                          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+                            window.speechSynthesis.cancel();
+                            const utter = new SpeechSynthesisUtterance(
+                              `Hello from KageVox Studio using ${job.name}.`,
+                            );
+                            utter.lang = job.id.includes('en-gb') ? 'en-GB' : 'en-US';
+                            window.speechSynthesis.speak(utter);
+                            setHubNote(`Speaking preview for “${job.name}” (cached .onnx is for Piper TTS).`);
+                          } else {
+                            setHubNote(`Browser speech synthesis unavailable; fetch caches ${job.name} .onnx for Piper.`);
+                          }
+                        }}
+                      >
+                        <WaveIcon size={11} /> <span>Preview</span>
                       </button>
                     )}
                     {job.termsUrl && (
