@@ -36,67 +36,7 @@ export const DEFAULT_DSP_PARAMS: DSPParams = {
 };
 
 export const VOICE_PRESETS: VoicePreset[] = [
-  // ---- Hololive-class stream voice archetypes (Live DSP, zero latency) ----
-  {
-    id: "hololive-idol-bright",
-    name: "Idol Bright (Hololive-class)",
-    badge: "+6.0 st",
-    category: "character",
-    description: "Sparkly high idol soprano with airy presence — shark-idol / idol-stream archetype",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 6.0,
-      formantShift: 4.5,
-      highpassHz: 140,
-      presenceDb: 4.5,
-      gateThresholdDb: -50,
-    },
-  },
-  {
-    id: "hololive-healer-soft",
-    name: "Nature Healer Soft (Hololive-class)",
-    badge: "+3.0 st",
-    category: "character",
-    description: "Gentle ASMR healer alto — kirin/nature-healer stream archetype",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 3.0,
-      formantShift: 2.0,
-      highpassHz: 90,
-      presenceDb: 2.0,
-      gateThresholdDb: -56,
-    },
-  },
-  {
-    id: "hololive-genki-host",
-    name: "Genki Host (Hololive-class)",
-    badge: "+5.0 st",
-    category: "character",
-    description: "Energetic variety-stream host — bright, punchy, slightly nasal",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 5.0,
-      formantShift: 3.0,
-      highpassHz: 120,
-      presenceDb: 5.0,
-      gateThresholdDb: -48,
-    },
-  },
-  {
-    id: "hololive-cool-diva",
-    name: "Cool Diva (Hololive-class)",
-    badge: "+1.5 st",
-    category: "character",
-    description: "Low, calm diva register — gothic/jazz stream archetype",
-    params: {
-      ...DEFAULT_DSP_PARAMS,
-      semitones: 1.5,
-      formantShift: 1.0,
-      highpassHz: 80,
-      presenceDb: 1.5,
-      gateThresholdDb: -58,
-    },
-  },
+  // ---- Matched Cast Character Voices (Live DSP, zero latency) ----
   {
     id: "yae-miko-dsp",
     name: "Yae Miko",
@@ -183,7 +123,7 @@ export const VOICE_PRESETS: VoicePreset[] = [
   },
   {
     id: "raiden-dsp",
-    name: "Raiden",
+    name: "Raiden Shogun",
     badge: "+2.0 st",
     category: "character",
     description: "Regal, resonant alto with subtle ethereal hall presence",
@@ -198,7 +138,7 @@ export const VOICE_PRESETS: VoicePreset[] = [
   },
   {
     id: "maki-dsp",
-    name: "Maki",
+    name: "Zenin Maki",
     badge: "+3.5 st",
     category: "character",
     description: "Sharp, assertive alto with crisp transient articulation",
@@ -212,7 +152,7 @@ export const VOICE_PRESETS: VoicePreset[] = [
   },
   {
     id: "gojo-dsp",
-    name: "Gojo",
+    name: "Gojo Satoru",
     badge: "-1.5 st",
     category: "character",
     description: "Confident natural anime tenor with effortless broadcast polish",
@@ -222,6 +162,67 @@ export const VOICE_PRESETS: VoicePreset[] = [
       formantShift: -0.8,
       highpassHz: 75,
       presenceDb: 3.5,
+    },
+  },
+  // ---- Hololive-class stream voice archetypes (Live DSP, zero latency) ----
+  {
+    id: "hololive-idol-bright",
+    name: "Idol Bright (Hololive-class)",
+    badge: "+6.0 st",
+    category: "character",
+    description: "Sparkly high idol soprano with airy presence — shark-idol / idol-stream archetype",
+    params: {
+      ...DEFAULT_DSP_PARAMS,
+      semitones: 6.0,
+      formantShift: 4.5,
+      highpassHz: 140,
+      presenceDb: 4.5,
+      gateThresholdDb: -50,
+    },
+  },
+  {
+    id: "hololive-healer-soft",
+    name: "Nature Healer Soft (Hololive-class)",
+    badge: "+3.0 st",
+    category: "character",
+    description: "Gentle ASMR healer alto — kirin/nature-healer stream archetype",
+    params: {
+      ...DEFAULT_DSP_PARAMS,
+      semitones: 3.0,
+      formantShift: 2.0,
+      highpassHz: 90,
+      presenceDb: 2.0,
+      gateThresholdDb: -56,
+    },
+  },
+  {
+    id: "hololive-genki-host",
+    name: "Genki Host (Hololive-class)",
+    badge: "+5.0 st",
+    category: "character",
+    description: "Energetic variety-stream host — bright, punchy, slightly nasal",
+    params: {
+      ...DEFAULT_DSP_PARAMS,
+      semitones: 5.0,
+      formantShift: 3.0,
+      highpassHz: 120,
+      presenceDb: 5.0,
+      gateThresholdDb: -48,
+    },
+  },
+  {
+    id: "hololive-cool-diva",
+    name: "Cool Diva (Hololive-class)",
+    badge: "+1.5 st",
+    category: "character",
+    description: "Low, calm diva register — gothic/jazz stream archetype",
+    params: {
+      ...DEFAULT_DSP_PARAMS,
+      semitones: 1.5,
+      formantShift: 1.0,
+      highpassHz: 80,
+      presenceDb: 1.5,
+      gateThresholdDb: -58,
     },
   },
   {

@@ -33,17 +33,17 @@ const MODEL_CACHE_NAME = "vc-onnx-models-v2";
 export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
   {
     id: "TokinaShigure_o",
-    name: "Tokina Shigure — Velvety Alto (ONNX)",
+    name: "Yae Miko · Tokina Shigure (Velvety Alto)",
     sampleRate: 40000,
     credit: "Tokina Shigure / wok000",
-    description: "55 MB · 40 kHz RVC v2 neural ONNX cool alto (Yae Miko / Raiden / Makima / Mikasa)",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX cool alto (Yae Miko)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/tokina_shigure/tokina_shigure_v2_40k_e100_simple.onnx",
     recommendedTune: 10,
   },
   {
     id: "Tsukuyomi-chan_o",
-    name: "Tsukuyomi-chan — Gentle Anime (ONNX)",
+    name: "Hinata / Sakura · Tsukuyomi-chan (Gentle Anime)",
     sampleRate: 40000,
     credit: "Tsukuyomi-chan Project / wok000",
     description: "55 MB · 40 kHz RVC v2 neural ONNX refined anime voice (Hinata / Sakura)",
@@ -53,27 +53,27 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
   },
   {
     id: "KikotoKurage_o",
-    name: "Kikoto Kurage — Clear Feminine (ONNX)",
+    name: "Mikasa / Cyber · Kikoto Kurage (Clear Alto)",
     sampleRate: 40000,
     credit: "Kikoto Kurage / wok000",
-    description: "55 MB · 40 kHz RVC v2 neural ONNX expressive anime voice",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX clear composed feminine voice (Mikasa / Cyber)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_kurage/kikoto_kurage_v2_40k_e100_simple.onnx",
-    recommendedTune: 10,
+    recommendedTune: 8,
   },
   {
     id: "KikotoMahiro_o",
-    name: "Kikoto Mahiro — Sharp Energetic (ONNX)",
+    name: "Power / Maki · Kikoto Mahiro (Sharp Energetic)",
     sampleRate: 40000,
     credit: "Kikoto Mahiro / wok000",
-    description: "55 MB · 40 kHz RVC v2 neural ONNX crisp energetic anime voice (Power / Maki)",
+    description: "55 MB · 40 kHz RVC v2 neural ONNX crisp energetic anime voice (Power / Maki / Kitsune)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/rvc_v2_alpha/kikoto_mahiro/kikoto_mahiro_v2_40k_simple.onnx",
     recommendedTune: 10,
   },
   {
     id: "Amitaro_o",
-    name: "Amitaro — Bright Idol Soprano (ONNX)",
+    name: "Misa / Neko · Amitaro (Bright Idol Soprano)",
     sampleRate: 40000,
     credit: "Amitaro's Voice Studio / wok000",
     description: "55 MB · 40 kHz RVC v2 neural ONNX cute high soprano (Misa / Neko)",
@@ -83,27 +83,27 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
   },
   {
     id: "JVNV_F1_o",
-    name: "JVNV Female 1 — Expressive (ONNX)",
+    name: "Raiden Shogun · JVNV Female 1 (Resonant Alto)",
     sampleRate: 40000,
     credit: "JVNV Corpus / wok000",
-    description: "110 MB · 40 kHz RVC v2 neural ONNX expressive Japanese female",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX expressive Japanese female (Raiden Shogun)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F1/JVNV_F1_20e_920s_best_epoch.onnx",
-    recommendedTune: 10,
+    recommendedTune: 8,
   },
   {
     id: "JVNV_F2_o",
-    name: "JVNV Female 2 — Calm Mature (ONNX)",
+    name: "Makima · JVNV Female 2 (Calm Mature)",
     sampleRate: 40000,
     credit: "JVNV Corpus / wok000",
-    description: "110 MB · 40 kHz RVC v2 neural ONNX calm commanding female (Makima / Raiden)",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX calm commanding female (Makima)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_F2/JVNV_F2_20e_1040s_best_epoch.onnx",
     recommendedTune: 8,
   },
   {
     id: "JVNV_M1_o",
-    name: "JVNV Male 1 — Natural Tenor (ONNX)",
+    name: "Gojo Satoru · JVNV Male 1 (Natural Tenor)",
     sampleRate: 40000,
     credit: "JVNV Corpus / wok000",
     description: "110 MB · 40 kHz RVC v2 neural ONNX anime male tenor (Gojo Satoru)",
@@ -113,10 +113,10 @@ export const BROWSER_ONNX_MODELS: OnnxVoiceModel[] = [
   },
   {
     id: "JVNV_M2_o",
-    name: "JVNV Male 2 — Deep Baritone (ONNX)",
+    name: "Midnight · JVNV Male 2 (Deep Baritone)",
     sampleRate: 40000,
     credit: "JVNV Corpus / wok000",
-    description: "110 MB · 40 kHz RVC v2 neural ONNX deep baritone male",
+    description: "110 MB · 40 kHz RVC v2 neural ONNX deep baritone male (Midnight)",
     modelUrl:
       "https://huggingface.co/wok000/vcclient_model/resolve/main/v2.1/sample/JVNV_M2/JVNV_M2_100e_4900s.onnx",
     recommendedTune: -3,
@@ -522,20 +522,40 @@ export class BrowserOnnxRvcEngine {
     }
     ensureOrtEnv();
     const bytes = source instanceof ArrayBuffer ? source : await fetchCachedModelBuffer(source, onProgress);
+
+    // Release previous WASM session before allocating the next one so switching models never OOMs.
+    if (this.rvcSession) {
+      const prev = this.rvcSession;
+      this.rvcSession = null;
+      this.rvcKey = "";
+      try {
+        await prev.release();
+      } catch {
+        // Ignore teardown errors on already-released WASM session
+      }
+    }
+
     const session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
     const meta = (session as unknown as { metadata?: { customMetadataMap?: Record<string, string> } }).metadata
       ?.customMetadataMap;
-    const embChannels = extractMetadataNumber(meta, "embChannels", 768);
-    const sr = extractMetadataNumber(meta, "samplingRate", hintSampleRate);
     const metaInputType = session.inputMetadata?.[0];
+    const shapeLastDim =
+      metaInputType?.isTensor && Array.isArray(metaInputType.shape)
+        ? metaInputType.shape[metaInputType.shape.length - 1]
+        : undefined;
+    const inferredChannels =
+      typeof shapeLastDim === "number" && (shapeLastDim === 256 || shapeLastDim === 768)
+        ? shapeLastDim
+        : extractMetadataNumber(meta, "embChannels", 768);
+    const sr = extractMetadataNumber(meta, "samplingRate", hintSampleRate);
     const isHalf = metaInputType?.isTensor ? metaInputType.type === "float16" : false;
 
     this.rvcSession = session;
     this.rvcKey = modelKey;
-    this.rvcChannels = embChannels;
+    this.rvcChannels = inferredChannels;
     this.rvcIsHalf = isHalf;
     this.rvcSampleRate = sr;
-    return { sampleRate: sr, embChannels, isHalf };
+    return { sampleRate: sr, embChannels: inferredChannels, isHalf };
   }
 
   hasContentVec(): boolean {
@@ -544,6 +564,30 @@ export class BrowserOnnxRvcEngine {
 
   hasRvcModel(): boolean {
     return this.rvcSession !== null;
+  }
+
+  getLoadedRvcKey(): string {
+    return this.rvcKey;
+  }
+
+  isRvcModelLoaded(modelKey: string): boolean {
+    return this.rvcSession !== null && this.rvcKey === modelKey;
+  }
+
+  async dispose(): Promise<void> {
+    const sessions = [this.rvcSession, this.crepeSession, this.contentvecSession];
+    this.rvcSession = null;
+    this.crepeSession = null;
+    this.contentvecSession = null;
+    this.rvcKey = "";
+    for (const sess of sessions) {
+      if (!sess) continue;
+      try {
+        await sess.release();
+      } catch {
+        // Ignore cleanup errors
+      }
+    }
   }
 
   private async extractCrepeF0(audio16k: Float32Array, frameCount: number): Promise<Float32Array> {
@@ -616,8 +660,9 @@ export class BrowserOnnxRvcEngine {
           : cv.outputNames.includes("unit12")
             ? "unit12"
             : (cv.outputNames[0] ?? "unit12");
+      const cvInName = cv.inputNames[0] ?? "audio";
       const cvRes = await cv.run(
-        { audio: new ort.Tensor("float32", audio16k, [1, audio16k.length]) },
+        { [cvInName]: new ort.Tensor("float32", audio16k, [1, audio16k.length]) },
         [embedOutName],
       );
       const cvTensor = cvRes[embedOutName];
@@ -696,6 +741,12 @@ export class BrowserOnnxRvcEngine {
         pcmOut = new Float32Array(rawHalf.length);
         for (let i = 0; i < rawHalf.length; i++) {
           pcmOut[i] = clamp(float16BitsToFloat32(rawHalf[i] ?? 0), -1, 1);
+        }
+      } else if (outTensor.type === "int16") {
+        const rawInt16 = outTensor.data as Int16Array;
+        pcmOut = new Float32Array(rawInt16.length);
+        for (let i = 0; i < rawInt16.length; i++) {
+          pcmOut[i] = clamp((rawInt16[i] ?? 0) / 32768.0, -1, 1);
         }
       } else {
         const rawFloat = outTensor.data as Float32Array;

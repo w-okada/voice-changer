@@ -29,7 +29,7 @@ _THA4_COMPONENTS = [
 ]
 
 _THA4_STUDENT_COMPONENTS = [
-    'face_morpher.onnx', 'body_morpher.onnx', 'editor.onnx', 'rotator.onnx',
+    'face_morpher.onnx', 'body_morpher.onnx',
 ]
 
 

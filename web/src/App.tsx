@@ -80,6 +80,7 @@ import { fetchCachedVrmBlobUrl, getBuiltInVrmById, type BuiltInVrmModel } from '
 import {
   CHARACTER_PERSONAS,
   findPersonaByAvatarPreset,
+  findPersonaByDspPreset,
   findPersonaByOnnxModel,
   getPersonaById,
   type CharacterPersona,
@@ -369,6 +370,11 @@ function App() {
     linkAvatarAndVoiceRef.current = linkAvatarAndVoice;
   }, [linkAvatarAndVoice]);
 
+  const activePersonaIdRef = useRef(activePersonaId);
+  useEffect(() => {
+    activePersonaIdRef.current = activePersonaId;
+  }, [activePersonaId]);
+
   useEffect(() => {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
@@ -377,6 +383,7 @@ function App() {
   const activatePersonaAvatarRef = useRef<(persona: CharacterPersona) => Promise<void>>(
     async () => {},
   );
+  const voiceApiRef = useRef<ReturnType<typeof useVoiceStudio> | null>(null);
 
   const voice = useVoiceStudio({
     initialOnnxModelId: initialPersona.onnxModelId,
@@ -385,15 +392,32 @@ function App() {
     onBeforeMicStart: () => stopStandaloneMicRef.current(),
     onOnnxModelSelected: (modelId) => {
       if (!linkAvatarAndVoiceRef.current) return;
-      const persona = findPersonaByOnnxModel(modelId);
+      const persona = findPersonaByOnnxModel(modelId, activePersonaIdRef.current);
       if (persona) {
         setActivePersonaId(persona.id);
         setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
         activeAccentRef.current = persona.accentHex;
+        // Keep Live DSP preset aligned with the chosen Neural ONNX voice
+        voiceApiRef.current?.applyPreset(persona.dspPresetId, false);
+        void activatePersonaAvatarRef.current(persona);
+      }
+    },
+    onDspPresetSelected: (presetId) => {
+      if (!linkAvatarAndVoiceRef.current) return;
+      const persona = findPersonaByDspPreset(presetId);
+      if (persona) {
+        setActivePersonaId(persona.id);
+        setAppearance(AVATAR_PRESETS[persona.avatarPresetId]);
+        activeAccentRef.current = persona.accentHex;
+        // Keep Neural ONNX & AI Server voice aligned with the chosen Live DSP character
+        voiceApiRef.current?.applyPersonaVoice(persona);
         void activatePersonaAvatarRef.current(persona);
       }
     },
   });
+  useEffect(() => {
+    voiceApiRef.current = voice;
+  }, [voice]);
 
   const vtuber = useVtuber();
   const {
@@ -739,7 +763,7 @@ function App() {
         void activatePersonaPortrait(persona, targetMode === 'png');
       }
       if (targetMode === 'live2d') {
-        const ok = await activateBuiltInLive2d(persona.live2dModelId);
+        const ok = await activateBuiltInLive2d(persona.live2dModelId, persona.name);
         if (!ok && persona.portraitUrl) {
           setAvatarMode('png');
         }
@@ -766,11 +790,20 @@ function App() {
   // ---- Model Hub: fetch any built-in VRM rig straight into the live 3D renderer ----
   const handleLoadBuiltInVrm = useCallback(
     (model: BuiltInVrmModel) => {
+      setActivePersonaId(null);
       setVrmStyleEnabled(false);
       vrmStyleEnabledRef.current = false;
       void activateBuiltInVrm(model.id, null, model.name);
+      if (linkAvatarAndVoiceRef.current) {
+        voice.applyModelVoice({
+          dspPresetId: model.defaultDspPresetId,
+          onnxModelId: model.defaultOnnxModelId,
+          pitch: model.defaultPitch,
+          displayName: model.name,
+        });
+      }
     },
-    [activateBuiltInVrm],
+    [activateBuiltInVrm, voice],
   );
 
   const loadPngSpriteBlob = useCallback(
@@ -830,18 +863,36 @@ function App() {
 
   const handleSelectBuiltInVrm = useCallback(
     (model: BuiltInVrmModel) => {
+      setActivePersonaId(null);
       setVrmStyleEnabled(false);
       vrmStyleEnabledRef.current = false;
       void activateBuiltInVrm(model.id, null, model.name);
+      if (linkAvatarAndVoiceRef.current) {
+        voice.applyModelVoice({
+          dspPresetId: model.defaultDspPresetId,
+          onnxModelId: model.defaultOnnxModelId,
+          pitch: model.defaultPitch,
+          displayName: model.name,
+        });
+      }
     },
-    [activateBuiltInVrm],
+    [activateBuiltInVrm, voice],
   );
 
   const handleSelectBuiltInLive2d = useCallback(
     (model: BuiltInLive2DModel) => {
+      setActivePersonaId(null);
       void activateBuiltInLive2d(model.id, model.name);
+      if (linkAvatarAndVoiceRef.current) {
+        voice.applyModelVoice({
+          dspPresetId: model.defaultDspPresetId,
+          onnxModelId: model.defaultOnnxModelId,
+          pitch: model.defaultPitch,
+          displayName: model.name,
+        });
+      }
     },
-    [activateBuiltInLive2d],
+    [activateBuiltInLive2d, voice],
   );
 
   const handleSelectLive2dExpression = useCallback((expressionId: string | null) => {
@@ -854,17 +905,42 @@ function App() {
   const handleSelectAvatarMode = useCallback(
     (nextMode: AvatarMode) => {
       setAvatarMode(nextMode);
-      const persona = getPersonaById(activePersonaId ?? '') ?? DEFAULT_PERSONA;
-      if (nextMode === 'live2d' && !live2dRendererRef.current?.isReady()) {
-        void activateBuiltInLive2d(persona.live2dModelId);
-      } else if (nextMode === 'vrm' && !vrmRendererRef.current?.isReady()) {
-        void activateBuiltInVrm(
-          persona.vrmModelId,
-          vrmStyleEnabledRef.current ? persona.vrmStyle : null,
-          persona.name,
-        );
-      } else if (nextMode === 'png' && !pngSpritesRef.current.idle && persona.portraitUrl) {
-        void activatePersonaPortrait(persona, true);
+      const selectedPersona = activePersonaId ? getPersonaById(activePersonaId) : undefined;
+      const persona = selectedPersona ?? DEFAULT_PERSONA;
+
+      if (nextMode === 'live2d') {
+        const l2d = live2dRendererRef.current;
+        const needsLoad =
+          !l2d?.isReady() ||
+          (Boolean(selectedPersona) && l2d.getLoadedKey() !== persona.live2dModelId);
+        if (needsLoad) {
+          void activateBuiltInLive2d(
+            persona.live2dModelId,
+            selectedPersona ? persona.name : undefined,
+          );
+        }
+      } else if (nextMode === 'vrm') {
+        const vrm = vrmRendererRef.current;
+        const needsLoad =
+          !vrm?.isReady() ||
+          (Boolean(selectedPersona) && vrm.getLoadedModelKey() !== persona.vrmModelId);
+        if (needsLoad) {
+          void activateBuiltInVrm(
+            persona.vrmModelId,
+            vrmStyleEnabledRef.current ? persona.vrmStyle : null,
+            persona.name,
+          );
+        } else if (selectedPersona && vrm?.isReady()) {
+          vrm.applyCharacterStyle(vrmStyleEnabledRef.current ? persona.vrmStyle : null);
+          setVrmModelName(persona.name);
+        }
+      } else if (nextMode === 'png' && persona.portraitUrl) {
+        const needsPortrait =
+          !pngSpritesRef.current.idle ||
+          (Boolean(selectedPersona) && pngBlobsRef.current.name !== persona.name);
+        if (needsPortrait) {
+          void activatePersonaPortrait(persona, true);
+        }
       }
     },
     [activateBuiltInLive2d, activateBuiltInVrm, activatePersonaPortrait, activePersonaId],
@@ -1980,7 +2056,7 @@ function App() {
 
           <div className="kv-header-group center">
             <div className="kv-persona-pill" title="Active VTuber character and voice pairing">
-              {activePersona.portraitUrl && (
+              {activePersonaId && activePersona.portraitUrl && (
                 <img src={activePersona.portraitUrl} alt="" className="kv-persona-dot-img" />
               )}
               <span className="kv-persona-pill-name">{activeAvatarName}</span>
@@ -2141,6 +2217,7 @@ function App() {
                   onLoadLive2d={handleSelectBuiltInLive2d}
                   onBrowseLive2dZip={() => live2dZipInputRef.current?.click()}
                   onSelectOnnx={(modelId) => {
+                    voice.setMode('onnx');
                     voice.selectOnnxModel(modelId);
                     setViewMode('voice');
                   }}
@@ -2803,6 +2880,8 @@ function App() {
                 <VoicePanel
                   voice={voice}
                   variant="expanded"
+                  activeModelName={activeAvatarName}
+                  activePersona={activePersonaId ? activePersona : null}
                   lipSyncLabel={audioLipSync.usingExternal ? 'Synced -> Avatar' : audioLipSync.sourceLabel}
                   lipSyncSynced={audioLipSync.usingExternal}
                 />
@@ -3127,6 +3206,8 @@ function App() {
               <VoicePanel
                 voice={voice}
                 variant="compact"
+                activeModelName={activeAvatarName}
+                activePersona={activePersonaId ? activePersona : null}
                 lipSyncLabel={audioLipSync.usingExternal ? 'Synced' : audioLipSync.sourceLabel}
                 lipSyncSynced={audioLipSync.usingExternal}
                 onOpenExpanded={() => setViewMode('voice')}

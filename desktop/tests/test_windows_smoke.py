@@ -47,3 +47,17 @@ def test_validate_selected_model_student_tensorrt(monkeypatch, tmp_path):
     )
     assert ok
     assert missing == []
+
+
+def test_validate_selected_model_student_onnx(monkeypatch, tmp_path):
+    monkeypatch.setattr(model_downloader, "get_models_dir", lambda: str(tmp_path))
+    model_dir = tmp_path / "tha4_student"
+    _touch(str(model_dir / "face_morpher.onnx"))
+    _touch(str(model_dir / "body_morpher.onnx"))
+
+    ok, _, missing = model_downloader.validate_selected_model(
+        model_select="tha4_student",
+        use_tensorrt=False,
+    )
+    assert ok
+    assert missing == []

@@ -1,12 +1,15 @@
 import { VOICE_PRESETS } from '../audio/dspCore';
 import { BROWSER_ONNX_MODELS, type PitchMethod } from '../audio/onnxRvcEngine';
 import { formatDb, meterPercent, type VoiceStudioApi } from '../hooks/useVoiceStudio';
+import type { CharacterPersona } from '../studio/characterPersonas';
 import { PlayIcon, ServerIcon, StopSquareIcon, VolumeIcon, WaveIcon } from './Icons';
 import { Oscilloscope } from './Oscilloscope';
 
 interface VoicePanelProps {
   voice: VoiceStudioApi;
   variant?: 'compact' | 'expanded';
+  activeModelName?: string;
+  activePersona?: CharacterPersona | null;
   lipSyncLabel?: string;
   lipSyncSynced?: boolean;
   onOpenExpanded?: () => void;
@@ -15,12 +18,24 @@ interface VoicePanelProps {
 export function VoicePanel({
   voice,
   variant = 'compact',
+  activeModelName,
+  activePersona,
   lipSyncLabel,
   lipSyncSynced,
   onOpenExpanded,
 }: VoicePanelProps) {
   const isExpanded = variant === 'expanded';
   const activeOnnxModel = BROWSER_ONNX_MODELS.find((m) => m.id === voice.selectedOnnxId);
+  const exactServerSample = activePersona?.serverSampleId
+    ? voice.aiCatalog.find((s) => s.id === activePersona.serverSampleId)
+    : undefined;
+  const installedExactSlot = activePersona?.serverSampleId
+    ? voice.activeSlots.find(
+        (s) =>
+          s.sampleId?.toLowerCase() === activePersona.serverSampleId?.toLowerCase() ||
+          s.name?.toLowerCase().includes(activePersona.shortName.toLowerCase()),
+      )
+    : undefined;
 
   return (
     <div className={`kv-voice-rack ${isExpanded ? 'expanded' : 'compact'}`}>
@@ -328,11 +343,30 @@ export function VoicePanel({
       {voice.mode === 'onnx' && (
         <div className="kv-card">
           <div className="kv-section-head">
-            <span className="kv-label">Neural RVC Voice (ONNX)</span>
+            <span className="kv-label">
+              {activeModelName ? `Neural Voice · ${activeModelName}` : 'Neural RVC Voice (ONNX)'}
+            </span>
             <span className={`kv-tag ${voice.contentVecReady ? 'ok' : ''}`}>
               {voice.contentVecReady ? 'Cached' : 'Zero-Python'}
             </span>
           </div>
+
+          {activePersona?.serverSampleId && (
+            <div className="kv-slot-row" style={{ gap: '8px' }}>
+              <span className="kv-hint" style={{ margin: 0 }}>
+                Browser ONNX timbre matched to {activePersona.name} · Exact {activePersona.name}{' '}
+                RVC checkpoint available in AI Server:
+              </span>
+              <button
+                type="button"
+                className="kv-chip-btn on"
+                onClick={() => voice.setMode('server')}
+                title={`Switch to Local AI Server to load ${activePersona.name} exact RVC weights`}
+              >
+                AI Server
+              </button>
+            </div>
+          )}
 
           {!isExpanded ? (
             <select
@@ -530,7 +564,7 @@ export function VoicePanel({
           {activeOnnxModel && (
             <div className="kv-slot-row" style={{ gap: '8px' }}>
               <span className="kv-hint" style={{ margin: 0 }}>
-                Pitch + 3-formant shaper · For true neural anime voice ({activeOnnxModel.name.split(' — ')[0]}):
+                {activeModelName ? `${activeModelName} · ` : ''}Pitch + 3-formant shaper · For true neural voice ({activeOnnxModel.name.split(' (')[0]}):
               </span>
               <button
                 type="button"
@@ -807,6 +841,42 @@ export function VoicePanel({
 
           {voice.serverInfo && (
             <>
+              {activePersona && (installedExactSlot || exactServerSample) && (
+                <div className="kv-slot-row" style={{ gap: '8px' }}>
+                  <span className="kv-hint" style={{ margin: 0 }}>
+                    {installedExactSlot
+                      ? `Matched ${activePersona.name} voice ready on Slot #${installedExactSlot.slotIndex}`
+                      : `Exact ${activePersona.name} RVC voice ready to install on Slot #${voice.targetSlot}`}
+                  </span>
+                  {installedExactSlot ? (
+                    <button
+                      type="button"
+                      className={`kv-chip-btn ${voice.serverInfo.modelSlotIndex === installedExactSlot.slotIndex ? 'ok' : 'on'}`}
+                      onClick={() =>
+                        void voice.handleServerSetting('modelSlotIndex', installedExactSlot.slotIndex)
+                      }
+                    >
+                      {voice.serverInfo.modelSlotIndex === installedExactSlot.slotIndex
+                        ? 'Active'
+                        : `Use #${installedExactSlot.slotIndex}`}
+                    </button>
+                  ) : (
+                    exactServerSample && (
+                      <button
+                        type="button"
+                        className="kv-chip-btn on"
+                        disabled={Boolean(voice.busySampleId)}
+                        onClick={() => void voice.handleInstallSample(exactServerSample)}
+                      >
+                        {voice.busySampleId === exactServerSample.id
+                          ? 'Installing...'
+                          : `Install ${activePersona.shortName}`}
+                      </button>
+                    )
+                  )}
+                </div>
+              )}
+
               <div className="kv-grid-2">
                 <label className="kv-slider">
                   <span className="kv-slider-top">

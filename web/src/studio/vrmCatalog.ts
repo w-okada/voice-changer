@@ -13,6 +13,12 @@ export interface BuiltInVrmModel {
   vrmVersion: '0.x' | '1.0';
   gender: 'feminine' | 'masculine';
   hairSilhouette: string;
+  /** Matched Browser ONNX RVC v2 voice model ID when wearing this VRM directly. */
+  defaultOnnxModelId: string;
+  /** Matched Live DSP preset ID when wearing this VRM directly. */
+  defaultDspPresetId: string;
+  /** Recommended pitch transposition in semitones for Neural ONNX. */
+  defaultPitch: number;
   url: string;
   fallbackUrl?: string;
 }
@@ -67,6 +73,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Long hime-cut hair',
+    defaultOnnxModelId: 'TokinaShigure_o',
+    defaultDspPresetId: 'yae-miko-dsp',
+    defaultPitch: 10,
     ...vrmMirrors('vroid/beta/Sendagaya_Shino.vrm'),
   },
   {
@@ -77,6 +86,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Sleek chin-length bob',
+    defaultOnnxModelId: 'KikotoKurage_o',
+    defaultDspPresetId: 'mikasa-dsp',
+    defaultPitch: 8,
     ...vrmMirrors('vroid/beta/Sendagaya_Shibu.vrm'),
   },
   {
@@ -87,6 +99,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Side ponytail idol',
+    defaultOnnxModelId: 'KikotoMahiro_o',
+    defaultDspPresetId: 'maki-dsp',
+    defaultPitch: 8,
     ...vrmMirrors('vroid/beta/Victoria_Rubin.vrm'),
   },
   {
@@ -97,6 +112,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Twin-bun playful anime',
+    defaultOnnxModelId: 'Amitaro_o',
+    defaultDspPresetId: 'anime-bright',
+    defaultPitch: 12,
     ...vrmMirrors('vroid/beta/Vivi.vrm'),
   },
   {
@@ -107,6 +125,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Silver cyber heterochromia',
+    defaultOnnxModelId: 'KikotoKurage_o',
+    defaultDspPresetId: 'cyber-radio',
+    defaultPitch: 10,
     ...vrmMirrors('vroid/beta/Vita.vrm'),
   },
   {
@@ -117,6 +138,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Crimson gothic anime',
+    defaultOnnxModelId: 'JVNV_F1_o',
+    defaultDspPresetId: 'raiden-dsp',
+    defaultPitch: 8,
     ...vrmMirrors('vroid/beta/Darkness_Shibu.vrm'),
   },
   {
@@ -127,6 +151,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'masculine',
     hairSilhouette: 'Spiky anime male',
+    defaultOnnxModelId: 'JVNV_M1_o',
+    defaultDspPresetId: 'gojo-dsp',
+    defaultPitch: 0,
     ...vrmMirrors('vroid/beta/Sakurada_Fumiriya.vrm'),
   },
   {
@@ -137,6 +164,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Classic brunette anime',
+    defaultOnnxModelId: 'Tsukuyomi-chan_o',
+    defaultDspPresetId: 'natural-fem',
+    defaultPitch: 10,
     ...vrmMirrors('vroid/stable/AvatarSample_A.vrm'),
   },
   {
@@ -147,6 +177,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'feminine',
     hairSilhouette: 'Twintail cyber idol',
+    defaultOnnxModelId: 'Amitaro_o',
+    defaultDspPresetId: 'hololive-idol-bright',
+    defaultPitch: 12,
     ...vrmMirrors('vroid/stable/AvatarSample_B.vrm'),
   },
   {
@@ -157,6 +190,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '0.x',
     gender: 'masculine',
     hairSilhouette: 'Dark high-collar male',
+    defaultOnnxModelId: 'JVNV_M1_o',
+    defaultDspPresetId: 'gojo-dsp',
+    defaultPitch: 0,
     ...vrmMirrors('vroid/stable/AvatarSample_C.vrm'),
   },
   {
@@ -167,6 +203,9 @@ export const BUILTIN_VRM_MODELS: readonly BuiltInVrmModel[] = [
     vrmVersion: '1.0',
     gender: 'feminine',
     hairSilhouette: 'Official VRM 1.0 mascot',
+    defaultOnnxModelId: 'JVNV_F1_o',
+    defaultDspPresetId: 'hololive-genki-host',
+    defaultPitch: 10,
     ...vrmMirrors('Seed-san/vrm/Seed-san.vrm'),
   },
 ];
