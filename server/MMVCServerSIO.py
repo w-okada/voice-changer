@@ -22,6 +22,7 @@ from const import (
     NATIVE_CLIENT_FILE_MAC,
     NATIVE_CLIENT_FILE_WIN,
     SSL_KEY_DIR,
+    getStudioPath,
 )
 import subprocess
 import multiprocessing as mp
@@ -83,6 +84,7 @@ def setupArgParser():
     parser.add_argument("--allowed-origins", action='append', default=[], help="List of URLs to allow connection from, i.e. https://example.com. Allows http(s)://127.0.0.1:{port} and http(s)://localhost:{port} by default.")
     parser.add_argument("--access-token", default=os.getenv("VCCLIENT_ACCESS_TOKEN"), help="API token (or VCCLIENT_ACCESS_TOKEN). Required for non-loopback hosts; use at least 16 random characters.")
     parser.add_argument("--no-browser", action="store_true", help="Do not automatically open the web UI in the default browser when running as a packaged executable.")
+    parser.add_argument("--low-spec", action="store_true", help="Optimize CPU threads, RVC context size (EXTRA=1024), and F0 detector for low-end PCs and integrated graphics.")
 
     return parser
 
@@ -112,6 +114,13 @@ def printMessage(message, level=0):
 
 parser = setupArgParser()
 args, unknown = parser.parse_known_args()
+if args.low_spec:
+    os.environ["KAGEVOX_LOW_SPEC"] = "1"
+    try:
+        import torch as _torch
+        _torch.set_num_threads(max(1, min(4, (os.cpu_count() or 2) - 1)))
+    except Exception:
+        pass
 voiceChangerParams = VoiceChangerParams(
     model_dir=args.model_dir,
     content_vec_500=args.content_vec_500,
@@ -149,13 +158,36 @@ def _create_app():
     return voiceChangerManager, app_fastapi, app_socketio
 
 
+def _launch_windows_app_or_browser(url: str) -> None:
+    """On Windows, prefer a native standalone Edge/Chrome --app window before falling back to browser tab."""
+    if sys.platform.startswith("win"):
+        candidates = [
+            os.path.join(os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)"), r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Microsoft\Edge\Application\msedge.exe"),
+            os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), r"Google\Chrome\Application\chrome.exe"),
+            os.path.join(os.environ.get("LOCALAPPDATA", ""), r"Google\Chrome\Application\chrome.exe"),
+        ]
+        for exe_path in candidates:
+            if exe_path and os.path.isfile(exe_path):
+                try:
+                    subprocess.Popen(
+                        [exe_path, f"--app={url}", "--window-size=1440,900"],
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                    )
+                    return
+                except Exception:
+                    pass
+    webbrowser.open(url)
+
+
 def _open_browser_when_ready(url: str, health_url: str, timeout_seconds: int = 60):
     deadline = time.monotonic() + timeout_seconds
     while time.monotonic() < deadline:
         try:
             with urllib.request.urlopen(health_url, timeout=2) as resp:
                 if resp.status == 200:
-                    webbrowser.open(url)
+                    _launch_windows_app_or_browser(url)
                     return
         except Exception:
             pass
@@ -321,9 +353,15 @@ if __name__ == "__main__":
                 p.terminate()
         else:
             if hasattr(sys, "_MEIPASS") and not args.no_browser:
+                studio_index = os.path.join(getStudioPath(), "index.html")
+                launch_url = (
+                    f"http://127.0.0.1:{PORT}/studio/"
+                    if os.path.isfile(studio_index)
+                    else f"http://127.0.0.1:{PORT}/"
+                )
                 threading.Thread(
                     target=_open_browser_when_ready,
-                    args=(f"http://127.0.0.1:{PORT}/", f"http://127.0.0.1:{PORT}/api/hello"),
+                    args=(launch_url, f"http://127.0.0.1:{PORT}/api/hello"),
                     daemon=True,
                 ).start()
             localServer(args.logLevel)

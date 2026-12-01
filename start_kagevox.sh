@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-# KageVox Unified Launcher — EasyVtuber + VC Client (VoiceChanger)
+# KageVox Unified Launcher — AI Voice Engine + VTuber Studio
 # Usage:
 #   bash start_kagevox.sh [--both | --voice | --vtuber | --vtuber-web] [-- extra voice-server args...]
 
@@ -37,9 +37,9 @@ Usage:
   bash start_kagevox.sh [mode] [-- extra args]
 
 Modes:
-  --both        (default) Start VoiceChanger AI Server (:18888 + /studio/) AND
-                EasyVtuber Desktop Web Output (:8000) when desktop/.venv is installed.
-  --voice       Start only the VoiceChanger AI Server (:18888 + /studio/).
+  --both        (default) Start KageVox AI Server (:18888 + /studio/) AND
+                Desktop Web Output (:8000) when desktop/.venv is installed.
+  --voice       Start only the KageVox AI Server (:18888 + /studio/).
   --vtuber      Start only the EasyVtuber Desktop GUI Launcher (desktop/gui/launcher2.py).
   --vtuber-web  Start only the EasyVtuber Desktop MJPEG Web Output (:8000).
 EOF
@@ -82,7 +82,7 @@ case "$MODE" in
         ;;
     both)
         echo "[KageVox] Unified Studio Mode"
-        echo "  - VoiceChanger AI Server : http://127.0.0.1:18888"
+        echo "  - KageVox AI Server      : http://127.0.0.1:18888"
         echo "  - KageVox Unified Web UI : http://127.0.0.1:18888/studio/"
 
         if [ -d "$ROOT_DIR/desktop/.venv" ]; then

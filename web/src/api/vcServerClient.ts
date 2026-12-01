@@ -55,6 +55,8 @@ export type ServerInfo = {
   modelSlotIndex?: number | string;
   modelSlots?: ServerModelSlot[];
   sampleModels?: SampleModelEntry[];
+  gpus?: Array<{ id: number; name?: string; memory?: number }>;
+  extraConvertSize?: number;
   tran?: number;
   indexRatio?: number;
   protect?: number;
@@ -266,8 +268,14 @@ export class VCServerClient {
     concatBody.append("filenameChunkNum", String(totalChunks));
     concatBody.append("original_filename", file.name);
     concatBody.append("upload_id", uploadId);
-    await this.request<{ status?: string }>("/concat_uploaded_file", { method: "POST", body: concatBody }, 60000);
-
+    const concatRes = await this.request<{ status?: string; name?: string }>(
+      "/concat_uploaded_file",
+      { method: "POST", body: concatBody },
+      60000,
+    );
+    if (typeof concatRes.name === "string" && concatRes.name.length > 0) {
+      return concatRes.name;
+    }
     const extMatch = file.name.match(/(\.[a-zA-Z0-9]{1,15})$/);
     return `${uploadId}${extMatch ? extMatch[1] : ""}`;
   }

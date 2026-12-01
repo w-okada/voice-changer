@@ -11,6 +11,12 @@ import {
 } from 'react';
 import { useVtuber, ExpressionState, PoseData, type InferenceDelegate } from './hooks/useVtuber';
 import { useSettings, isMaxFps, MAX_FPS_CHOICES } from './hooks/useSettings';
+import {
+  PERFORMANCE_TIERS,
+  detectHardwareCapabilities,
+  resolvePerformanceBudget,
+  type PerformanceTier,
+} from './utils/hardwareProfile';
 import { useAudioLipSync } from './hooks/useAudioLipSync';
 import { useStageRecorder } from './hooks/useStageRecorder';
 import { usePopoutStage } from './hooks/usePopoutStage';
@@ -373,6 +379,19 @@ function App() {
     document.documentElement.dataset.theme = theme;
   }, [theme]);
 
+  const { settings, updateSettings } = useSettings();
+  const [hardwareCaps] = useState(() => detectHardwareCapabilities());
+  const perfBudget = useMemo(
+    () => resolvePerformanceBudget(settings.performanceTier, hardwareCaps, settings.maxFps),
+    [hardwareCaps, settings.maxFps, settings.performanceTier],
+  );
+  const perfBudgetRef = useRef(perfBudget);
+  useEffect(() => {
+    perfBudgetRef.current = perfBudget;
+    vrmRendererRef.current?.setRenderBudget(perfBudget.stageSizePx, perfBudget.springBoneStride);
+    live2dRendererRef.current?.setRenderResolution(perfBudget.stageSizePx);
+  }, [perfBudget]);
+
   const stopStandaloneMicRef = useRef<() => void>(() => {});
   const activatePersonaAvatarRef = useRef<(persona: CharacterPersona) => Promise<void>>(
     async () => {},
@@ -382,6 +401,10 @@ function App() {
     initialOnnxModelId: initialPersona.onnxModelId,
     initialOnnxTune: initialPersona.recommendedPitch,
     initialDspPresetId: initialPersona.dspPresetId,
+    initialServerSampleId: initialPersona.serverSampleId,
+    lowSpecMode: perfBudget.isLowSpec,
+    onnxLowMemory: perfBudget.onnxLowMemory,
+    onnxLiveHop16k: perfBudget.onnxLiveHop16k,
     onBeforeMicStart: () => stopStandaloneMicRef.current(),
     onOnnxModelSelected: (modelId) => {
       if (!linkAvatarAndVoiceRef.current) return;
@@ -407,7 +430,6 @@ function App() {
     setOverlays,
     updateHotkey,
   } = vtuber;
-  const { settings, updateSettings } = useSettings();
 
   const externalLipSync = useMemo(
     () => ({
@@ -513,11 +535,26 @@ function App() {
     const video = videoRef.current;
     if (!video) return;
     setDismissedError(null);
+    if (perfBudget.isLowSpec) {
+      vtuber.setUseWorker(true);
+    }
     void loadModels(video, {
       delegate: settings.delegate,
       deviceId: settings.deviceId ?? undefined,
+      cameraWidth: perfBudget.cameraWidth,
+      cameraHeight: perfBudget.cameraHeight,
+      cameraFps: perfBudget.cameraFps,
     });
-  }, [settings.delegate, settings.deviceId, loadModels]);
+  }, [
+    loadModels,
+    perfBudget.cameraFps,
+    perfBudget.cameraHeight,
+    perfBudget.cameraWidth,
+    perfBudget.isLowSpec,
+    settings.delegate,
+    settings.deviceId,
+    vtuber,
+  ]);
 
   useEffect(() => {
     if (!settings.autoStart || urlConfig.disableAutoCam || initStarted.current) return;
@@ -526,21 +563,53 @@ function App() {
   }, [settings.autoStart, urlConfig.disableAutoCam, startTracking]);
 
   useEffect(() => {
-    setMaxFps(settings.maxFps);
-  }, [settings.maxFps, setMaxFps]);
+    setMaxFps(Math.min(settings.maxFps, perfBudget.stageMaxFps));
+  }, [perfBudget.stageMaxFps, settings.maxFps, setMaxFps]);
 
   const restartWith = useCallback(
-    (next: { delegate?: InferenceDelegate; deviceId?: string | null }) => {
+    (next: {
+      delegate?: InferenceDelegate;
+      deviceId?: string | null;
+      performanceTier?: PerformanceTier;
+    }) => {
       updateSettings(next);
       if (!vtuber.isLoaded) return;
       const video = videoRef.current;
       if (!video) return;
       const delegate = next.delegate ?? settings.delegate;
       const deviceId = next.deviceId === undefined ? settings.deviceId : next.deviceId;
-      void loadModels(video, { delegate, deviceId: deviceId ?? undefined });
+      const nextBudget = next.performanceTier
+        ? resolvePerformanceBudget(next.performanceTier, hardwareCaps, settings.maxFps)
+        : perfBudget;
+      void loadModels(video, {
+        delegate,
+        deviceId: deviceId ?? undefined,
+        cameraWidth: nextBudget.cameraWidth,
+        cameraHeight: nextBudget.cameraHeight,
+        cameraFps: nextBudget.cameraFps,
+      });
     },
-    [settings.delegate, settings.deviceId, updateSettings, vtuber.isLoaded, loadModels],
+    [
+      hardwareCaps,
+      loadModels,
+      perfBudget,
+      settings.delegate,
+      settings.deviceId,
+      settings.maxFps,
+      updateSettings,
+      vtuber.isLoaded,
+    ],
   );
+
+  const handleToggleLowSpecMode = useCallback(() => {
+    const enablingLow = !perfBudget.isLowSpec;
+    const nextTier: PerformanceTier = enablingLow ? 'low' : 'balanced';
+    restartWith({ performanceTier: nextTier });
+    if (enablingLow) {
+      vtuber.setUseWorker(true);
+      void voice.handleApplyLowEndVoiceMode();
+    }
+  }, [perfBudget.isLowSpec, restartWith, voice, vtuber]);
 
   // Instant cached portrait loader for 2.5D mode & graceful loading preview
   const activatePersonaPortrait = useCallback(
@@ -1536,28 +1605,55 @@ function App() {
     [handleLive2dFolderFiles, handleLive2dZipUpload, handleVrmUpload, handlePngUpload],
   );
 
-  // Persistent 1024×1024 HD RAF render loop
+  // Adaptive-resolution, FPS-paced stage RAF render loop (scales smoothly down to 512px @ 24fps on Low-End PCs)
   useEffect(() => {
     const canvas = overlayCanvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    canvas.width = STAGE_RENDER_SIZE;
-    canvas.height = STAGE_RENDER_SIZE;
-    const scaleFactor = STAGE_RENDER_SIZE / CANVAS_SIZE;
+    canvas.width = perfBudgetRef.current.stageSizePx;
+    canvas.height = perfBudgetRef.current.stageSizePx;
 
     let running = true;
+    let lastPacedFrameMs = 0;
     const render = () => {
       if (!running) return;
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.clearRect(0, 0, STAGE_RENDER_SIZE, STAGE_RENDER_SIZE);
-      ctx.setTransform(scaleFactor, 0, 0, scaleFactor, 0, 0);
+      animFrameRef.current = requestAnimationFrame(render);
+
+      // Pause stage rendering when browser tab is hidden (unless recording or OBS Pop-Out is open)
+      if (
+        typeof document !== 'undefined' &&
+        document.hidden &&
+        !recordingRef.current &&
+        !popoutOpenRef.current
+      ) {
+        return;
+      }
 
       const nowMs = performance.now();
+      const budget = perfBudgetRef.current;
+      const minIntervalMs = budget.stageMaxFps > 0 ? 1000 / budget.stageMaxFps : 0;
+      if (minIntervalMs > 0 && nowMs - lastPacedFrameMs < minIntervalMs * 0.92) {
+        return;
+      }
+      lastPacedFrameMs = nowMs;
+
+      const targetSize =
+        recordingRef.current || popoutOpenRef.current ? STAGE_RENDER_SIZE : budget.stageSizePx;
+      if (canvas.width !== targetSize || canvas.height !== targetSize) {
+        canvas.width = targetSize;
+        canvas.height = targetSize;
+      }
+      const scaleFactor = targetSize / CANVAS_SIZE;
+
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, targetSize, targetSize);
+      ctx.setTransform(scaleFactor, 0, 0, scaleFactor, 0, 0);
+
       const prevMs = lastRenderMsRef.current ?? nowMs - 16.67;
       lastRenderMsRef.current = nowMs;
-      const dtSec = Math.min(Math.max((nowMs - prevMs) / 1000, 1 / 240), 0.05);
+      const dtSec = Math.min(Math.max((nowMs - prevMs) / 1000, 1 / 240), 0.08);
 
       const tuning = trackingTuningRef.current;
       const audioMouth = audioLipSync.levelRef.current;
@@ -1703,8 +1799,6 @@ function App() {
           popoutPushFrame(comp, bgCss);
         }
       }
-
-      animFrameRef.current = requestAnimationFrame(render);
     };
 
     render();
@@ -2049,7 +2143,17 @@ function App() {
           </div>
 
           <div className="kv-header-group">
-            <span className="kv-fps-chip mono hide-md">{vtuber.fps} FPS</span>
+            <button
+              type="button"
+              className={`kv-top-btn ${perfBudget.isLowSpec ? 'live' : ''}`}
+              onClick={handleToggleLowSpecMode}
+              title={`Low-End PC Mode (${perfBudget.stageSizePx}px @ ${perfBudget.stageMaxFps} FPS · ${hardwareCaps.summary})`}
+            >
+              <span>{perfBudget.isLowSpec ? 'Low-End ON' : 'Low-End PC'}</span>
+            </button>
+            <span className="kv-fps-chip mono hide-md">
+              {vtuber.isLoaded ? `${vtuber.fps} FPS` : `${perfBudget.stageSizePx}p`}
+            </span>
             <button
               type="button"
               className="kv-top-icon"
@@ -2668,6 +2772,36 @@ function App() {
                       </div>
 
                       <div className="kv-slot-row">
+                        <span className="kv-slot-name">Hardware Tier</span>
+                        <div className="kv-seg compact">
+                          {PERFORMANCE_TIERS.map((tier) => (
+                            <button
+                              key={tier}
+                              type="button"
+                              className={`kv-seg-btn ${settings.performanceTier === tier ? 'active' : ''}`}
+                              onClick={() => restartWith({ performanceTier: tier })}
+                              title={
+                                tier === 'low'
+                                  ? '512px WebGL · 24 FPS · 320x240 cam · Low-RAM ONNX / Live DSP'
+                                  : tier === 'auto'
+                                    ? `Auto-detected: ${perfBudget.resolvedTier.toUpperCase()} (${hardwareCaps.summary})`
+                                    : undefined
+                              }
+                            >
+                              {tier === 'low'
+                                ? 'Low-End'
+                                : tier.charAt(0).toUpperCase() + tier.slice(1)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <p className="kv-hint" style={{ margin: '2px 0 4px' }}>
+                        Detected: {hardwareCaps.summary} · Active:{' '}
+                        <strong>{perfBudget.resolvedTier.toUpperCase()}</strong> (
+                        {perfBudget.stageSizePx}px @ {perfBudget.stageMaxFps} FPS)
+                      </p>
+
+                      <div className="kv-slot-row">
                         <span className="kv-slot-name">Max FPS</span>
                         <div className="kv-seg compact">
                           {MAX_FPS_CHOICES.map((fps) => (
@@ -2978,7 +3112,7 @@ function App() {
                   disabled={audioLipSync.usingExternal}
                   title={
                     audioLipSync.usingExternal
-                      ? 'Lip-Sync driven automatically by Voice Changer'
+                      ? 'Lip-Sync driven automatically by KageVox Voice'
                       : 'Toggle Direct Microphone Lip-Sync'
                   }
                 >
@@ -3121,9 +3255,9 @@ function App() {
           </div>
         </main>
 
-        {/* RIGHT RAIL: ALWAYS-LIVE VOICE CHANGER RACK & OSCILLOSCOPE */}
+        {/* RIGHT RAIL: ALWAYS-LIVE KAGEVOX VOICE RACK & OSCILLOSCOPE */}
         {!cleanMode && viewMode === 'studio' && (
-          <aside className="kv-rail right" aria-label="Voice Changer Rack">
+          <aside className="kv-rail right" aria-label="KageVox Voice Rack">
             <div className="kv-rail-body">
               <VoicePanel
                 voice={voice}

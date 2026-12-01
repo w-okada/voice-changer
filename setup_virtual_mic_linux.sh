@@ -10,8 +10,8 @@
 #   bash setup_virtual_mic_linux.sh --remove    # unload the sink and remove autostart
 set -eu
 
-SINK_NAME="VoiceChangerMic"
-SERVICE_NAME="voicechanger-virtual-mic"
+SINK_NAME="KageVoxMic"
+SERVICE_NAME="kagevox-virtual-mic"
 SERVICE_DIR="$HOME/.config/systemd/user"
 SERVICE_FILE="$SERVICE_DIR/${SERVICE_NAME}.service"
 
@@ -30,7 +30,7 @@ create_sink() {
         echo "Virtual mic '$SINK_NAME' is already loaded."
         return
     fi
-    pactl load-module module-null-sink sink_name="$SINK_NAME" sink_properties=device.description="VoiceChanger_Virtual_Mic" >/dev/null
+    pactl load-module module-null-sink sink_name="$SINK_NAME" sink_properties=device.description="KageVox_Virtual_Mic" >/dev/null
     echo "Created virtual mic '$SINK_NAME'."
 }
 
@@ -49,13 +49,13 @@ install_autostart() {
     mkdir -p "$SERVICE_DIR"
     cat > "$SERVICE_FILE" <<EOF
 [Unit]
-Description=VoiceChanger virtual microphone (PulseAudio/PipeWire null-sink)
+Description=KageVox virtual microphone (PulseAudio/PipeWire null-sink)
 After=pulseaudio.service pipewire-pulse.service
 PartOf=pulseaudio.service pipewire-pulse.service
 
 [Service]
 Type=oneshot
-ExecStart=${pactl_bin} load-module module-null-sink sink_name=${SINK_NAME} sink_properties=device.description=VoiceChanger_Virtual_Mic
+ExecStart=${pactl_bin} load-module module-null-sink sink_name=${SINK_NAME} sink_properties=device.description=KageVox_Virtual_Mic
 RemainAfterExit=true
 
 [Install]

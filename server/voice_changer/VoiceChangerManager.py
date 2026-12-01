@@ -118,6 +118,17 @@ class VoiceChangerManager(ServerDeviceCallbacks):
             except (OSError, ValueError) as exc:
                 logger.warning("Could not read stored settings: %s", exc)
         self.stored_setting.setdefault("gpu", 0)
+        low_spec_env = os.environ.get("KAGEVOX_LOW_SPEC") == "1"
+        is_weak_cpu_only = len(self.gpus) == 0 and (os.cpu_count() or 4) <= 4
+        if len(self.gpus) == 0:
+            try:
+                torch.set_num_threads(max(1, min(4, (os.cpu_count() or 2) - 1)))
+            except Exception:
+                pass
+        if low_spec_env or is_weak_cpu_only:
+            self.stored_setting.setdefault("extraConvertSize", 1024)
+            self.stored_setting.setdefault("silentThreshold", 0.0001)
+            self.stored_setting.setdefault("f0Detector", "dio")
 
         self.serverDevice = ServerDevice(self)
         for sb_key in ("soundboardVolume", "soundboardBypass"):

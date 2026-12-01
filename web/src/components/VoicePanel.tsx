@@ -43,7 +43,7 @@ export function VoicePanel({
         <div className="kv-section-head">
           <span className="kv-label">
             <WaveIcon size={12} />
-            <span>Voice Changer</span>
+            <span>KageVox Voice</span>
           </span>
           <div className="kv-inline-tags">
             <span
@@ -106,6 +106,7 @@ export function VoicePanel({
             outputAnalyser={voice.analysers.output}
             running={voice.telemetry.running || voice.clipPlaying}
             bypass={voice.params.bypass}
+            lowSpec={voice.lowSpecMode}
           />
           <div className="kv-meters">
             <div className="kv-meter">
@@ -161,60 +162,58 @@ export function VoicePanel({
         </div>
 
         {/* Input Speaker Calibration (Auto / Male / Female / Manual) */}
-        {voice.mode !== 'server' && (
-          <div className="kv-subbox">
-            <div className="kv-slider-top">
-              <span>Your Mic Pitch → Character</span>
-              <span className="mono">
-                {voice.telemetry.detectedF0Hz
-                  ? `${Math.round(voice.telemetry.detectedF0Hz)} Hz → `
-                  : ''}
-                {voice.activeTargetF0Hz ? `${voice.activeTargetF0Hz} Hz · ` : ''}
-                {voice.computedAutoSemitones >= 0 ? '+' : ''}
-                {voice.computedAutoSemitones.toFixed(1)} st
-              </span>
-            </div>
-            <div className="kv-seg subtle" role="group" aria-label="Input speaker voice calibration">
-              {(
-                [
-                  ['auto', 'Auto Pitch'],
-                  ['male', 'Male Mic'],
-                  ['female', 'Female Mic'],
-                  ['manual', 'Manual'],
-                ] as const satisfies readonly [InputVoiceProfile, string][]
-              ).map(([prof, label]) => (
-                <button
-                  key={prof}
-                  type="button"
-                  className={`kv-seg-btn ${voice.inputVoiceProfile === prof ? 'active' : ''}`}
-                  onClick={() => voice.setInputVoiceProfile(prof)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            {voice.inputVoiceProfile !== 'manual' && (
-              <label className="kv-slider">
-                <span className="kv-slider-top">
-                  <span>Character Pitch Trim</span>
-                  <span className="mono">
-                    {voice.finePitchOffsetSt >= 0 ? '+' : ''}
-                    {voice.finePitchOffsetSt.toFixed(1)} st
-                  </span>
-                </span>
-                <input
-                  type="range"
-                  className="kv-range"
-                  min={-6}
-                  max={6}
-                  step={0.5}
-                  value={voice.finePitchOffsetSt}
-                  onChange={(e) => voice.setFinePitchOffsetSt(Number(e.target.value))}
-                />
-              </label>
-            )}
+        <div className="kv-subbox">
+          <div className="kv-slider-top">
+            <span>Your Mic Pitch → Character</span>
+            <span className="mono">
+              {voice.telemetry.detectedF0Hz
+                ? `${Math.round(voice.telemetry.detectedF0Hz)} Hz → `
+                : ''}
+              {voice.activeTargetF0Hz ? `${voice.activeTargetF0Hz} Hz · ` : ''}
+              {voice.computedAutoSemitones >= 0 ? '+' : ''}
+              {voice.computedAutoSemitones.toFixed(1)} st
+            </span>
           </div>
-        )}
+          <div className="kv-seg subtle" role="group" aria-label="Input speaker voice calibration">
+            {(
+              [
+                ['auto', 'Auto Pitch'],
+                ['male', 'Male Mic'],
+                ['female', 'Female Mic'],
+                ['manual', 'Manual'],
+              ] as const satisfies readonly [InputVoiceProfile, string][]
+            ).map(([prof, label]) => (
+              <button
+                key={prof}
+                type="button"
+                className={`kv-seg-btn ${voice.inputVoiceProfile === prof ? 'active' : ''}`}
+                onClick={() => voice.setInputVoiceProfile(prof)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {voice.inputVoiceProfile !== 'manual' && (
+            <label className="kv-slider">
+              <span className="kv-slider-top">
+                <span>Character Pitch Trim</span>
+                <span className="mono">
+                  {voice.finePitchOffsetSt >= 0 ? '+' : ''}
+                  {voice.finePitchOffsetSt.toFixed(1)} st
+                </span>
+              </span>
+              <input
+                type="range"
+                className="kv-range"
+                min={-6}
+                max={6}
+                step={0.5}
+                value={voice.finePitchOffsetSt}
+                onChange={(e) => voice.setFinePitchOffsetSt(Number(e.target.value))}
+              />
+            </label>
+          )}
+        </div>
 
         {/* Transport Actions */}
         <div className="kv-transport-row">
@@ -238,6 +237,9 @@ export function VoicePanel({
                     : voice.source === 'file'
                       ? 'Convert & Sync'
                       : 'Start Live AI Mic'
+                : voice.mode === 'server'
+                  ? 'Start Live RVC Voice'
+                  : 'Start Live DSP'}
                 : 'Start Live DSP'}
                 ? voice.onnxLiveStreaming
                   ? 'Stop Live Neural'
@@ -341,44 +343,82 @@ export function VoicePanel({
           </div>
         )}
 
-        {/* File Options */}
+        {/* File Options (Audio Upload + Auto-Pitch + All-Engine Conversion) */}
         {voice.source === 'file' && (
-          <div className="kv-subbox">
+          <div
+            className="kv-subbox"
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const dropped = e.dataTransfer?.files?.[0];
+              if (dropped) void voice.handleDropAudioFile(dropped);
+            }}
+          >
             <input
               type="file"
-              accept="audio/*"
+              accept="audio/*,.wav,.mp3,.m4a,.ogg,.flac,.webm"
               className="kv-file-input"
               onChange={(e) => void voice.handleFileUpload(e)}
             />
-            {voice.mode === 'browser' && voice.uploadedName && (
+            {voice.uploadedName ? (
+              <div className="kv-section-head" style={{ marginTop: 4 }}>
+                <span className="kv-hint" style={{ margin: 0 }}>
+                  <strong>{voice.uploadedName}</strong> ({voice.uploadedDuration.toFixed(1)}s)
+                </span>
+                <span className="kv-tag accent">
+                  {voice.telemetry.detectedF0Hz
+                    ? `${Math.round(voice.telemetry.detectedF0Hz)} Hz -> ${
+                        (voice.telemetry.effectiveSemitones ?? 0) >= 0
+                          ? `+${(voice.telemetry.effectiveSemitones ?? 0).toFixed(1)}`
+                          : (voice.telemetry.effectiveSemitones ?? 0).toFixed(1)
+                      } st`
+                    : `${voice.personaVoiceName}`}
+                </span>
+              </div>
+            ) : (
+              <p className="kv-hint" style={{ marginTop: 4 }}>
+                Upload or drop any voice recording (.wav, .mp3, .m4a, .ogg, .flac) to auto-detect
+                speaker pitch &amp; convert into {voice.personaVoiceName}.
+              </p>
+            )}
+            {voice.uploadedName && (
               <button
                 type="button"
                 className="kv-btn primary"
-                disabled={voice.exportBusy}
-                onClick={() => void voice.handleOfflineExport()}
+                disabled={
+                  voice.onnxBusy ||
+                  voice.exportBusy ||
+                  voice.serverConvertBusy ||
+                  (voice.mode === 'server' && !voice.serverInfo)
+                }
+                onClick={() => void voice.handleConvertUploadedFile()}
               >
-                {voice.exportBusy ? 'Rendering...' : 'Export DSP WAV'}
+                {voice.onnxBusy || voice.exportBusy || voice.serverConvertBusy
+                  ? 'Converting Uploaded Audio...'
+                  : voice.mode === 'onnx'
+                    ? `Convert Upload -> ${voice.personaVoiceName} (AI Neural)`
+                    : voice.mode === 'server'
+                      ? `Convert Upload -> ${voice.personaVoiceName} (RVC v2)`
+                      : `Convert Upload -> ${voice.personaVoiceName} (DSP WAV)`}
               </button>
             )}
-            {voice.mode === 'server' && voice.uploadedName && (
-              <button
-                type="button"
-                className="kv-btn primary"
-                disabled={!voice.serverInfo || voice.serverConvertBusy}
-                onClick={() => void voice.handleServerConvertFile()}
-              >
-                {voice.serverConvertBusy ? 'Converting...' : 'Convert via Server'}
-              </button>
-            )}
-            {voice.exportedFileUrl && (
+            {(voice.exportedFileUrl || (voice.mode === 'onnx' && voice.onnxResultUrl)) && (
               <div className="kv-audio-wrap">
-                <audio controls src={voice.exportedFileUrl} className="kv-audio" />
+                <audio
+                  controls
+                  src={voice.exportedFileUrl ?? voice.onnxResultUrl ?? undefined}
+                  className="kv-audio"
+                />
                 <a
-                  className="kv-chip-btn"
-                  href={voice.exportedFileUrl}
-                  download={`kagevox_${voice.uploadedName.replace(/\.[^.]+$/, '')}.wav`}
+                  className="kv-chip-btn on"
+                  href={voice.exportedFileUrl ?? voice.onnxResultUrl ?? undefined}
+                  download={`kagevox_${(voice.uploadedName || 'converted').replace(/\.[^.]+$/, '')}.wav`}
                 >
-                  Save
+                  Save WAV
                 </a>
               </div>
             )}
@@ -393,6 +433,66 @@ export function VoicePanel({
             </a>
           </div>
         )}
+      </div>
+
+      {/* WINDOWS DESKTOP PORT + EXACT CHARACTER PYTORCH RVC CARD */}
+      <div className="kv-card">
+        <div className="kv-section-head">
+          <span className="kv-label">
+            <ServerIcon size={12} />
+            <span>Windows Desktop Port (Exact RVC v2)</span>
+          </span>
+          <span className={`kv-tag ${voice.serverInfo ? 'ok' : 'accent'}`}>
+            {voice.serverInfo ? 'Engine Connected' : 'Nullsoft NSIS .exe'}
+          </span>
+        </div>
+        <p className="kv-hint">
+          {voice.serverInfo
+            ? `Windows / Local PyTorch RVC v2 engine online — runs exact 500-epoch character checkpoints (${voice.personaVoiceName}, RMVPE + FAISS index) with GPU acceleration.`
+            : `For exact character-trained PyTorch RVC v2 + FAISS voices (Yae Miko, Makima, Power, Hinata, Mikasa, Misa, Raiden, Maki, Gojo) with GPU DirectML/CUDA & VB-Cable Virtual Mic, install KageVox for Windows.`}
+        </p>
+        <div className="kv-btn-row">
+          {voice.activeServerSampleId && voice.serverInfo && (
+            <button
+              type="button"
+              className="kv-btn primary flex-1"
+              disabled={voice.busySampleId !== null}
+              onClick={() => void voice.handleActivatePersonaOnServer()}
+            >
+              {voice.busySampleId
+                ? `Installing ${voice.personaVoiceName}...`
+                : `Use Exact ${voice.personaVoiceName} RVC v2`}
+            </button>
+          )}
+          {!voice.isWindowsBundledRuntime && (
+            <a
+              className="kv-btn primary flex-1"
+              href="https://github.com/NimuthuGanegoda/kagevox/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+              style={{ textAlign: 'center', textDecoration: 'none' }}
+            >
+              Download KageVoxSetup.exe
+            </a>
+          )}
+          <a
+            className="kv-chip-btn"
+            href="./LICENSE-NULLSOFT.txt"
+            target="_blank"
+            rel="noreferrer"
+            title="View Nullsoft Scriptable Install System (NSIS) & Open-Source Licenses"
+          >
+            NSIS License
+          </a>
+          <button
+            type="button"
+            className={`kv-chip-btn ${voice.lowSpecMode ? 'on' : ''}`}
+            onClick={() => void voice.handleApplyLowEndVoiceMode()}
+            title="Tune KageVox voice engine for low-end CPUs / 4 GB RAM laptops (Live DSP or fast DIO + zero-FAISS server RVC)"
+          >
+            Low-End PC Tune
+          </button>
+        </div>
       </div>
 
       {/* MODE: BROWSER NEURAL ONNX */}

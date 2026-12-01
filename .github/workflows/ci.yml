@@ -79,11 +79,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build image from this checkout
-        run: docker build -f docker_vcclient/Dockerfile -t voice-changer:ci .
+        run: docker build -f docker_vcclient/Dockerfile -t kagevox:ci .
       - name: HTTP and authorization smoke test
         run: |
-          docker run -d --name vc-smoke -e VCCLIENT_ACCESS_TOKEN=ci-smoke-token-123456 \
-            -p 127.0.0.1:18888:18888 voice-changer:ci \
+          docker run -d --name kagevox-smoke -e VCCLIENT_ACCESS_TOKEN=ci-smoke-token-123456 \
+            -p 127.0.0.1:18888:18888 kagevox:ci \
             -p 18888 --host 0.0.0.0 --https false --no_download
           for i in $(seq 1 120); do
             if curl -fsS http://127.0.0.1:18888/api/hello; then break; fi
@@ -97,6 +97,6 @@ jobs:
           python -c "import json; d=json.load(open('/tmp/info.json')); assert d['status']=='OK'; assert isinstance(d['sampleModels'], list)"
           curl -fsS -X POST -H 'Authorization: Bearer ci-smoke-token-123456' http://127.0.0.1:18888/soundboard/stop
       - if: failure()
-        run: docker logs vc-smoke
+        run: docker logs kagevox-smoke
       - if: always()
-        run: docker rm -f vc-smoke || true
+        run: docker rm -f kagevox-smoke || true
