@@ -203,8 +203,9 @@ Die Downloads werden mit den Skripten in `tools/package/` gebaut. Die Ausgabe la
 
 Die Werkzeuge, die ein Skript benötigt, stehen am Anfang des jeweiligen Skripts.
 
-GitHub Actions (`.github/workflows/build.yml`) baut die drei Downloads mit denselben Skripten. Der Workflow wird manuell
-gestartet. Wenn Sie beim Start ein Release-Tag angeben, werden die Downloads an einen Release-Entwurf angehängt.
+GitHub Actions (`.github/workflows/build.yml`) baut die drei Downloads mit denselben Skripten. Wird ein Tag gepusht, das
+mit `v` beginnt, werden sie gebaut und an einen Release-Entwurf angehängt. Der Workflow kann auch manuell gestartet
+werden; dann baut er nur und hängt die Downloads nur dann an einen Release-Entwurf an, wenn Sie ein Release-Tag angeben.
 
 ### TensorRT-Plugin für Linux
 

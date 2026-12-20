@@ -203,8 +203,9 @@ I pacchetti vengono creati con gli script in `tools/package/`. L'output viene sc
 
 Gli strumenti richiesti da ciascuno script sono elencati all'inizio dello script.
 
-GitHub Actions (`.github/workflows/build.yml`) crea i tre pacchetti con gli stessi script. Il workflow si avvia
-manualmente. Se all'avvio si inserisce un tag di release, i pacchetti vengono allegati a una release in bozza.
+GitHub Actions (`.github/workflows/build.yml`) crea i tre pacchetti con gli stessi script. Il push di un tag che inizia
+con `v` li crea e li allega a una release in bozza. Il workflow si può anche avviare manualmente; in tal caso crea
+soltanto i pacchetti, e li allega a una release in bozza solo se si inserisce un tag di release.
 
 ### Plugin TensorRT per Linux
 

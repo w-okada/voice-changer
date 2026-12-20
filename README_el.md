@@ -207,8 +207,9 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 Τα εργαλεία που χρειάζεται κάθε script αναφέρονται στην αρχή του.
 
-Το GitHub Actions (`.github/workflows/build.yml`) δημιουργεί τα τρία πακέτα με τα ίδια scripts. Το workflow ξεκινά
-χειροκίνητα. Αν δώσετε ένα release tag κατά την εκκίνηση, τα πακέτα επισυνάπτονται σε ένα πρόχειρο release.
+Το GitHub Actions (`.github/workflows/build.yml`) δημιουργεί τα τρία πακέτα με τα ίδια scripts. Το push ενός tag που
+αρχίζει με `v` τα δημιουργεί και τα επισυνάπτει σε ένα πρόχειρο release. Το workflow μπορεί επίσης να ξεκινήσει
+χειροκίνητα· τότε δημιουργεί μόνο τα πακέτα, και τα επισυνάπτει σε ένα πρόχειρο release μόνο αν δώσετε ένα release tag.
 
 ### Πρόσθετο TensorRT για Linux
 

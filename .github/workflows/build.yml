@@ -1,10 +1,14 @@
-# 配布物 (Linux / Windows / macOS) をビルドする。手動で起動する。
-# できたものは、実行結果のページの Artifacts から取得できる (ログインが必要で、保存には期限がある)。
-# 起動するときに「リリースのタグ」を入れると、できたものを載せた下書きのリリースも作る。下書きを公開すると、
+# 配布物 (Linux / Windows / macOS) をビルドする。
+#   - v で始まるタグを push すると、3 つを作って、そのタグの下書きのリリースに載せる
+#   - 手動で起動すると、作るだけ (実行結果のページの Artifacts から取得できる。ログインが必要で、保存には期限がある)。
+#     起動するときに「リリースのタグ」を入れると、できたものを載せた下書きのリリースも作る
+# 下書きを公開すると、
 # README からリンクしている https://github.com/w-okada/voice-changer/releases/download/<タグ>/<ファイル名> で取得できるようになる。
 name: build
 
 on:
+  push:
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       linux:
@@ -35,7 +39,7 @@ env:
 
 jobs:
   linux:
-    if: ${{ inputs.linux }}
+    if: ${{ github.event_name == 'push' || inputs.linux }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
@@ -65,7 +69,7 @@ jobs:
           if-no-files-found: error
 
   windows:
-    if: ${{ inputs.windows }}
+    if: ${{ github.event_name == 'push' || inputs.windows }}
     # Linux から llvm-mingw でクロスビルドする
     runs-on: ubuntu-24.04
     steps:
@@ -98,7 +102,7 @@ jobs:
           if-no-files-found: error
 
   macos:
-    if: ${{ inputs.macos }}
+    if: ${{ github.event_name == 'push' || inputs.macos }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v7
@@ -121,7 +125,7 @@ jobs:
           if-no-files-found: error
 
   release:
-    if: ${{ inputs.release_tag != '' && !cancelled() && !contains(needs.*.result, 'failure') }}
+    if: ${{ (github.event_name == 'push' || inputs.release_tag != '') && !cancelled() && !contains(needs.*.result, 'failure') }}
     needs: [linux, windows, macos]
     runs-on: ubuntu-24.04
     permissions:
@@ -134,7 +138,12 @@ jobs:
       - name: 下書きのリリースを作る
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.release_tag }}
+          # タグの push ではそのタグ、手動では入力されたタグ (無ければ、起動したコミットに作られる)
+          TAG: ${{ github.event_name == 'push' && github.ref_name || inputs.release_tag }}
         run: |
           ls -la artifacts
-          gh release create "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "$TAG"
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            gh release create "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "$TAG"
+          else
+            gh release create "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "$TAG"
+          fi

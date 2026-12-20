@@ -201,8 +201,9 @@ Sarcinae scriptis in `tools/package/` positis aedificantur. Exitus in `dist-pack
 
 Programmata quibus quodque scriptum eget in capite eius scripti enumerantur.
 
-GitHub Actions (`.github/workflows/build.yml`) tres sarcinas eisdem scriptis aedificat. Opus manu incipitur. Si
-incipiens signum editionis (release tag) inscribis, sarcinae editioni adumbratae (draft release) adiunguntur.
+GitHub Actions (`.github/workflows/build.yml`) tres sarcinas eisdem scriptis aedificat. Signo a `v` incipiente misso
+(push), sarcinae aedificantur et editioni adumbratae (draft release) adiunguntur. Opus etiam manu incipi potest; tum
+aedificat tantum, et sarcinas editioni adumbratae non adiungit nisi signum editionis (release tag) inscribis.
 
 ### Additamentum TensorRT pro Linux
 

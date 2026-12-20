@@ -201,8 +201,9 @@ The downloads are built with the scripts in `tools/package/`. The output goes to
 
 The tools each script needs are listed at the top of the script.
 
-GitHub Actions (`.github/workflows/build.yml`) builds the three downloads with the same scripts. The workflow is started manually.
-If you enter a release tag when starting it, the downloads are attached to a draft release.
+GitHub Actions (`.github/workflows/build.yml`) builds the three downloads with the same scripts. Pushing a tag that starts with
+`v` builds them and attaches them to a draft release. The workflow can also be started manually; it then only builds, and attaches
+the downloads to a draft release only if you enter a release tag.
 
 ### TensorRT plugin for Linux
 

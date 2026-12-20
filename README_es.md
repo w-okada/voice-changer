@@ -201,8 +201,10 @@ Las descargas se generan con los scripts de `tools/package/`. El resultado se gu
 
 Las herramientas que necesita cada script se indican al principio del script.
 
-GitHub Actions (`.github/workflows/build.yml`) genera las tres descargas con los mismos scripts. El workflow se inicia
-manualmente. Si introduces una etiqueta de release al iniciarlo, las descargas se adjuntan a un borrador de release.
+GitHub Actions (`.github/workflows/build.yml`) genera las tres descargas con los mismos scripts. Al hacer push de una
+etiqueta que empieza por `v`, las genera y las adjunta a un borrador de release. El workflow también se puede iniciar
+manualmente; en ese caso solo las genera, y adjunta las descargas a un borrador de release solo si introduces una
+etiqueta de release.
 
 ### Plugin de TensorRT para Linux
 

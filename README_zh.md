@@ -200,8 +200,8 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 各脚本所需的工具列在脚本开头。
 
-GitHub Actions (`.github/workflows/build.yml`) 使用相同的脚本构建这三个下载包。工作流需手动启动。
-启动时如果输入发布标签，构建出的下载包会附加到草稿发布中。
+GitHub Actions (`.github/workflows/build.yml`) 使用相同的脚本构建这三个下载包。推送以 `v` 开头的标签时，会构建下载包并将其附加到草稿发布中。
+工作流也可以手动启动；此时只进行构建，仅当启动时输入了发布标签，才会将下载包附加到草稿发布中。
 
 ### Linux 的 TensorRT 插件
 

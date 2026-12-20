@@ -196,8 +196,8 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 必要な道具は、各スクリプトの先頭に書いてあります。
 
-GitHub Actions (`.github/workflows/build.yml`) でも、同じスクリプトで 3 つを作れます。起動は手動です。起動するときにリリースのタグを
-入れると、できた配布物を下書きのリリースに載せます。
+GitHub Actions (`.github/workflows/build.yml`) でも、同じスクリプトで 3 つを作れます。`v` で始まるタグを push すると、3 つを作って
+下書きのリリースに載せます。手動でも起動できます。そのときは作るだけで、リリースのタグを入れたときだけ下書きのリリースに載せます。
 
 ### Linux の TensorRT 用プラグイン
 

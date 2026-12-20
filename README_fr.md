@@ -202,9 +202,10 @@ Les téléchargements sont produits avec les scripts de `tools/package/`. Le ré
 
 Les outils nécessaires à chaque script sont indiqués au début du script.
 
-GitHub Actions (`.github/workflows/build.yml`) produit les trois téléchargements avec les mêmes scripts. Le workflow se
-lance manuellement. Si vous saisissez un tag de release au lancement, les téléchargements sont joints à un brouillon de
-release.
+GitHub Actions (`.github/workflows/build.yml`) produit les trois téléchargements avec les mêmes scripts. Pousser un tag
+qui commence par `v` les produit et les joint à un brouillon de release. Le workflow peut aussi se lancer manuellement ;
+il se contente alors de les produire, et ne joint les téléchargements à un brouillon de release que si vous saisissez un
+tag de release.
 
 ### Plugin TensorRT pour Linux
 

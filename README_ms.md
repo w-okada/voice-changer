@@ -202,9 +202,10 @@ Muat turun dibina dengan skrip dalam `tools/package/`. Output disimpan dalam `di
 
 Alatan yang diperlukan oleh setiap skrip disenaraikan di bahagian atas skrip itu.
 
-GitHub Actions (`.github/workflows/build.yml`) membina ketiga-tiga muat turun dengan skrip yang sama. Aliran kerja itu
-dimulakan secara manual. Jika anda memasukkan tag keluaran semasa memulakannya, muat turun itu dilampirkan pada keluaran
-draf.
+GitHub Actions (`.github/workflows/build.yml`) membina ketiga-tiga muat turun dengan skrip yang sama. Apabila tag yang
+bermula dengan `v` ditolak (push), muat turun itu dibina dan dilampirkan pada keluaran draf. Aliran kerja itu juga boleh
+dimulakan secara manual; dalam hal itu ia hanya membina, dan melampirkan muat turun itu pada keluaran draf hanya jika
+anda memasukkan tag keluaran.
 
 ### Pemalam TensorRT untuk Linux
 
