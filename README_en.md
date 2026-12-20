@@ -59,6 +59,15 @@ Both versions ran on the same machine with the same model (v2, 40 kHz, with F0).
 When the conversion time exceeds the chunk length (80 ms here), conversion cannot keep up with real time. v1 on the CPU and on the Mac
 exceeds 80 ms.
 
+This is the time to process one chunk (it includes HuBERT feature extraction, F0 extraction, synthesis, crossfading and sample-rate
+conversion). It is not the delay before you hear the converted voice (the latency). The latency is this time plus the following.
+
+- Waiting for a chunk to fill: 0 to the chunk length (0 to 80 ms here; the first samples of a chunk wait the longest)
+- Holding back the tail of the output, which is not final until it is crossfaded with the next chunk: the crossfade plus SOLA length
+  (60 ms by default)
+- The delay of sample-rate conversion (about 3 ms with 48 kHz input and output)
+- The buffers of the audio devices and, over a network, the transmission time
+
 - v1 ran from the distributed executables on Windows and Mac, and from source on Linux. On Windows, the v1 model was exported to ONNX
   with v1's own export function (the .pth as is runs on the CPU in 161.9 ms).
 - The v1 time is the round trip of its HTTP conversion endpoint minus the round trip without conversion. The v3 time is measured by the

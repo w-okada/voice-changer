@@ -59,6 +59,17 @@ Les deux versions ont tourné sur la même machine avec le même modèle (v2, 40
 Lorsque le temps de conversion dépasse la durée de bloc (ici 80 ms), la conversion ne peut pas suivre le temps réel. La v1 sur CPU et
 sur Mac dépasse 80 ms.
 
+Ce temps est celui du traitement d'un bloc (il comprend l'extraction des caractéristiques par HuBERT, l'extraction de
+F0, la synthèse, le fondu enchaîné et la conversion de fréquence d'échantillonnage). Ce n'est pas le délai avant
+d'entendre la voix convertie (la latence). La latence est ce temps plus les éléments suivants.
+
+- Attente du remplissage d'un bloc : de 0 à la durée de bloc (ici de 0 à 80 ms ; le début d'un bloc attend le plus
+  longtemps)
+- Retenue de la fin de la sortie, qui n'est définitive qu'après le fondu enchaîné avec le bloc suivant : durée du fondu
+  enchaîné plus celle de SOLA (60 ms par défaut)
+- Délai de la conversion de fréquence d'échantillonnage (environ 3 ms avec une entrée et une sortie à 48 kHz)
+- Tampons des périphériques audio et, par le réseau, temps de transmission
+
 - La v1 a été exécutée à partir des exécutables distribués sous Windows et Mac, et à partir des sources sous Linux. Sous Windows, le
   modèle de la v1 a été exporté en ONNX avec la fonction d'export de la v1 (le .pth tel quel tourne sur CPU en 161.9 ms).
 - Le temps de la v1 est l'aller-retour de son point d'accès HTTP de conversion, moins l'aller-retour sans conversion. Le temps de la v3

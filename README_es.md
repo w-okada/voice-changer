@@ -59,6 +59,17 @@ Ambas versiones se ejecutaron en el mismo equipo y con el mismo modelo (v2, 40 k
 Cuando el tiempo de conversión supera la duración del bloque (aquí, 80 ms), la conversión no puede seguir el ritmo del tiempo real.
 v1 supera los 80 ms en la CPU y en el Mac.
 
+Este es el tiempo de procesamiento de un bloque (incluye la extracción de características con HuBERT, la extracción de
+F0, la síntesis, el fundido cruzado y la conversión de frecuencia de muestreo). No es el retardo con el que se oye la
+voz convertida (la latencia). La latencia es este tiempo más lo siguiente.
+
+- Espera a que se llene un bloque: de 0 a la duración del bloque (aquí, de 0 a 80 ms; el principio del bloque es lo que
+  más espera)
+- Retención del final de la salida, que no es definitivo hasta que se funde con el bloque siguiente: la longitud del
+  fundido cruzado más la de SOLA (60 ms de forma predeterminada)
+- Retardo de la conversión de frecuencia de muestreo (unos 3 ms con entrada y salida a 48 kHz)
+- Búferes de los dispositivos de audio y, a través de una red, el tiempo de transmisión
+
 - v1 se ejecutó con los ejecutables distribuidos en Windows y Mac, y desde el código fuente en Linux. En Windows, el modelo de v1 se
   exportó a ONNX con la función de exportación del propio v1 (el .pth tal cual tarda 161.9 ms en la CPU).
 - El tiempo de v1 es el tiempo de ida y vuelta de su endpoint HTTP de conversión menos el de ida y vuelta sin conversión. El tiempo

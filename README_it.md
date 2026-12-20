@@ -60,6 +60,17 @@ della serie 1.5.3.
 Quando il tempo di conversione supera la lunghezza del blocco (qui 80 ms), la conversione non riesce a tenere il passo con il tempo
 reale. La v1 su CPU e su Mac supera gli 80 ms.
 
+Questo è il tempo di elaborazione di un blocco (comprende l'estrazione delle caratteristiche con HuBERT, l'estrazione di
+F0, la sintesi, la dissolvenza incrociata e la conversione della frequenza di campionamento). Non è il ritardo con cui
+si sente la voce convertita (la latenza). La latenza è questo tempo più quanto segue.
+
+- Attesa che il blocco si riempia: da 0 alla lunghezza del blocco (qui da 0 a 80 ms; l'inizio del blocco attende più a
+  lungo)
+- Trattenimento della coda dell'uscita, che non è definitiva finché non viene dissolta con il blocco successivo:
+  lunghezza della dissolvenza incrociata più SOLA (60 ms per impostazione predefinita)
+- Ritardo della conversione della frequenza di campionamento (circa 3 ms con ingresso e uscita a 48 kHz)
+- Buffer dei dispositivi audio e, attraverso una rete, tempo di trasmissione
+
 - La v1 è stata eseguita dagli eseguibili distribuiti su Windows e Mac, e dai sorgenti su Linux. Su Windows, il modello della v1 è stato
   esportato in ONNX con la funzione di esportazione della v1 stessa (il .pth così com'è gira su CPU in 161.9 ms).
 - Il tempo della v1 è il tempo di andata e ritorno del suo endpoint HTTP di conversione, meno quello di andata e ritorno senza

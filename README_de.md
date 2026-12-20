@@ -59,6 +59,17 @@ Beide Versionen liefen auf demselben Rechner mit demselben Modell (v2, 40 kHz, m
 Wenn die Umwandlungszeit die Chunk-Länge (hier 80 ms) überschreitet, kann die Umwandlung nicht mit der Echtzeit Schritt halten. v1 auf
 der CPU und auf dem Mac überschreitet 80 ms.
 
+Dies ist die Zeit für die Verarbeitung eines Chunks (einschließlich HuBERT-Merkmalsextraktion, F0-Extraktion, Synthese,
+Crossfade und Abtastratenwandlung). Es ist nicht die Verzögerung, bis Sie die umgewandelte Stimme hören (die Latenz).
+Die Latenz ist diese Zeit plus Folgendes.
+
+- Warten, bis ein Chunk gefüllt ist: 0 bis zur Chunk-Länge (hier 0 bis 80 ms; der Anfang eines Chunks wartet am
+  längsten)
+- Zurückhalten des Endes der Ausgabe, das erst nach dem Crossfade mit dem nächsten Chunk feststeht: Länge von Crossfade
+  plus SOLA (standardmäßig 60 ms)
+- Verzögerung der Abtastratenwandlung (etwa 3 ms bei Ein- und Ausgabe mit 48 kHz)
+- Puffer der Audiogeräte und, über ein Netzwerk, die Übertragungszeit
+
 - v1 lief unter Windows und auf dem Mac mit den verteilten ausführbaren Dateien, unter Linux aus dem Quellcode. Unter Windows wurde das
   v1-Modell mit der Exportfunktion von v1 nach ONNX exportiert (die unveränderte .pth läuft auf der CPU in 161.9 ms).
 - Die v1-Zeit ist die Umlaufzeit des HTTP-Endpunkts für die Umwandlung abzüglich der Umlaufzeit ohne Umwandlung. Die v3-Zeit wird vom

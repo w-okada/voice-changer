@@ -59,6 +59,16 @@ Kedua-dua versi dijalankan pada mesin yang sama dengan model yang sama (v2, 40 k
 Apabila masa penukaran melebihi panjang cebisan (80 ms di sini), penukaran tidak dapat mengikuti masa nyata. v1 pada CPU dan pada Mac
 melebihi 80 ms.
 
+Ini ialah masa untuk memproses satu cebisan (termasuk pengekstrakan ciri HuBERT, pengekstrakan F0, sintesis, pudar
+silang dan penukaran kadar sampel). Ini bukan lengah sebelum anda mendengar suara yang telah ditukar (kependaman).
+Kependaman ialah masa ini ditambah dengan perkara berikut.
+
+- Menunggu cebisan terisi: 0 hingga panjang cebisan (0 hingga 80 ms di sini; bunyi di awal cebisan menunggu paling lama)
+- Menahan hujung output, yang belum muktamad sehingga dipudar silang dengan cebisan seterusnya: panjang pudar silang
+  ditambah SOLA (60 ms secara lalai)
+- Lengah penukaran kadar sampel (kira-kira 3 ms dengan input dan output 48 kHz)
+- Penimbal peranti audio dan, melalui rangkaian, masa penghantaran
+
 - v1 dijalankan daripada fail boleh laku yang diedarkan pada Windows dan Mac, dan daripada kod sumber pada Linux. Pada Windows, model v1
   dieksport ke ONNX dengan fungsi eksport v1 sendiri (.pth tanpa diubah berjalan pada CPU dalam 161.9 ms).
 - Masa v1 ialah masa pergi balik titik akhir penukaran HTTP ditolak masa pergi balik tanpa penukaran. Masa v3 diukur oleh

@@ -59,6 +59,17 @@ Utraque editio in eodem computatro eodemque exemplari (v2, 40 kHz, cum F0) cucur
 Cum tempus conversionis longitudinem segmenti (hic 80 ms) excedit, conversio tempus verum sequi non potest. v1 in CPU et in Mac
 80 ms excedit.
 
+Hoc est tempus unius segmenti tractandi (continet extractionem proprietatum per HuBERT, extractionem F0, synthesin,
+transitum mixtum et conversionem frequentiae exemplorum). Non est mora qua vox conversa serius auditur. Mora est hoc
+tempus additis his.
+
+- Exspectatio dum segmentum impletur: a 0 ad longitudinem segmenti (hic a 0 ad 80 ms; initium segmenti diutissime
+  exspectat)
+- Retentio finis exitus, qui non est certus donec cum segmento sequenti misceatur: longitudo transitus mixti et SOLA
+  (60 ms nisi mutatur)
+- Mora conversionis frequentiae exemplorum (circiter 3 ms cum initu et exitu 48 kHz)
+- Receptacula instrumentorum soni et, per rete, tempus transmissionis
+
 - v1 in Windows et Mac ex fasciculis exsecutabilibus distributis cucurrit, in Linux ex fonte. In Windows exemplar v1 in ONNX
   exportatum est ipsius v1 functione exportandi (.pth non mutatum in CPU 161.9 ms poscit).
 - Tempus v1 est iter et reditus per aditum HTTP conversionis, dempto itinere et reditu sine conversione. Tempus v3 servus
