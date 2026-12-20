@@ -1,0 +1,38 @@
+[package]
+name = "vcclient-server"
+version = "3.0.0"
+edition = "2024"
+publish = false
+description = "Voice changer server: server-core with a REST + WebSocket front (no GUI)"
+license = "MIT"
+
+# 独立した crate (workspace には参加しない)。
+[workspace]
+
+[features]
+# エンジンに組み込む GPU バックエンド。macOS: --features metal、Windows: --features directml (Linux の TensorRT は実行時に読み込む)。
+metal = ["server-core/metal"]
+directml = ["server-core/directml"]
+
+[dependencies]
+server-core = { path = "../server-core" }
+axum = { version = "0.7", default-features = false, features = ["http1", "json", "query", "tokio", "ws"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "signal", "fs", "io-util", "process"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# アップロードの本文を少しずつ受けてファイルへ書くため (Stream の next)
+futures-util = { version = "0.3", default-features = false }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
+axum-server = { version = "0.7.2", default-features = false, features = ["tls-rustls-no-provider"] }
+
+[dev-dependencies]
+sha2 = "0.10"
+rvcn = { path = "../../crates/rvcn" }
+tokio-tungstenite = "0.24"
+futures-util = "0.3"
+hound = "3.5"
+
+[profile.release]
+opt-level = 3
+debug = 1

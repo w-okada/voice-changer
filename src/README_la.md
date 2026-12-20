@@ -1,0 +1,195 @@
+# Realtime Voice Changer Client (VCClient) v3
+
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+
+Programma quod vocem ope AI statim convertit. Propria machina inferendi currit, sine Python et sine PyTorch, et
+quaeque sarcina depromenda circiter 10 MB est. Sola CPU currit; cum GPU mora brevior est.
+
+v3 ex integro rescripta est. Cum optionibus, datis et API editionis v2 priorumque non congruit.
+
+## Facultates
+
+- Vocem microphoni statim convertere et ad megaphona vel ad instrumentum sonorum virtuale mittere
+- Plura exemplaria vocis inscribere et inter ea mutare (tonus ceteraeque optiones pro quoque exemplari servantur)
+- Quaestio in indice (colorem vocis ad data institutionis admovet) et tutela sonorum sine voce
+- Ex navigatro alterius computatri vel telephoni uti (microphono et megaphonis illius navigatri convertit)
+- Ex aliis applicationibus per API REST et WebSocket regere
+- Exemplaria specimina ex pagina arcessere
+- 13 linguae, species clara et obscura
+
+### Exemplaria quae sustinentur
+
+| Res | Quid sustineatur |
+|---|---|
+| Editio RVC | v2 (v1 non sustinetur) |
+| F0 (tonus) | cum / sine |
+| Frequentia exemplorum | 32 kHz / 40 kHz / 48 kHz |
+| Extractor proprietatum | `hubert_base` officialis RVC (ContentVec) |
+| Aestimator toni | RMVPE |
+| Index | faiss IVF Flat (fasciculus `.index` quem RVC scribit) |
+
+Exemplaria alio extractore proprietatum instituta, velut HuBERT Iaponico, adhiberi non possunt.
+
+### Systemata et machinae computandi
+
+| OS | Machinae computandi | Requisita |
+|---|---|---|
+| Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML GPU requirit quae Direct3D 12 sustinet (cuiusvis fabricatoris) |
+| macOS 14 vel recentior | Metal | Apple silicon |
+| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 vel recentior, ALSA. TensorRT GPU NVIDIA et agitatorem eius requirit |
+
+Fenestra in Windows WebView2 runtime requirit (in Windows 11 inest), in Linux WebKitGTK 4.1.
+Neutrum requiritur cum servum solum incipis et navigatro uteris.
+
+## Celeritas conversionis (cum v1 comparata)
+
+Tempus unius conversionis (segmenta 80 ms, RMVPE ad F0, sine indice). Numeri sunt valores mediani; in parenthesi centilis 99.
+Utraque editio in eodem computatro eodemque exemplari (v2, 40 kHz, cum F0) cucurrit. v1 est ultima editio seriei 1.5.3.
+
+![Tempus conversionis v1 et v3](docs/speed-v1-v3.en.svg)
+
+| Computatrum | Configuratio | v1 | v3 | Acceleratio |
+|---|---|---:|---:|---:|
+| Linux: Core i9-14900KF (4 nucleis affixum) + RTX 4090 | GPU | 35.1 ms (39.8) — CUDA, fp16 | 8.2 ms (9.6) — TensorRT, fp16 | 4.3x |
+| | CPU | 152.9 ms (206.8) | 43.4 ms (51.6) | 3.5x |
+| Windows: Ryzen 9 7900X + Radeon RX 7900 XTX | GPU | 54.6 ms (73.8) — ONNX, DirectML | 11.2 ms (12.4) — DirectML | 4.9x |
+| | CPU | 110.0 ms (159.9) — ONNX | 30.1 ms (32.1) | 3.7x |
+| Mac: MacBook Air (M1) | GPU | 291.9 ms (305.6) | 42.5 ms (46.6) — Metal | 6.9x |
+
+Cum tempus conversionis longitudinem segmenti (hic 80 ms) excedit, conversio tempus verum sequi non potest. v1 in CPU et in Mac
+80 ms excedit.
+
+- v1 in Windows et Mac ex fasciculis exsecutabilibus distributis cucurrit, in Linux ex fonte. In Windows exemplar v1 in ONNX
+  exportatum est ipsius v1 functione exportandi (.pth non mutatum in CPU 161.9 ms poscit).
+- Tempus v1 est iter et reditus per aditum HTTP conversionis, dempto itinere et reditu sine conversione. Tempus v3 servus
+  ipse metitur.
+- Quaeque condicio semel per 30 secunda mensa est. In Linux v3 cum TensorRT fp32 21.1 ms (21.8) poscit.
+- Tempora a computatro, exemplari et optionibus pendent.
+
+### Magnitudo sarcinae
+
+Magnitudo fasciculi quem depromis. Pro v1 hae sunt sarcinae in mensura supra scripta adhibitae.
+
+| OS | v1 | v3 |
+|---|---:|---:|
+| Windows | 3,193 MB | 10.9 MB |
+| Mac | 808 MB | 6.8 MB |
+| Linux | (sarcina nulla; ex fonte currit) | 8.4 MB |
+
+Utraque editio praeterea exemplaria communia ad conversionem necessaria primo initio depromit (circiter 360 MB pro v3).
+
+## Usus
+
+### 1. Deprome et incipe
+
+Sarcinam systemati tuo aptam ex [Releases](https://github.com/w-okada/voice-changer/releases) deprome et explica.
+
+| OS | Cum fenestra | Servus solus |
+|---|---|---|
+| Windows | bis preme `vcclient-app.exe` | `vcclient-server.exe` |
+| macOS | bis preme `VCClient.app` | `VCClient.app/Contents/MacOS/vcclient-server --port 18888` |
+| Linux | `./vcclient-app` | `./vcclient-server` |
+
+Cum servum solum incipis, aperi `http://127.0.0.1:18888/` in navigatro. Si portus 18888 in usu est, servus
+proximum portum vacuum sumit; inscriptio initio ostenditur.
+
+Applicatio signo codicis non munita est.
+
+- Windows: si SmartScreen monitum ostendit, elige "More info" → "Run anyway".
+- macOS: prima vice `VCClient.app` dextra bulla preme → "Open". Si ne sic quidem aperitur, exsequere
+  `xattr -dr com.apple.quarantine VCClient.app`.
+
+### 2. Primum initium
+
+Exemplaria communia ad conversionem necessaria (HuBERT et RMVPE, circiter 360 MB in summa) primo initio ex Hugging Face
+depromuntur. Progressus in pagina ostenditur.
+
+Nullum exemplar vocis inest. Alterutro modo unum para:
+
+- **Exemplar mitte**: fasciculum `.pth` RVC v2 inscribe. Fasciculum `.index` et imaginem iconis simul addere potes.
+- **Specimina arcessere**: exemplaria specimina arcessenda elige. Unicuique condiciones usus sunt; eas lege antequam voce utaris.
+
+### 3. Converte
+
+1. Exemplar vocis elige tessellam eius premendo.
+2. Microphonum et megaphona elige in «Optiones soni» tabellae «Initus / exitus».
+3. Preme «Incipe».
+
+| Optio | Significatio |
+|---|---|
+| Mutatio toni | Vocem per semitonia tollit vel deprimit |
+| Ratio indicis | Quam valde color vocis ad data institutionis admoveatur. 0 quaestionem tollit |
+| Tutela | Quam valde soni sine voce (consonantes, spiritus) a quaestione defendantur. 0.5 eam tollit |
+| Longitudo segmenti | Longitudo quae una vice convertitur. Brevior moram minuit et onus auget |
+| Longitudo contextus | Quantum soni praecedentis conversio respiciat. Longior stabilior est et onus auget |
+
+Optiones singulorum exemplarium, cum eas mutas, in exemplari electo servantur. Conversio sine interruptione sequitur,
+dum tempus tractationis in «Efficacia» infra longitudinem segmenti manet.
+
+### GPU adhibere
+
+Machinam computandi elige in «Plures optiones» → «Optiones provectae». Eae tantum ostenduntur quas sarcina deprompta sustinet.
+
+- **Windows (DirectML)** et **macOS (Metal)** nulla alia praeparatione egent.
+- **Linux (TensorRT)** agitatorem NVIDIA et bibliothecas NVIDIA TensorRT-RTX et CUDA runtime requirit, quae
+  in sarcina non continentur. Preme bullam arcessendi in parte machinae computandi in «Optiones provectae», ut eae
+  ex distributione NVIDIA arcessantur et in capsa datorum ponantur (circiter 90 MB arcessenda, circiter 210 MB in disco).
+  Eas arcessendo licentiis NVIDIA assentiris; nexus ad licentias iuxta bullam sunt.
+
+Optione mutata machina pro GPU reficitur, quod pauca secunda poscere potest.
+
+### Ex navigatro alterius instrumenti uti
+
+Modum tabellae «Initus / exitus» in «Rete» pone, ut microphono et megaphonis eius navigatri convertatur
+quod paginam ostendit. Ut ex alio instrumento aperias, servum sic incipe et aperi
+`https://<inscriptio IP huius computatri>:18888/`.
+
+```
+vcclient-server --listen 0.0.0.0 --allow-lan --https
+```
+
+Navigatrum HTTPS requirit ut microphono utatur. Testimonium a se ipso signatum est; itaque navigatrum monitum ostendit.
+In rete cui non confidis, verba secreta per `--token` adde.
+
+## Ubi data servantur
+
+| OS | Locus |
+|---|---|
+| Windows | `%APPDATA%\vcclient` |
+| macOS | `~/Library/Application Support/vcclient` |
+| Linux | `~/.local/share/vcclient` |
+
+Continet exemplaria, optiones, exemplaria communia, thesauros GPU et acta. Utere `--data-dir` ut locum mutes.
+«Plures optiones» → «Data administrare» usum ostendit et data restituere potest.
+
+## API
+
+Quidquid pagina facit, per API REST praesto est, et sonus per WebSocket mitti et accipi potest.
+
+- Descriptio REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
+- C API machinae conversionis (core API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
+- Optiones servi: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+
+## Structura
+
+| Capsa | Contenta |
+|---|---|
+| `engines/rvc` | Machina inferendi (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `crates/rvcn` | Involucrum Rust machinae |
+| `apps/server-core` | Repositorium exemplarium, optiones, via soni, filum conversionis |
+| `apps/vcclient-server` | Servus REST + WebSocket |
+| `apps/gui` | Pagina (TypeScript + React) et fenestra (Tauri) |
+
+Praecepta aedificandi in README cuiusque capsae sunt.
+
+## Licentia
+
+Hoc programma sub MIT License editur ([LICENSE](../LICENSE)). Licentiae programmatum inclusorum
+ostenduntur in «Plures optiones» → «De licentiis» in pagina et in `THIRD-PARTY-LICENSES.txt` sarcinae.
+
+Unicuique exemplari vocis condiciones usus sunt ab auctore eius statutae. Eas serva cum exemplari uteris et cum
+sonum conversum publicas. Noli voce alterius sine eius consensu uti ut eum simules vel ut homines fallas.
+
+## Adiuvare
+
+Si opus adiuvare vis: [Buy Me a Coffee](https://www.buymeacoffee.com/wokad).

@@ -1,0 +1,7 @@
+{
+  "name": "NVIDIA TensorRT for RTX (Linux, downloaded on request, not bundled)",
+  "version": "1.7.1.116",
+  "license": "NVIDIA Software License Agreement (proprietary)",
+  "url": "https://pypi.org/project/tensorrt-rtx-cu12-libs/1.7.1.116/",
+  "text": "nvidia-tensorrt-rtx.txt"
+}

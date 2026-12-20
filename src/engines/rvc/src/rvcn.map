@@ -1,0 +1,4 @@
+RVCN_1 {
+  global: rvcn_*;
+  local: *;
+};

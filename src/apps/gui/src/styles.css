@@ -1,0 +1,901 @@
+/* 見た目の方針: 中立色のカード + 細い枠線、アクセント色なし、文字だけのボタン、OS 標準の部品 (select / range / meter / details)。 */
+:root {
+  --app-background: #f7f8fa;
+  --app-foreground: #172033;
+  --app-surface: #ffffff;
+  --app-muted: #edf0f5;
+  --app-outline: #c7ced9;
+  --app-danger: #b91c1c;
+  --app-ok: #059669;
+  --app-warn: #d97706;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --app-background: #111827;
+  --app-foreground: #e5e7eb;
+  --app-surface: #182235;
+  --app-muted: #263247;
+  --app-outline: #40506a;
+  --app-danger: #f87171;
+  --app-ok: #34d399;
+  --app-warn: #fbbf24;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--app-background);
+  color: var(--app-foreground);
+  font-family:
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    "Hiragino Sans",
+    "Noto Sans CJK JP",
+    "Noto Sans JP",
+    "Yu Gothic UI",
+    Meiryo,
+    sans-serif;
+  font-size: 16px;
+  line-height: 1.5;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: 18px;
+  font-weight: 600;
+}
+h2 {
+  font-size: 18px;
+  font-weight: 600;
+}
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+.muted {
+  opacity: 0.75;
+  font-size: 14px;
+}
+.small {
+  font-size: 12px;
+}
+.num {
+  font-variant-numeric: tabular-nums;
+}
+.danger {
+  color: var(--app-danger);
+}
+
+/* ---- 部品 */
+button,
+select,
+input[type="text"],
+input[type="number"],
+textarea {
+  font: inherit;
+  font-size: 14px;
+  color: inherit;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--app-outline);
+  border-radius: 6px;
+  background: transparent;
+  transition: background-color 0.2s;
+}
+textarea {
+  padding: 10px 16px;
+  min-height: 72px;
+  resize: vertical;
+}
+select,
+input[type="text"],
+input[type="number"],
+textarea {
+  background: var(--app-surface);
+  padding: 0 12px;
+  max-width: 100%;
+}
+/* ボタンの文字は枠からはみ出させない: 幅が足りなければ折り返し、常に中央に置く
+   (狭い列に入ったボタンや、文字幅の広いフォントの環境でも、文字が切れないように)。 */
+button {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+  padding: 4px 14px;
+  max-width: 100%;
+  min-width: 0;
+}
+button:hover:not(:disabled),
+button[data-active="true"] {
+  background: var(--app-muted);
+}
+button[data-active="true"] {
+  font-weight: 600;
+}
+button:disabled,
+select:disabled,
+input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+button.mini {
+  flex: none;
+  min-height: 24px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+button.danger {
+  border-color: var(--app-danger);
+}
+button.primary {
+  min-width: 112px;
+  font-weight: 600;
+}
+:focus-visible {
+  outline: 2px solid var(--app-foreground);
+  outline-offset: 2px;
+}
+input[type="range"] {
+  width: 100%;
+  min-height: 34px;
+  margin: 0;
+  accent-color: currentColor;
+}
+input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: currentColor;
+}
+meter {
+  width: 100%;
+  height: 20px;
+}
+
+/* ---- 枠組み */
+.header {
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-outline);
+}
+.header-inner,
+.main {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 8px 20px;
+}
+.header-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-top: 14px;
+  padding-bottom: 32px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.row.tight {
+  gap: 6px;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+}
+.row.between {
+  justify-content: space-between;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.stack.tight {
+  gap: 8px;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(18rem, 0.8fr) 1.2fr;
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  /* 1 列のときは、選択中のモデルの画像を小さく横に置く */
+  .portrait-card {
+    flex-direction: row;
+    align-items: center;
+  }
+  .portrait-card > .portrait {
+    width: 160px;
+    flex: none;
+  }
+}
+.card {
+  background: var(--app-surface);
+  border: 1px solid var(--app-outline);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+details.card > .stack {
+  margin-top: 20px;
+}
+details.card > summary {
+  cursor: pointer;
+  font-size: 18px;
+  font-weight: 600;
+  min-height: 28px;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+  background: var(--app-danger);
+}
+.dot[data-state="ok"] {
+  background: var(--app-ok);
+}
+.dot[data-state="idle"] {
+  background: var(--app-outline);
+}
+.dot[data-state="wait"] {
+  background: var(--app-warn);
+}
+.pill {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--app-muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.notice {
+  border: 1px solid color-mix(in srgb, var(--app-warn) 50%, transparent);
+  background: color-mix(in srgb, var(--app-warn) 10%, transparent);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+}
+.notice.error {
+  border-color: color-mix(in srgb, var(--app-danger) 50%, transparent);
+  background: color-mix(in srgb, var(--app-danger) 10%, transparent);
+}
+
+/* ---- モデルの一覧 */
+.slots {
+  display: grid;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 12px;
+}
+@media (max-width: 960px) {
+  .slots {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 520px) {
+  .slots {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+  background: var(--app-background);
+  text-align: left;
+  white-space: normal;
+  min-width: 0;
+}
+.slot-name {
+  font-size: 14px;
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.slot[data-active="true"] .slot-name {
+  font-weight: 600;
+}
+.portrait {
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  border-radius: 6px;
+  object-fit: cover;
+  display: block;
+  background: var(--app-muted);
+}
+.portrait.square {
+  aspect-ratio: 1;
+  border-radius: 12px;
+}
+.portrait.empty {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  opacity: 0.75;
+}
+.badges {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+/* ---- 数値のタイル */
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.metric {
+  background: var(--app-muted);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+.metric .label {
+  font-size: 12px;
+  opacity: 0.75;
+}
+.metric .value {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.level {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 12px;
+  align-items: center;
+  font-size: 14px;
+}
+.level meter {
+  grid-column: 1 / -1;
+}
+
+/* ---- スライダー */
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+}
+.field .head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.field[data-disabled="true"] {
+  opacity: 0.6;
+}
+.segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  font-size: 14px;
+}
+progress {
+  width: 100%;
+  height: 8px;
+}
+
+/* ---- ダイアログ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  background: rgb(0 0 0 / 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 10;
+}
+.dialog {
+  width: 100%;
+  max-width: 720px;
+  background: var(--app-background);
+  border: 1px solid var(--app-outline);
+  border-radius: 12px;
+  box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.4);
+  /* 中身が増えてもダイアログは画面に収め、中身のほうをスクロールさせる */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
+}
+.dialog.wide {
+  max-width: 1024px;
+  /* 一覧を持つダイアログは大きさを固定する (行が増えても伸びない) */
+  height: 80vh;
+}
+.dialog-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--app-outline);
+}
+.dialog-body {
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+.dialog-body > * {
+  flex-shrink: 0;
+}
+/* 大きさを固定したダイアログは、スクロールバーを常に見せる */
+.dialog.wide .dialog-body {
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
+}
+.edit-row {
+  display: grid;
+  /* 左の列は、中のボタン (「アイコンを変更」など) の幅に合わせる (最小 96px) */
+  grid-template-columns: minmax(96px, max-content) minmax(0, 1fr);
+  gap: 16px;
+  padding: 16px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-outline);
+  border-radius: 8px;
+}
+.edit-row .portrait {
+  width: 96px;
+  align-self: center;
+}
+@media (max-width: 520px) {
+  .edit-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+dl.info {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 24px;
+  margin: 0;
+  font-size: 14px;
+}
+dl.info dt {
+  opacity: 0.75;
+}
+dl.info dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---- 通知 */
+.toasts {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 384px;
+  z-index: 20;
+}
+.toast {
+  background: var(--app-surface);
+  border: 1px solid var(--app-danger);
+  border-radius: 8px;
+  padding: 12px 16px;
+  font-size: 14px;
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2);
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  overflow-wrap: anywhere;
+}
+.toast button {
+  min-height: 0;
+  flex: none;
+  padding: 0;
+  border: 0;
+  text-decoration: underline;
+}
+
+/* ---- 推定の遅延 (内訳) と負荷 */
+details.breakdown > summary {
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+}
+details.breakdown[open] > summary {
+  margin-bottom: 8px;
+}
+details.breakdown .info {
+  grid-template-columns: 1fr max-content;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+}
+.metric meter {
+  height: 10px;
+  margin-top: 4px;
+}
+.metric .label[data-level="high"],
+.metric .label[data-level="over"] {
+  opacity: 1;
+  font-weight: 600;
+}
+.metric .label[data-level="over"] {
+  color: var(--app-danger);
+}
+details.notice > summary {
+  cursor: pointer;
+}
+
+/* ---- ツールチップ (マウス / フォーカス / 押したとき) */
+.tip-host {
+  position: relative;
+  cursor: help;
+}
+.tip {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 6px);
+  left: 0;
+  width: max-content;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 10px 12px;
+  border: 1px solid var(--app-outline);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--app-foreground);
+  box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.2);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  text-align: left;
+  opacity: 1;
+}
+.tip[data-align="end"] {
+  left: auto;
+  right: 0;
+}
+.tip-host:hover > .tip,
+.tip-host:focus-visible > .tip,
+.tip-host[data-pinned="true"] > .tip {
+  display: block;
+}
+.tip .info {
+  grid-template-columns: 1fr max-content;
+  gap: 2px 16px;
+  font-size: 12px;
+}
+.tip p {
+  margin-top: 6px;
+  opacity: 0.75;
+}
+@media (max-width: 520px) {
+  .metrics {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---- 入力 / 出力カードの、表示だけのデバイス欄 */
+.device-lines {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 6px 16px;
+}
+.device-lines > h3 {
+  grid-column: 1 / -1;
+}
+.device-line {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
+  font-size: 14px;
+}
+.device-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.device-line[data-error="true"] .device-name {
+  color: var(--app-danger);
+}
+
+/* ---- 整列する行: ラベル | 操作 (スライダーなど) | 数値。列の位置はグループ内でそろう */
+.rows-box {
+  container-type: inline-size;
+}
+.rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 6px 14px;
+  font-size: 14px;
+}
+.row3 {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  min-height: 36px;
+}
+.row3[data-disabled="true"] > :not(.row-label),
+.row3[data-disabled="true"] > .row-label > span:first-child {
+  opacity: 0.55;
+}
+.row-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.row-control {
+  grid-column: 2;
+  min-width: 0;
+  width: 100%;
+}
+.row-control > select {
+  width: 100%;
+}
+.row-value {
+  grid-column: 3;
+  min-width: 5ch;
+  text-align: right;
+}
+.row-mark > span {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: 11px;
+  line-height: 1;
+  opacity: 0.6;
+}
+.row-mark > span[data-flash="true"] {
+  opacity: 1;
+  color: var(--app-ok);
+}
+.row-mark > .tip {
+  white-space: normal;
+}
+/* 狭いとき (スライダーが短くなりすぎる幅): ラベル + 数値 / スライダー の 2 段 */
+@container (max-width: 25em) {
+  .rows {
+    grid-template-columns: minmax(0, 1fr) max-content;
+    gap: 10px 14px;
+  }
+  .row3 {
+    row-gap: 2px;
+  }
+  .row-label {
+    grid-column: 1;
+    grid-row: 1;
+    white-space: normal;
+  }
+  .row-value {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .row-control {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+/* ---- データ: チェックボックス | 区分 | 使用量 の行 (列をそろえる) */
+.pick-rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content;
+  gap: 4px 12px;
+  font-size: 14px;
+}
+.pick-row {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  min-height: 40px;
+}
+.pick-row[data-disabled="true"] > span:not(.row-label),
+.pick-row[data-disabled="true"] > .row-label > span:first-child {
+  opacity: 0.55;
+}
+.pick-row .row-label {
+  white-space: normal;
+}
+.pick-row > .num {
+  text-align: right;
+}
+/* ---- ログ */
+.log-box {
+  margin: 0;
+  height: min(52vh, 480px);
+  overflow: auto;
+  padding: 10px 12px;
+  border: 1px solid var(--app-outline);
+  border-radius: 8px;
+  background: var(--app-surface);
+  font-family: ui-monospace, "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+}
+.log-box [data-level="error"] {
+  color: var(--app-danger);
+}
+.log-box [data-level="warn"] {
+  color: var(--app-warn);
+}
+
+/* 入力 / 出力カード: 「モード」の見出しと切り替えボタンを 1 行に */
+.mode-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.mode-label {
+  flex: none;
+  font-weight: 600;
+}
+.mode-row .segmented {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* ---- モデルの編集: 並べ替え (つまみ + ボタン)。行の上に 1 段 */
+.edit-row .reorder {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.edit-row .reorder button {
+  min-height: 32px;
+  padding: 2px 10px;
+  font-size: 13px;
+}
+.drag-handle {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 32px;
+  border: 1px solid var(--app-outline);
+  border-radius: 6px;
+  cursor: grab;
+  user-select: none;
+  font-size: 18px;
+  line-height: 1;
+}
+.edit-row[data-dragging="true"] {
+  opacity: 0.5;
+}
+.edit-row[data-drop="before"] {
+  box-shadow: 0 -4px 0 0 var(--app-ok);
+}
+.edit-row[data-drop="after"] {
+  box-shadow: 0 4px 0 0 var(--app-ok);
+}
+/* ---- ヘッダのリンク */
+.header-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  font-size: 14px;
+}
+
+/* ---- サンプルモデルの案内 */
+.sample-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 12px;
+}
+.sample {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid var(--app-outline);
+  border-radius: 8px;
+  background: var(--app-surface);
+}
+.sample-icon {
+  width: 96px;
+  aspect-ratio: 1;
+  border-radius: 12px;
+  object-fit: cover;
+  display: block;
+  background: var(--app-muted);
+}
+
+/* ---- ライセンス情報 */
+.licenses {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--app-outline);
+  border-radius: 8px;
+}
+.licenses > details {
+  padding: 6px 10px;
+}
+.licenses > details + details {
+  border-top: 1px solid var(--app-outline);
+}
+.licenses summary {
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+.licenses pre {
+  margin-top: 8px;
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.license-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 6px 10px;
+  flex-wrap: wrap;
+}
+.license-line + .license-line {
+  border-top: 1px solid var(--app-outline);
+}
+.version {
+  font-size: 12px;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 起動時の案内 */
+.welcome-list {
+  margin: 0;
+  padding-left: 1.4em;
+}
+.welcome-list li + li {
+  margin-top: 4px;
+}
+.welcome-support {
+  font-weight: 600;
+}
+.welcome-start {
+  justify-content: center;
+  margin-top: 8px;
+}

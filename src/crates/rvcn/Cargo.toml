@@ -1,0 +1,20 @@
+[package]
+name = "rvcn"
+version = "3.0.0"
+edition = "2024"
+publish = false
+description = "Safe Rust wrapper of the rvc-native C API (src/engines/rvc): RVC v2 realtime voice conversion on CPU / TensorRT / DirectML / Metal"
+license = "MIT"
+links = "rvcn"
+
+# 独立した crate (workspace には参加しない)。apps/ からは path 依存で使う。
+[workspace]
+
+[features]
+# エンジンに組み込む GPU バックエンド (ビルド時に決まる)。TensorRT は別の共有ライブラリ (librvcn_trt.so) を
+# 実行時に読み込むので feature は無い。
+metal = []      # macOS のみ
+directml = []   # Windows のみ
+
+[build-dependencies]
+cc = "1"

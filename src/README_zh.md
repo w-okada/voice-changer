@@ -1,0 +1,195 @@
+# Realtime Voice Changer Client (VCClient) v3
+
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+
+使用 AI 的实时变声器。它运行在自研的推理引擎上，不需要 Python 或 PyTorch，
+每个下载包约 10 MB。仅用 CPU 即可运行，使用 GPU 时延迟更低。
+
+v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼容。
+
+## 功能
+
+- 实时转换麦克风的声音，并输出到扬声器或虚拟音频设备
+- 注册多个语音模型并在它们之间切换 (音高等设置按模型保存)
+- 索引检索 (使音色更接近训练数据) 和清音保护
+- 从另一台 PC 或手机的浏览器使用 (用该浏览器的麦克风和扬声器进行转换)
+- 通过 REST 和 WebSocket API 由其他应用程序控制
+- 在界面上下载示例语音模型
+- 13 种语言，浅色和深色主题
+
+### 支持的模型
+
+| 项目 | 支持情况 |
+|---|---|
+| RVC 版本 | v2 (不支持 v1) |
+| F0 (音高) | 有 / 无 |
+| 采样率 | 32 kHz / 40 kHz / 48 kHz |
+| 特征提取器 | RVC 官方的 `hubert_base` (ContentVec) |
+| 音高估计器 | RMVPE |
+| 索引 | faiss IVF Flat (RVC 输出的 `.index` 文件) |
+
+使用其他特征提取器 (例如日语 HuBERT) 训练的模型无法使用。
+
+### 平台与后端
+
+| OS | 后端 | 要求 |
+|---|---|---|
+| Windows 10 / 11 (x64) | CPU、DirectML | AVX2。DirectML 需要支持 Direct3D 12 的 GPU (不限厂商) |
+| macOS 14 或更高版本 | Metal | Apple 芯片 |
+| Linux (x86-64) | CPU、TensorRT | AVX2、glibc 2.39 或更高版本、ALSA。TensorRT 需要 NVIDIA GPU 和驱动程序 |
+
+显示窗口时，Windows 上需要 WebView2 运行时 (Windows 11 已自带)，Linux 上需要 WebKitGTK 4.1。
+只启动服务器并通过浏览器使用时，两者都不需要。
+
+## 转换速度 (与 v1 比较)
+
+一次转换 (分块 80 ms，F0 使用 RMVPE，无索引) 所需的时间。数值为中位数，括号内为第 99 百分位数。
+两个版本在同一台机器上使用同一个模型 (v2、40 kHz、有 F0) 测量。v1 为 1.5.3 系列的最后一个版本。
+
+![v1 与 v3 的转换时间](docs/speed-v1-v3.en.svg)
+
+| 机器 | 配置 | v1 | v3 | 提速 |
+|---|---|---:|---:|---:|
+| Linux: Core i9-14900KF (固定为 4 核) + RTX 4090 | GPU | 35.1 ms (39.8) — CUDA、fp16 | 8.2 ms (9.6) — TensorRT、fp16 | 4.3x |
+| | CPU | 152.9 ms (206.8) | 43.4 ms (51.6) | 3.5x |
+| Windows: Ryzen 9 7900X + Radeon RX 7900 XTX | GPU | 54.6 ms (73.8) — ONNX、DirectML | 11.2 ms (12.4) — DirectML | 4.9x |
+| | CPU | 110.0 ms (159.9) — ONNX | 30.1 ms (32.1) | 3.7x |
+| Mac: MacBook Air (M1) | GPU | 291.9 ms (305.6) | 42.5 ms (46.6) — Metal | 6.9x |
+
+转换时间超过分块长度 (此处为 80 ms) 时，转换就跟不上实时。v1 在 CPU 上和在 Mac 上
+都超过了 80 ms。
+
+- v1 在 Windows 和 Mac 上使用发布的可执行文件运行，在 Linux 上从源码运行。在 Windows 上，v1 的模型是用 v1 自带的导出功能
+  导出为 ONNX 的 (直接使用 .pth 时，在 CPU 上为 161.9 ms)。
+- v1 的时间是其 HTTP 转换端点的往返时间减去不做转换时的往返时间。v3 的时间由服务器
+  自身测量。
+- 每个条件测量 1 次，时长 30 秒。在 Linux 上，v3 使用 TensorRT fp32 时为 21.1 ms (21.8)。
+- 时间因机器、模型和设置而异。
+
+### 下载大小
+
+需要下载的文件的大小。v1 为上述测量中使用的软件包。
+
+| OS | v1 | v3 |
+|---|---:|---:|
+| Windows | 3,193 MB | 10.9 MB |
+| Mac | 808 MB | 6.8 MB |
+| Linux | (无软件包，从源码运行) | 8.4 MB |
+
+此外，两个版本都会在首次启动时下载转换所需的共享模型 (v3 约 360 MB)。
+
+## 使用方法
+
+### 1. 下载并启动
+
+从 [Releases](https://github.com/w-okada/voice-changer/releases) 获取适用于您的 OS 的下载包并解压。
+
+| OS | 带窗口启动 | 仅启动服务器 |
+|---|---|---|
+| Windows | 双击 `vcclient-app.exe` | `vcclient-server.exe` |
+| macOS | 双击 `VCClient.app` | `VCClient.app/Contents/MacOS/vcclient-server --port 18888` |
+| Linux | `./vcclient-app` | `./vcclient-server` |
+
+仅启动服务器时，请在浏览器中打开 `http://127.0.0.1:18888/`。如果端口 18888 已被占用，服务器会
+使用下一个空闲端口；实际地址会在启动时显示。
+
+本应用程序没有代码签名。
+
+- Windows: 如果 SmartScreen 显示警告，请选择“更多信息”→“仍要运行”。
+- macOS: 首次启动时，右键单击 `VCClient.app` →“打开”。如果仍然无法打开，请运行
+  `xattr -dr com.apple.quarantine VCClient.app`。
+
+### 2. 首次启动
+
+转换所需的共享模型 (HuBERT 和 RMVPE，共约 360 MB) 会在首次启动时从 Hugging Face 下载。
+进度会显示在界面上。
+
+本软件不附带语音模型。请用以下任一方式准备：
+
+- **上传模型**: 注册 RVC v2 的 `.pth` 文件。可以同时添加 `.index` 文件和图标图片。
+- **获取示例**: 选择并下载示例语音模型。每个模型都有使用条款，使用声音前请务必阅读。
+
+### 3. 转换
+
+1. 点击语音模型的卡片来选择模型。
+2. 在“输入 / 输出”卡片的“音频设置”中选择麦克风和扬声器。
+3. 点击“开始”。
+
+| 设置 | 含义 |
+|---|---|
+| 音高偏移 | 以半音为单位升高或降低音高 |
+| 索引比率 | 使音色接近训练数据的强度。设为 0 时不使用检索 |
+| 保护 | 保护清音 (辅音、气息) 不受检索影响的强度。设为 0.5 时关闭 |
+| 分块长度 | 每次转换的长度。越短延迟越小，负载越高 |
+| 上下文长度 | 转换时参考的前面音频的长度。越长越稳定，负载也越高 |
+
+各模型的设置在更改时会保存到所选模型。只要“性能”中的处理时间保持在分块长度以内，
+转换就不会出现断音。
+
+### 使用 GPU
+
+在“更多选项”→“高级设置”中选择后端。只会列出该下载包支持的后端。
+
+- **Windows (DirectML)** 和 **macOS (Metal)** 无需额外准备。
+- **Linux (TensorRT)** 需要 NVIDIA 驱动程序以及 NVIDIA TensorRT-RTX 和 CUDA 运行时库，这些库
+  不包含在下载包中。点击“高级设置”的后端一栏中的下载按钮，即可从 NVIDIA 的发布源获取它们
+  并保存到数据文件夹 (下载约 90 MB，占用磁盘约 210 MB)。
+  下载即表示您同意 NVIDIA 的许可证；许可证的链接在按钮旁边。
+
+更改设置后会为 GPU 重新构建引擎，可能需要几秒钟。
+
+### 从其他设备的浏览器使用
+
+将“输入 / 输出”卡片的模式设为“网络”，即可用显示该界面的浏览器的麦克风和扬声器
+进行转换。要从其他设备打开，请按如下方式启动服务器，然后打开
+`https://<本机的 IP 地址>:18888/`。
+
+```
+vcclient-server --listen 0.0.0.0 --allow-lan --https
+```
+
+浏览器需要 HTTPS 才能使用麦克风。证书是自签名的，因此浏览器会显示警告。
+在不受信任的网络上，请用 `--token` 设置口令。
+
+## 数据存储位置
+
+| OS | 位置 |
+|---|---|
+| Windows | `%APPDATA%\vcclient` |
+| macOS | `~/Library/Application Support/vcclient` |
+| Linux | `~/.local/share/vcclient` |
+
+其中保存模型、设置、共享模型、GPU 缓存和日志。可用 `--data-dir` 更改位置。
+在“更多选项”→“数据管理”中可以查看占用空间并重置数据。
+
+## API
+
+界面上的所有操作都可以通过 REST API 完成，音频可以通过 WebSocket 收发。
+
+- REST / WebSocket 参考: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
+- 转换引擎的 C API (核心 API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
+- 服务器选项: `vcclient-server --help`、[apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+
+## 目录结构
+
+| 文件夹 | 内容 |
+|---|---|
+| `engines/rvc` | 推理引擎 (C++): CPU (AVX2 / NEON)、DirectML、TensorRT、Metal |
+| `crates/rvcn` | 引擎的 Rust 封装 |
+| `apps/server-core` | 模型存储、设置、音频路由、转换线程 |
+| `apps/vcclient-server` | REST + WebSocket 服务器 |
+| `apps/gui` | 界面 (TypeScript + React) 和窗口 (Tauri) |
+
+构建方法见各文件夹的 README。
+
+## 许可证
+
+本软件以 MIT 许可证发布 ([LICENSE](../LICENSE))。所包含软件的许可证可在
+界面的“更多选项”→“许可证信息”以及下载包中的 `THIRD-PARTY-LICENSES.txt` 中查看。
+
+每个语音模型都有其作者规定的使用条款。使用模型以及公开转换后的音频时，请遵守这些条款。
+请勿在未经本人同意的情况下，使用他人的声音来冒充本人或误导他人。
+
+## 支持
+
+如果您愿意支持开发: [Buy Me a Coffee](https://www.buymeacoffee.com/wokad)。

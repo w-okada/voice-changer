@@ -1,0 +1,7 @@
+{
+  "name": "LLVM runtime: libc++ / compiler-rt / libunwind (Windows)",
+  "version": "",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "url": "https://llvm.org/",
+  "text": "llvm-runtime.txt"
+}

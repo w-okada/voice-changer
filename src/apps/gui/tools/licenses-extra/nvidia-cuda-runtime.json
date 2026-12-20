@@ -1,0 +1,7 @@
+{
+  "name": "NVIDIA CUDA Runtime (Linux, downloaded on request, not bundled)",
+  "version": "12.9.79",
+  "license": "NVIDIA CUDA Toolkit EULA (proprietary)",
+  "url": "https://pypi.org/project/nvidia-cuda-runtime-cu12/12.9.79/",
+  "text": "nvidia-cuda-runtime.txt"
+}

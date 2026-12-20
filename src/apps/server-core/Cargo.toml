@@ -1,0 +1,53 @@
+[package]
+name = "server-core"
+version = "3.0.0"
+edition = "2024"
+publish = false
+description = "Server core of the voice changer (application layer on top of the rvcn core API): model store, settings, conversion thread, audio routes (device / stream port). No GUI, no network."
+license = "MIT"
+
+# 独立した crate (workspace には参加しない)。
+[workspace]
+
+[features]
+# エンジンに組み込む GPU バックエンド (src/crates/rvcn の同名の feature)。TensorRT は実行時に読み込むので feature は無い。
+metal = ["rvcn/metal"]        # macOS
+directml = ["rvcn/directml"]  # Windows
+
+[dependencies]
+rvcn = { path = "../../crates/rvcn" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+cpal = "0.18"
+ureq = { version = "2", default-features = false, features = ["tls", "native-certs"] }
+sha2 = "0.10"
+# GPU 用ライブラリの取得 (NVIDIA の wheel = zip からライブラリを取り出す)
+zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+alsa = "0.11"
+libc = "0.2"
+# Linux: 「共有」(PipeWire / PulseAudio 経由) の入出力に cpal の PulseAudio ホストを使う (純 Rust の実装で、システムのライブラリは要らない)
+cpal = { version = "0.18", features = ["pulseaudio"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+libc = "0.2"
+
+# Windows: cpal の音声スレッド (WASAPI) を MMCSS に登録する (cpal の realtime feature)。
+[target.'cfg(windows)'.dependencies]
+cpal = { version = "0.18", features = ["realtime"] }
+# WASAPI の排他モードの入出力 (cpal は共有モードだけ)。版は cpal が使っているものに合わせる (同じ crate を二重に持たない)。
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Media_Audio",
+    "Win32_Media_KernelStreaming",
+    "Win32_Media_Multimedia",
+    "Win32_Security",
+    "Win32_System_Com",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Threading",
+] }
+
+[profile.release]
+opt-level = 3
+debug = 1

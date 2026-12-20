@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 358" width="860" height="358" font-family="system-ui, -apple-system, 'Segoe UI', 'Hiragino Sans', 'Noto Sans CJK JP', 'Yu Gothic', sans-serif" font-size="12" role="img" aria-label="VCClient v1 と v3 の変換時間の比較">
+<title>VCClient v1 と v3 の変換時間の比較</title>
+<rect width="860" height="358" rx="8" fill="#ffffff"/>
+<text x="20" y="28" font-size="14" font-weight="600" fill="#191919">1 回の変換にかかる時間 (チャンク長 80 ms、中央値。短いほど速い)</text>
+<rect x="20" y="42" width="12" height="12" rx="2" fill="#257de0"/>
+<text x="38" y="52" fill="#666666">v1</text>
+<rect x="66" y="42" width="12" height="12" rx="2" fill="#f47230"/>
+<text x="84" y="52" fill="#666666">v3</text>
+<line x1="200.0" y1="78" x2="200.0" y2="324" stroke="#e6e6e6" stroke-width="1"/>
+<text x="200.0" y="340" text-anchor="middle" fill="#666666" font-size="11">0</text>
+<line x1="290.0" y1="78" x2="290.0" y2="324" stroke="#e6e6e6" stroke-width="1"/>
+<text x="290.0" y="340" text-anchor="middle" fill="#666666" font-size="11">50</text>
+<line x1="380.0" y1="78" x2="380.0" y2="324" stroke="#e6e6e6" stroke-width="1"/>
+<text x="380.0" y="340" text-anchor="middle" fill="#666666" font-size="11">100</text>
+<line x1="470.0" y1="78" x2="470.0" y2="324" stroke="#e6e6e6" stroke-width="1"/>
+<text x="470.0" y="340" text-anchor="middle" fill="#666666" font-size="11">150</text>
+<line x1="560.0" y1="78" x2="560.0" y2="324" stroke="#e6e6e6" stroke-width="1"/>
+<text x="560.0" y="340" text-anchor="middle" fill="#666666" font-size="11">200</text>
+<line x1="650.0" y1="78" x2="650.0" y2="324" stroke="#e6e6e6" stroke-width="1"/>
+<text x="650.0" y="340" text-anchor="middle" fill="#666666" font-size="11">250</text>
+<line x1="740.0" y1="78" x2="740.0" y2="324" stroke="#e6e6e6" stroke-width="1"/>
+<text x="740.0" y="340" text-anchor="middle" fill="#666666" font-size="11">300 ms</text>
+<line x1="344.0" y1="72" x2="344.0" y2="324" stroke="#666666" stroke-width="1" stroke-dasharray="4 3"/>
+<text x="350.0" y="70" fill="#666666" font-size="11">80 ms: これを超えると実時間で変換できない</text>
+<text x="188" y="96" text-anchor="end" font-weight="600" fill="#191919">Linux — GPU</text>
+<text x="188" y="111" text-anchor="end" font-size="11" fill="#666666">RTX 4090</text>
+<path d="M200,84 h59.2 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-59.2 z" fill="#257de0"/>
+<text x="269.2" y="95" fill="#666666" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">35.1 ms</text>
+<path d="M200,100 h10.8 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-10.8 z" fill="#f47230"/>
+<text x="220.8" y="111" fill="#191919" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><tspan font-weight="600">8.2 ms</tspan><tspan fill="#666666">  —  4.3 倍速い</tspan></text>
+<text x="188" y="146" text-anchor="end" font-weight="600" fill="#191919">Linux — CPU</text>
+<text x="188" y="161" text-anchor="end" font-size="11" fill="#666666">Core i9-14900KF (4 コア)</text>
+<path d="M200,134 h271.2 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-271.2 z" fill="#257de0"/>
+<text x="481.2" y="145" fill="#666666" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">152.9 ms</text>
+<path d="M200,150 h74.1 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-74.1 z" fill="#f47230"/>
+<text x="284.1" y="161" fill="#191919" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><tspan font-weight="600">43.4 ms</tspan><tspan fill="#666666">  —  3.5 倍速い</tspan></text>
+<text x="188" y="196" text-anchor="end" font-weight="600" fill="#191919">Windows — GPU</text>
+<text x="188" y="211" text-anchor="end" font-size="11" fill="#666666">Radeon RX 7900 XTX</text>
+<path d="M200,184 h94.3 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-94.3 z" fill="#257de0"/>
+<text x="304.3" y="195" fill="#666666" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">54.6 ms</text>
+<path d="M200,200 h16.2 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-16.2 z" fill="#f47230"/>
+<text x="226.2" y="211" fill="#191919" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><tspan font-weight="600">11.2 ms</tspan><tspan fill="#666666">  —  4.9 倍速い</tspan></text>
+<text x="188" y="246" text-anchor="end" font-weight="600" fill="#191919">Windows — CPU</text>
+<text x="188" y="261" text-anchor="end" font-size="11" fill="#666666">Ryzen 9 7900X</text>
+<path d="M200,234 h194.0 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-194.0 z" fill="#257de0"/>
+<text x="404.0" y="245" fill="#666666" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">110.0 ms</text>
+<path d="M200,250 h50.2 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-50.2 z" fill="#f47230"/>
+<text x="260.2" y="261" fill="#191919" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><tspan font-weight="600">30.1 ms</tspan><tspan fill="#666666">  —  3.7 倍速い</tspan></text>
+<text x="188" y="296" text-anchor="end" font-weight="600" fill="#191919">Mac — GPU</text>
+<text x="188" y="311" text-anchor="end" font-size="11" fill="#666666">MacBook Air (M1)</text>
+<path d="M200,284 h521.4 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-521.4 z" fill="#257de0"/>
+<text x="731.4" y="295" fill="#666666" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke">291.9 ms</text>
+<path d="M200,300 h72.5 a4,4 0 0 1 4,4 v6.0 a4,4 0 0 1 -4,4 h-72.5 z" fill="#f47230"/>
+<text x="282.5" y="311" fill="#191919" stroke="#ffffff" stroke-width="4" stroke-linejoin="round" paint-order="stroke"><tspan font-weight="600">42.5 ms</tspan><tspan fill="#666666">  —  6.9 倍速い</tspan></text>
+<line x1="200" y1="78" x2="200" y2="324" stroke="#666666" stroke-width="1"/>
+</svg>

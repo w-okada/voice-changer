@@ -1,0 +1,7 @@
+{
+  "name": "winpthreads (Windows)",
+  "version": "",
+  "license": "MIT AND BSD-3-Clause",
+  "url": "https://www.mingw-w64.org/",
+  "text": "winpthreads.txt"
+}

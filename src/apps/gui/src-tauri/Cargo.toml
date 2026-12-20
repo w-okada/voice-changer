@@ -1,0 +1,24 @@
+[package]
+name = "vcclient-app"
+version = "3.0.0"
+edition = "2024"
+publish = false
+description = "VCClient desktop application: the GUI (../dist) in a Tauri window, opened by `vcclient-server --gui`"
+license = "MIT"
+
+# 独立した crate (workspace には参加しない)。
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# custom-protocol: 画面 (frontendDist) を実行ファイルに埋め込んで tauri:// で開く (tauri の CLI なしで cargo build するため常に有効)
+tauri = { version = "2", features = ["custom-protocol"] }
+# サーバを立ち上げられなかったときの知らせ (メッセージの窓)。Rust の側から呼ぶだけで、画面には公開しない
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+opt-level = 3
+strip = true

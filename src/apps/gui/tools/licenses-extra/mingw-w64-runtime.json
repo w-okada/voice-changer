@@ -1,0 +1,7 @@
+{
+  "name": "MinGW-w64 runtime (Windows)",
+  "version": "",
+  "license": "ZPL-2.1 AND others",
+  "url": "https://www.mingw-w64.org/",
+  "text": "mingw-w64-runtime.txt"
+}

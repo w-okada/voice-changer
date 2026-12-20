@@ -1,0 +1,8 @@
+# ビルドの生成物
+target/
+target-*/
+/src/engines/rvc/build-*/
+
+# OS が作るファイル
+.DS_Store
+._*

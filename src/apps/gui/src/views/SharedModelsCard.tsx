@@ -1,0 +1,82 @@
+import type { SharedFile } from "../api/types";
+import { actions, useStore, useT } from "../store";
+
+function mb(n: number): string {
+  return (n / 1048576).toFixed(1);
+}
+
+function FileRow(props: { name: string; file: SharedFile; path: string | undefined }) {
+  const t = useT();
+  const f = props.file;
+  const label = {
+    missing: t("sharedMissing"),
+    downloading: t("sharedDownloading"),
+    verifying: t("sharedVerifying"),
+    ready: t("sharedReady"),
+    error: t("sharedError"),
+  }[f.state];
+  const percent = f.total > 0 ? Math.floor((f.bytes / f.total) * 100) : 0;
+  return (
+    <div className="stack tight" data-testid={`shared-${props.name}`}>
+      <div className="row between">
+        <strong>{props.name}</strong>
+        <span className="num muted" data-testid={`shared-${props.name}-state`}>
+          {label}
+          {f.state === "downloading" ? ` ${percent}% (${mb(f.bytes)} / ${mb(f.total)} MB)` : ""}
+        </span>
+      </div>
+      {f.state === "downloading" ? <progress max={f.total} value={f.bytes} /> : null}
+      {f.state === "verifying" ? <progress /> : null}
+      {f.error ? (
+        <div className="notice error small" role="alert">
+          {f.error}
+        </div>
+      ) : null}
+      {f.state === "missing" || f.state === "error" ? (
+        <span className="muted small" style={{ overflowWrap: "anywhere" }}>
+          {props.path}
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
+/** 共用モデルがそろっていない間だけ出すカード: 進み具合、失敗の理由、やり直し、手で置く場合の案内。 */
+export function SharedModelsCard() {
+  const t = useT();
+  const shared = useStore((s) => s.status?.shared_models ?? null);
+  const files = useStore((s) => s.info?.shared_model_files ?? null);
+  if (!shared || !files) return null;
+  const all = [shared.hubert, shared.rmvpe];
+  if (all.every((f) => f.state === "ready")) return null;
+  const busy = all.some((f) => f.state === "downloading" || f.state === "verifying");
+  const failed = all.some((f) => f.state === "error");
+  const idle = !busy && all.some((f) => f.state === "missing" || f.state === "error");
+  return (
+    <section className="card" data-testid="shared-card">
+      <h2>{t("sharedModels")}</h2>
+      <p className="muted">{t("sharedIntro", { license: files.license })}</p>
+      <FileRow name="hubert_base.pt" file={shared.hubert} path={files.paths[0]} />
+      <FileRow name="rmvpe.pt" file={shared.rmvpe} path={files.paths[1]} />
+      {idle ? (
+        <div className="stack tight">
+          {!files.auto_download ? <p className="muted">{t("sharedAutoOff")}</p> : null}
+          <div className="row">
+            <button
+              className="primary"
+              onClick={() => void actions.downloadSharedModels()}
+              data-testid="shared-retry"
+            >
+              {failed ? t("sharedRetry") : t("sharedDownload")}
+            </button>
+          </div>
+          <p className="muted small">{t("sharedManual")}</p>
+          <p className="muted small" style={{ overflowWrap: "anywhere" }}>
+            {t("sharedSource")}: {files.repository} (revision {files.revision.slice(0, 12)})
+          </p>
+        </div>
+      ) : null}
+      <p className="muted small">{t("externalAccess")}</p>
+    </section>
+  );
+}

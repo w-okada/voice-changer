@@ -1,0 +1,197 @@
+# Realtime Voice Changer Client (VCClient) v3
+
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+
+Un cambia-voce in tempo reale basato sull'IA. Funziona con un proprio motore di inferenza, senza Python né PyTorch, e
+ogni download è di circa 10 MB. Funziona con la sola CPU, e con una GPU la latenza è inferiore.
+
+La v3 è una riscrittura. Non è compatibile con le impostazioni, i dati o l'API della v2 e delle versioni precedenti.
+
+## Funzionalità
+
+- Convertire il microfono in tempo reale e inviare il risultato agli altoparlanti o a un dispositivo audio virtuale
+- Registrare più modelli vocali e passare dall'uno all'altro (l'intonazione e le altre impostazioni vengono salvate per ogni modello)
+- Ricerca nell'indice (avvicina il timbro ai dati di addestramento) e protezione dei suoni sordi
+- Uso da un browser su un altro PC o su un telefono (converte con il microfono e gli altoparlanti di quel browser)
+- Controllo da altre applicazioni tramite un'API REST e WebSocket
+- Download di modelli vocali di esempio dall'interfaccia
+- 13 lingue, temi chiaro e scuro
+
+### Modelli supportati
+
+| Voce | Supporto |
+|---|---|
+| Versione di RVC | v2 (la v1 non è supportata) |
+| F0 (intonazione) | con / senza |
+| Frequenza di campionamento | 32 kHz / 40 kHz / 48 kHz |
+| Estrattore di caratteristiche | `hubert_base` ufficiale di RVC (ContentVec) |
+| Stimatore dell'intonazione | RMVPE |
+| Indice | faiss IVF Flat (il file `.index` scritto da RVC) |
+
+I modelli addestrati con un altro estrattore di caratteristiche, ad esempio un HuBERT giapponese, non possono essere usati.
+
+### Piattaforme e backend
+
+| OS | Backend | Requisiti |
+|---|---|---|
+| Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML richiede una GPU compatibile con Direct3D 12 (di qualsiasi produttore) |
+| macOS 14 o successivo | Metal | Chip Apple |
+| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 o successivo, ALSA. TensorRT richiede una GPU NVIDIA e il relativo driver |
+
+La finestra richiede il runtime WebView2 su Windows (incluso in Windows 11) e WebKitGTK 4.1 su Linux.
+Nessuno dei due è necessario se si avvia solo il server e si usa un browser.
+
+## Velocità di conversione (rispetto alla v1)
+
+Tempo di una conversione (blocchi da 80 ms, RMVPE per F0, senza indice). I valori sono mediane, con il 99º percentile tra parentesi.
+Entrambe le versioni sono state eseguite sulla stessa macchina con lo stesso modello (v2, 40 kHz, con F0). La v1 è l'ultima versione
+della serie 1.5.3.
+
+![Tempo di conversione della v1 e della v3](docs/speed-v1-v3.en.svg)
+
+| Macchina | Configurazione | v1 | v3 | Accelerazione |
+|---|---|---:|---:|---:|
+| Linux: Core i9-14900KF (vincolato a 4 core) + RTX 4090 | GPU | 35.1 ms (39.8) — CUDA, fp16 | 8.2 ms (9.6) — TensorRT, fp16 | 4.3x |
+| | CPU | 152.9 ms (206.8) | 43.4 ms (51.6) | 3.5x |
+| Windows: Ryzen 9 7900X + Radeon RX 7900 XTX | GPU | 54.6 ms (73.8) — ONNX, DirectML | 11.2 ms (12.4) — DirectML | 4.9x |
+| | CPU | 110.0 ms (159.9) — ONNX | 30.1 ms (32.1) | 3.7x |
+| Mac: MacBook Air (M1) | GPU | 291.9 ms (305.6) | 42.5 ms (46.6) — Metal | 6.9x |
+
+Quando il tempo di conversione supera la lunghezza del blocco (qui 80 ms), la conversione non riesce a tenere il passo con il tempo
+reale. La v1 su CPU e su Mac supera gli 80 ms.
+
+- La v1 è stata eseguita dagli eseguibili distribuiti su Windows e Mac, e dai sorgenti su Linux. Su Windows, il modello della v1 è stato
+  esportato in ONNX con la funzione di esportazione della v1 stessa (il .pth così com'è gira su CPU in 161.9 ms).
+- Il tempo della v1 è il tempo di andata e ritorno del suo endpoint HTTP di conversione, meno quello di andata e ritorno senza
+  conversione. Il tempo della v3 è misurato dal server stesso.
+- Ogni condizione è stata misurata una volta per 30 secondi. Su Linux, la v3 con TensorRT fp32 impiega 21.1 ms (21.8).
+- I tempi dipendono dalla macchina, dal modello e dalle impostazioni.
+
+### Dimensione del download
+
+Dimensione del file da scaricare. Per la v1 si tratta dei pacchetti usati nella misurazione qui sopra.
+
+| OS | v1 | v3 |
+|---|---:|---:|
+| Windows | 3,193 MB | 10.9 MB |
+| Mac | 808 MB | 6.8 MB |
+| Linux | (nessun pacchetto; si esegue dai sorgenti) | 8.4 MB |
+
+Entrambe le versioni scaricano inoltre, al primo avvio, i modelli condivisi necessari alla conversione (circa 360 MB per la v3).
+
+## Utilizzo
+
+### 1. Scaricare e avviare
+
+Scaricare il pacchetto per il proprio OS da [Releases](https://github.com/w-okada/voice-changer/releases) ed estrarlo.
+
+| OS | Con finestra | Solo server |
+|---|---|---|
+| Windows | doppio clic su `vcclient-app.exe` | `vcclient-server.exe` |
+| macOS | doppio clic su `VCClient.app` | `VCClient.app/Contents/MacOS/vcclient-server --port 18888` |
+| Linux | `./vcclient-app` | `./vcclient-server` |
+
+Se si avvia solo il server, aprire `http://127.0.0.1:18888/` in un browser. Se la porta 18888 è in uso, il server
+usa la successiva porta libera; l'indirizzo viene mostrato all'avvio.
+
+L'applicazione non è firmata.
+
+- Windows: se SmartScreen mostra un avviso, scegliere «Ulteriori informazioni» → «Esegui comunque».
+- macOS: la prima volta, fare clic con il pulsante destro su `VCClient.app` → «Apri». Se ancora non si apre, eseguire
+  `xattr -dr com.apple.quarantine VCClient.app`.
+
+### 2. Primo avvio
+
+I modelli condivisi necessari alla conversione (HuBERT e RMVPE, circa 360 MB in totale) vengono scaricati da Hugging Face
+al primo avvio. L'avanzamento è mostrato sullo schermo.
+
+Non è incluso alcun modello vocale. Prepararne uno in uno dei due modi seguenti:
+
+- **Carica modello**: registra un file `.pth` di RVC v2. Insieme si possono aggiungere un file `.index` e un'immagine per l'icona.
+- **Scarica esempi**: scegliere i modelli vocali di esempio da scaricare. Ognuno ha le proprie condizioni d'uso; leggerle prima di
+  usare la voce.
+
+### 3. Convertire
+
+1. Selezionare un modello vocale premendo il suo riquadro.
+2. Scegliere il microfono e gli altoparlanti in «Impostazioni audio» della scheda «Ingresso / uscita».
+3. Premere «Avvia».
+
+| Impostazione | Significato |
+|---|---|
+| Trasposizione | Alza o abbassa la voce a passi di un semitono |
+| Rapporto dell'indice | Quanto il timbro viene avvicinato ai dati di addestramento. 0 disattiva la ricerca |
+| Protezione | Quanto i suoni sordi (consonanti, respiro) vengono protetti dalla ricerca. 0.5 la disattiva |
+| Lunghezza del blocco | La lunghezza convertita in una volta. Più è breve, minore è il ritardo e maggiore il carico |
+| Lunghezza del contesto | Quanto audio precedente viene considerato dalla conversione. Più è lunga, più è stabile e maggiore è il carico |
+
+Le impostazioni per modello vengono salvate nel modello selezionato quando le si modifica. La conversione procede senza interruzioni
+quando il tempo di elaborazione in «Prestazioni» resta inferiore alla lunghezza del blocco.
+
+### Usare una GPU
+
+Scegliere il backend in «Altre opzioni» → «Impostazioni avanzate». Sono elencati solo i backend supportati dal pacchetto scaricato.
+
+- **Windows (DirectML)** e **macOS (Metal)** non richiedono alcuna configurazione aggiuntiva.
+- **Linux (TensorRT)** richiede il driver NVIDIA e le librerie di runtime NVIDIA TensorRT-RTX e CUDA, che
+  non sono incluse nel download. Premere il pulsante di download nella sezione del backend delle «Impostazioni avanzate» per ottenerle
+  dalla distribuzione di NVIDIA e salvarle nella cartella dei dati (circa 90 MB da scaricare, circa 210 MB su disco).
+  Scaricandole si accettano le licenze di NVIDIA; i link alle licenze si trovano accanto al pulsante.
+
+La modifica di un'impostazione ricostruisce il motore per la GPU, il che può richiedere alcuni secondi.
+
+### Uso da un browser su un altro dispositivo
+
+Impostare la modalità della scheda «Ingresso / uscita» su «Rete» per convertire con il microfono e gli altoparlanti del browser
+che mostra l'interfaccia. Per aprirla da un altro dispositivo, avviare il server come segue e aprire
+`https://<indirizzo IP di questo PC>:18888/`.
+
+```
+vcclient-server --listen 0.0.0.0 --allow-lan --https
+```
+
+Un browser richiede HTTPS per usare il microfono. Il certificato è autofirmato, quindi il browser mostra un avviso.
+Su una rete non attendibile, aggiungere una passphrase con `--token`.
+
+## Dove vengono salvati i dati
+
+| OS | Posizione |
+|---|---|
+| Windows | `%APPDATA%\vcclient` |
+| macOS | `~/Library/Application Support/vcclient` |
+| Linux | `~/.local/share/vcclient` |
+
+Contiene i modelli, le impostazioni, i modelli condivisi, le cache della GPU e i log. Usare `--data-dir` per cambiare la posizione.
+«Altre opzioni» → «Gestione dati» mostra lo spazio occupato e permette di reimpostare i dati.
+
+## API
+
+Tutto ciò che fa l'interfaccia è disponibile tramite l'API REST, e l'audio può essere inviato e ricevuto tramite WebSocket.
+
+- Riferimento REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
+- API C del motore di conversione (API core): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
+- Opzioni del server: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+
+## Struttura
+
+| Cartella | Contenuto |
+|---|---|
+| `engines/rvc` | Motore di inferenza (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `crates/rvcn` | Wrapper Rust del motore |
+| `apps/server-core` | Gestione dei modelli, impostazioni, instradamento dell'audio, thread di conversione |
+| `apps/vcclient-server` | Server REST + WebSocket |
+| `apps/gui` | Interfaccia (TypeScript + React) e finestra (Tauri) |
+
+Le istruzioni di build si trovano nel README di ciascuna cartella.
+
+## Licenza
+
+Questo software è rilasciato con licenza MIT ([LICENSE](../LICENSE)). Le licenze del software incluso sono
+mostrate in «Altre opzioni» → «Informazioni sulle licenze» dell'interfaccia e nel file `THIRD-PARTY-LICENSES.txt` del download.
+
+Ogni modello vocale ha condizioni d'uso stabilite dal suo autore. Rispettarle quando si usa un modello e quando si pubblica
+audio convertito. Non usare la voce di un'altra persona senza il suo consenso per impersonarla o per trarre in inganno altre persone.
+
+## Supporto
+
+Per sostenere lo sviluppo: [Buy Me a Coffee](https://www.buymeacoffee.com/wokad).
