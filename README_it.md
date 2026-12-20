@@ -85,10 +85,6 @@ Entrambe le versioni scaricano inoltre, al primo avvio, i modelli condivisi nece
 
 Scaricare il pacchetto per il proprio OS da [Releases](https://github.com/w-okada/voice-changer/releases) ed estrarlo.
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (chip Apple): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | OS | Con finestra | Solo server |
 |---|---|---|
 | Windows | doppio clic su `vcclient-app.exe` | `vcclient-server.exe` |

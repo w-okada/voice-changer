@@ -2,8 +2,7 @@
 #   - v で始まるタグを push すると、3 つを作って、そのタグの下書きのリリースに載せる
 #   - 手動で起動すると、作るだけ (実行結果のページの Artifacts から取得できる。ログインが必要で、保存には期限がある)。
 #     起動するときに「リリースのタグ」を入れると、できたものを載せた下書きのリリースも作る
-# 下書きを公開すると、
-# README からリンクしている https://github.com/w-okada/voice-changer/releases/download/<タグ>/<ファイル名> で取得できるようになる。
+# 下書きを公開すると、README からリンクしている https://github.com/w-okada/voice-changer/releases に出る。
 name: build
 
 on:

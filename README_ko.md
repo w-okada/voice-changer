@@ -84,10 +84,6 @@ v3는 새로 작성한 버전입니다. v2 이전의 설정, 데이터, API와�
 
 [Releases](https://github.com/w-okada/voice-changer/releases)에서 사용하는 OS에 맞는 파일을 내려받아 압축을 풉니다.
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (Apple 실리콘): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | OS | 창과 함께 실행 | 서버만 실행 |
 |---|---|---|
 | Windows | `vcclient-app.exe`를 더블 클릭 | `vcclient-server.exe` |

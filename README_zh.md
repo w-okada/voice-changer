@@ -84,10 +84,6 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 
 从 [Releases](https://github.com/w-okada/voice-changer/releases) 获取适用于您的 OS 的下载包并解压。
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (Apple 芯片): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | OS | 带窗口启动 | 仅启动服务器 |
 |---|---|---|
 | Windows | 双击 `vcclient-app.exe` | `vcclient-server.exe` |

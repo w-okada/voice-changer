@@ -86,10 +86,6 @@ Python ή PyTorch, και κάθε πακέτο λήψης είναι περίπ
 
 Κατεβάστε το πακέτο για το OS σας από τα [Releases](https://github.com/w-okada/voice-changer/releases) και αποσυμπιέστε το.
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | OS | Με παράθυρο | Μόνο διακομιστής |
 |---|---|---|
 | Windows | διπλό κλικ στο `vcclient-app.exe` | `vcclient-server.exe` |

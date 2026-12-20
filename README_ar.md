@@ -84,10 +84,6 @@
 
 نزّل الحزمة المناسبة لنظام تشغيلك من [Releases](https://github.com/w-okada/voice-changer/releases) واستخرجها.
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | نظام التشغيل | مع نافذة | الخادم فقط |
 |---|---|---|
 | Windows | انقر نقرًا مزدوجًا على `vcclient-app.exe` | `vcclient-server.exe` |

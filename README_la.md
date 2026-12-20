@@ -84,10 +84,6 @@ Utraque editio praeterea exemplaria communia ad conversionem necessaria primo in
 
 Sarcinam systemati tuo aptam ex [Releases](https://github.com/w-okada/voice-changer/releases) deprome et explica.
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | OS | Cum fenestra | Servus solus |
 |---|---|---|
 | Windows | bis preme `vcclient-app.exe` | `vcclient-server.exe` |

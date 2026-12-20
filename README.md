@@ -82,10 +82,6 @@ v3 は作り直した版です。v2 までの設定、データ、API との互�
 
 [Releases](https://github.com/w-okada/voice-changer/releases) から、OS に合った配布物を取得して展開します。
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (Apple シリコン): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | OS | ウィンドウつきで起動 | サーバだけ起動 |
 |---|---|---|
 | Windows | `vcclient-app.exe` をダブルクリック | `vcclient-server.exe` |

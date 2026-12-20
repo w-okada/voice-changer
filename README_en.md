@@ -84,10 +84,6 @@ Both versions also download the shared models needed for conversion on the first
 
 Get the download for your OS from [Releases](https://github.com/w-okada/voice-changer/releases) and extract it.
 
-- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
-- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
-- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
-
 | OS | With a window | Server only |
 |---|---|---|
 | Windows | double-click `vcclient-app.exe` | `vcclient-server.exe` |
