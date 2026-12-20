@@ -82,6 +82,10 @@ v3 は作り直した版です。v2 までの設定、データ、API との互�
 
 [Releases](https://github.com/w-okada/voice-changer/releases) から、OS に合った配布物を取得して展開します。
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple シリコン): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | ウィンドウつきで起動 | サーバだけ起動 |
 |---|---|---|
 | Windows | `vcclient-app.exe` をダブルクリック | `vcclient-server.exe` |
@@ -132,6 +136,8 @@ v3 は作り直した版です。v2 までの設定、データ、API との互�
   配布物には入っていません。「詳細設定」のバックエンドの欄にある取得のボタンを押すと、NVIDIA の配布元から取得して
   データの置き場に保存します (取得は約 90 MB、保存後は約 210 MB)。取得すると、NVIDIA のライセンスに同意したことになります。
   ライセンスへのリンクは、ボタンの横にあります。
+  また、Linux 版の配布物には TensorRT 用のプラグイン (`librvcn_trt.so`) が入っていません。入っていない間は、バックエンドに
+  TensorRT が出ません。使うときは、[Linux の TensorRT 用プラグイン](#linux-の-tensorrt-用プラグイン) の手順で作って、配布物のフォルダに置いてください。
 
 設定を変えると、GPU 向けにエンジンを組み立て直すので、数秒待つことがあります。
 
@@ -177,6 +183,47 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 | `src/apps/gui` | 画面 (TypeScript + React) と、ウィンドウ (Tauri) |
 
 ビルドの手順は、各フォルダの README にあります。
+
+## ビルド
+
+配布物は `tools/package/` のスクリプトで作ります。出力先は `dist-package/` です。
+
+| OS | スクリプト | 作る場所 |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (llvm-mingw でクロスビルド) |
+| macOS (Apple シリコン) | `tools/package/package_macos.sh` | Mac |
+
+必要な道具は、各スクリプトの先頭に書いてあります。
+
+GitHub Actions (`.github/workflows/build.yml`) でも、同じスクリプトで 3 つを作れます。起動は手動です。起動するときにリリースのタグを
+入れると、できた配布物を下書きのリリースに載せます。
+
+### Linux の TensorRT 用プラグイン
+
+Linux で TensorRT を使うには、プラグイン `librvcn_trt.so` が `vcclient-server` と同じフォルダに必要です。ビルドに NVIDIA の SDK が
+要るので、GitHub Actions では作っていません。次の手順で作ります。
+
+1. 次のものを用意します。
+   - clang++ 18
+   - TensorRT for RTX 1.7.1 の SDK (CUDA 12.9 用)。NVIDIA の開発者向けサイトから、ライセンスに同意して取得します。
+   - CUDA 12.9 のランタイムのアーカイブ (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`)。NVIDIA が公開している
+     再配布用のアーカイブです。
+2. ビルドします。
+
+   ```sh
+   TENSORRT_RTX_ROOT=<TensorRT-RTX-1.7.1.116 を展開した場所> \
+   CUDA_PATH=<cuda_cudart のアーカイブを展開した場所> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<出力先> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. `<出力先>/librvcn_trt.so` を、配布物を展開したフォルダ (`vcclient-server` の隣) に置きます。
+
+`tools/package/package_linux.sh` に同じ `TENSORRT_RTX_ROOT` と `CUDA_PATH` を付けて動かすと、プラグインを含んだ配布物ができます
+(`VCCLIENT_SKIP_TRT=1` を付けると、プラグインなしになります)。
+
+プラグインを置いたあと、実行時に要る NVIDIA のライブラリは、[GPU を使う](#gpu-を使う) のとおりに画面から取得します。
 
 ## ライセンス
 

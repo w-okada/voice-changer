@@ -84,6 +84,10 @@
 
 نزّل الحزمة المناسبة لنظام تشغيلك من [Releases](https://github.com/w-okada/voice-changer/releases) واستخرجها.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | نظام التشغيل | مع نافذة | الخادم فقط |
 |---|---|---|
 | Windows | انقر نقرًا مزدوجًا على `vcclient-app.exe` | `vcclient-server.exe` |
@@ -135,6 +139,8 @@
   غير مضمَّنة في الحزمة. اضغط زر التنزيل في قسم الواجهة الخلفية من «إعدادات متقدمة» لتنزيلها
   من مصدر توزيع NVIDIA وحفظها في مجلد البيانات (نحو 90 MB للتنزيل، ونحو 210 MB على القرص).
   تنزيلها يعني أنك توافق على تراخيص NVIDIA؛ وروابط التراخيص بجوار الزر.
+  كذلك لا تتضمن حزمة Linux إضافة TensorRT (`librvcn_trt.so`). من دونها لا يظهر TensorRT ضمن الواجهات الخلفية. لاستخدام
+  TensorRT، ابنِ الإضافة كما هو موضَّح في [إضافة TensorRT لنظام Linux](#إضافة-tensorrt-لنظام-linux) وضعها في مجلد الحزمة.
 
 تغيير أحد الإعدادات يعيد بناء المحرك لـ GPU، وقد يستغرق ذلك بضع ثوانٍ.
 
@@ -181,6 +187,47 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 | `src/apps/gui` | الشاشة (TypeScript + React) والنافذة (Tauri) |
 
 تعليمات البناء موجودة في ملف README لكل مجلد.
+
+## البناء
+
+تُبنى الحزم بالسكربتات الموجودة في `tools/package/`. يوضع الناتج في `dist-package/`.
+
+| نظام التشغيل | السكربت | مكان البناء |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (بناء متقاطع باستخدام llvm-mingw) |
+| macOS (Apple silicon) | `tools/package/package_macos.sh` | Mac |
+
+الأدوات التي يحتاج إليها كل سكربت مذكورة في أوله.
+
+يبني GitHub Actions (`.github/workflows/build.yml`) الحزم الثلاث بالسكربتات نفسها. يُشغَّل سير العمل يدويًا. إذا أدخلت وسم
+إصدار عند تشغيله، تُرفق الحزم بإصدار مسودة.
+
+### إضافة TensorRT لنظام Linux
+
+لاستخدام TensorRT على Linux، يجب أن تكون الإضافة `librvcn_trt.so` في المجلد نفسه الذي فيه `vcclient-server`. يحتاج
+بناؤها إلى SDK من NVIDIA، ولذلك لا يبنيها GitHub Actions. ابنِها كما يلي.
+
+1. جهّز ما يلي.
+   - clang++ 18
+   - SDK الخاص بـ TensorRT for RTX 1.7.1 (لـ CUDA 12.9). احصل عليه من موقع NVIDIA للمطوّرين بعد الموافقة على الترخيص.
+   - أرشيف مكتبات تشغيل CUDA 12.9 (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`)، وهو أحد الأرشيفات القابلة لإعادة
+     التوزيع التي تنشرها NVIDIA.
+2. نفّذ البناء.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<مكان استخراج TensorRT-RTX-1.7.1.116> \
+   CUDA_PATH=<مكان استخراج أرشيف cuda_cudart> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<مجلد الناتج> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. ضع `<مجلد الناتج>/librvcn_trt.so` في المجلد الذي استخرجت فيه الحزمة (بجوار `vcclient-server`).
+
+تشغيل `tools/package/package_linux.sh` مع القيمتين نفسيهما لـ `TENSORRT_RTX_ROOT` و `CUDA_PATH` ينتج حزمة تتضمن الإضافة
+(ومع `VCCLIENT_SKIP_TRT=1` تُستبعد الإضافة).
+
+بعد وضع الإضافة في مكانها، نزّل مكتبات NVIDIA اللازمة وقت التشغيل من الشاشة، كما هو موضَّح في [استخدام GPU](#استخدام-gpu).
 
 ## الترخيص
 

@@ -84,6 +84,10 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 
 从 [Releases](https://github.com/w-okada/voice-changer/releases) 获取适用于您的 OS 的下载包并解压。
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple 芯片): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | 带窗口启动 | 仅启动服务器 |
 |---|---|---|
 | Windows | 双击 `vcclient-app.exe` | `vcclient-server.exe` |
@@ -135,6 +139,8 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
   不包含在下载包中。点击“高级设置”的后端一栏中的下载按钮，即可从 NVIDIA 的发布源获取它们
   并保存到数据文件夹 (下载约 90 MB，占用磁盘约 210 MB)。
   下载即表示您同意 NVIDIA 的许可证；许可证的链接在按钮旁边。
+  此外，Linux 版下载包不包含 TensorRT 插件 (`librvcn_trt.so`)。没有该插件时，后端中不会列出 TensorRT。
+  要使用 TensorRT，请按 [Linux 的 TensorRT 插件](#linux-的-tensorrt-插件) 中的步骤构建插件，并将其放入下载包的文件夹。
 
 更改设置后会为 GPU 重新构建引擎，可能需要几秒钟。
 
@@ -181,6 +187,46 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 | `src/apps/gui` | 界面 (TypeScript + React) 和窗口 (Tauri) |
 
 构建方法见各文件夹的 README。
+
+## 构建
+
+下载包使用 `tools/package/` 中的脚本构建。输出到 `dist-package/`。
+
+| OS | 脚本 | 构建环境 |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (使用 llvm-mingw 交叉构建) |
+| macOS (Apple 芯片) | `tools/package/package_macos.sh` | Mac |
+
+各脚本所需的工具列在脚本开头。
+
+GitHub Actions (`.github/workflows/build.yml`) 使用相同的脚本构建这三个下载包。工作流需手动启动。
+启动时如果输入发布标签，构建出的下载包会附加到草稿发布中。
+
+### Linux 的 TensorRT 插件
+
+要在 Linux 上使用 TensorRT，插件 `librvcn_trt.so` 必须与 `vcclient-server` 位于同一文件夹。
+构建它需要 NVIDIA 的 SDK，因此 GitHub Actions 不构建它。请按以下步骤构建。
+
+1. 准备以下内容。
+   - clang++ 18
+   - TensorRT for RTX 1.7.1 SDK (适用于 CUDA 12.9)。同意许可证后，从 NVIDIA 的开发者网站获取。
+   - CUDA 12.9 运行时归档 (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`)，它是 NVIDIA 公开的可再分发归档之一。
+2. 构建。
+
+   ```sh
+   TENSORRT_RTX_ROOT=<TensorRT-RTX-1.7.1.116 的解压位置> \
+   CUDA_PATH=<cuda_cudart 归档的解压位置> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<输出文件夹> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. 将 `<输出文件夹>/librvcn_trt.so` 放入解压下载包的文件夹 (`vcclient-server` 旁边)。
+
+使用相同的 `TENSORRT_RTX_ROOT` 和 `CUDA_PATH` 运行 `tools/package/package_linux.sh`，即可生成包含插件的下载包
+(设置 `VCCLIENT_SKIP_TRT=1` 则不包含插件)。
+
+插件放好后，请按 [使用 GPU](#使用-gpu) 中的说明，从界面获取运行时所需的 NVIDIA 库。
 
 ## 许可证
 

@@ -84,6 +84,10 @@ Beide Versionen laden außerdem beim ersten Start die für die Umwandlung nötig
 
 Laden Sie den Download für Ihr OS von [Releases](https://github.com/w-okada/voice-changer/releases) herunter und entpacken Sie ihn.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple Silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | Mit Fenster | Nur Server |
 |---|---|---|
 | Windows | Doppelklick auf `vcclient-app.exe` | `vcclient-server.exe` |
@@ -137,6 +141,9 @@ unterstützt.
   im Download enthalten sind. Drücken Sie im Backend-Abschnitt der „Erweiterten Einstellungen“ die Schaltfläche zum Herunterladen, um
   sie von der NVIDIA-Distribution zu beziehen und im Datenordner zu speichern (etwa 90 MB Download, etwa 210 MB auf dem Datenträger).
   Mit dem Herunterladen akzeptieren Sie die Lizenzen von NVIDIA; die Links zu den Lizenzen stehen neben der Schaltfläche.
+  Außerdem enthält der Linux-Download das TensorRT-Plugin (`librvcn_trt.so`) nicht. Ohne das Plugin wird TensorRT nicht
+  als Backend aufgeführt. Um TensorRT zu verwenden, bauen Sie das Plugin wie unter
+  [TensorRT-Plugin für Linux](#tensorrt-plugin-für-linux) beschrieben und legen Sie es in den Ordner des Downloads.
 
 Beim Ändern einer Einstellung wird die Engine für die GPU neu aufgebaut, was einige Sekunden dauern kann.
 
@@ -183,6 +190,50 @@ Alles, was die Oberfläche tut, ist über die REST-API verfügbar, und Audio kan
 | `src/apps/gui` | Oberfläche (TypeScript + React) und Fenster (Tauri) |
 
 Die Build-Anleitungen stehen in der README des jeweiligen Ordners.
+
+## Build
+
+Die Downloads werden mit den Skripten in `tools/package/` gebaut. Die Ausgabe landet in `dist-package/`.
+
+| OS | Skript | Build-Umgebung |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (Cross-Build mit llvm-mingw) |
+| macOS (Apple Silicon) | `tools/package/package_macos.sh` | Mac |
+
+Die Werkzeuge, die ein Skript benötigt, stehen am Anfang des jeweiligen Skripts.
+
+GitHub Actions (`.github/workflows/build.yml`) baut die drei Downloads mit denselben Skripten. Der Workflow wird manuell
+gestartet. Wenn Sie beim Start ein Release-Tag angeben, werden die Downloads an einen Release-Entwurf angehängt.
+
+### TensorRT-Plugin für Linux
+
+Um TensorRT unter Linux zu verwenden, muss das Plugin `librvcn_trt.so` im selben Ordner wie `vcclient-server` liegen.
+Für den Build wird das SDK von NVIDIA benötigt, daher baut GitHub Actions das Plugin nicht. Bauen Sie es wie folgt.
+
+1. Stellen Sie Folgendes bereit.
+   - clang++ 18
+   - Das SDK TensorRT for RTX 1.7.1 (für CUDA 12.9). Sie erhalten es auf der Entwicklerseite von NVIDIA, nachdem Sie die
+     Lizenz akzeptiert haben.
+   - Das Laufzeitarchiv von CUDA 12.9 (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`), eines der weiterverteilbaren
+     Archive, die NVIDIA veröffentlicht.
+2. Führen Sie den Build aus.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<Ordner, in den TensorRT-RTX-1.7.1.116 entpackt wurde> \
+   CUDA_PATH=<Ordner, in den das cuda_cudart-Archiv entpackt wurde> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<Ausgabeordner> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. Legen Sie `<Ausgabeordner>/librvcn_trt.so` in den Ordner, in den Sie den Download entpackt haben (neben
+   `vcclient-server`).
+
+Wenn Sie `tools/package/package_linux.sh` mit denselben Werten für `TENSORRT_RTX_ROOT` und `CUDA_PATH` ausführen,
+entsteht ein Download, der das Plugin enthält (mit `VCCLIENT_SKIP_TRT=1` wird das Plugin weggelassen).
+
+Wenn das Plugin an seinem Platz liegt, laden Sie die zur Laufzeit benötigten NVIDIA-Bibliotheken über die Oberfläche
+herunter, wie unter [GPU verwenden](#gpu-verwenden) beschrieben.
 
 ## Lizenz
 

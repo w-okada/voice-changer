@@ -86,6 +86,10 @@ Python ή PyTorch, και κάθε πακέτο λήψης είναι περίπ
 
 Κατεβάστε το πακέτο για το OS σας από τα [Releases](https://github.com/w-okada/voice-changer/releases) και αποσυμπιέστε το.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | Με παράθυρο | Μόνο διακομιστής |
 |---|---|---|
 | Windows | διπλό κλικ στο `vcclient-app.exe` | `vcclient-server.exe` |
@@ -140,6 +144,9 @@ Hugging Face στην πρώτη εκκίνηση. Η πρόοδος εμφαν�
   δεν περιλαμβάνονται στο πακέτο. Πατήστε το κουμπί λήψης στην ενότητα του backend στις «Ρυθμίσεις για προχωρημένους» για να τις
   κατεβάσετε από τη διανομή της NVIDIA και να τις αποθηκεύσετε στον φάκελο δεδομένων (περίπου 90 MB για λήψη, περίπου 210 MB στον
   δίσκο). Με τη λήψη τους αποδέχεστε τις άδειες της NVIDIA· οι σύνδεσμοι προς τις άδειες βρίσκονται δίπλα στο κουμπί.
+  Επίσης, το πακέτο για Linux δεν περιλαμβάνει το πρόσθετο TensorRT (`librvcn_trt.so`). Χωρίς αυτό, το TensorRT δεν
+  εμφανίζεται στα backends. Για να χρησιμοποιήσετε το TensorRT, μεταγλωττίστε το πρόσθετο όπως περιγράφεται στο
+  [Πρόσθετο TensorRT για Linux](#πρόσθετο-tensorrt-για-linux) και τοποθετήστε το στον φάκελο του πακέτου.
 
 Η αλλαγή μιας ρύθμισης δημιουργεί ξανά τη μηχανή για την GPU, κάτι που μπορεί να διαρκέσει μερικά δευτερόλεπτα.
 
@@ -187,6 +194,51 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 | `src/apps/gui` | Οθόνη (TypeScript + React) και παράθυρο (Tauri) |
 
 Οι οδηγίες μεταγλώττισης βρίσκονται στο README κάθε φακέλου.
+
+## Μεταγλώττιση
+
+Τα πακέτα δημιουργούνται με τα scripts του `tools/package/`. Το αποτέλεσμα γράφεται στο `dist-package/`.
+
+| OS | Script | Πού γίνεται η μεταγλώττιση |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (διασταυρούμενη μεταγλώττιση με llvm-mingw) |
+| macOS (Apple silicon) | `tools/package/package_macos.sh` | Mac |
+
+Τα εργαλεία που χρειάζεται κάθε script αναφέρονται στην αρχή του.
+
+Το GitHub Actions (`.github/workflows/build.yml`) δημιουργεί τα τρία πακέτα με τα ίδια scripts. Το workflow ξεκινά
+χειροκίνητα. Αν δώσετε ένα release tag κατά την εκκίνηση, τα πακέτα επισυνάπτονται σε ένα πρόχειρο release.
+
+### Πρόσθετο TensorRT για Linux
+
+Για να χρησιμοποιήσετε το TensorRT σε Linux, το πρόσθετο `librvcn_trt.so` πρέπει να βρίσκεται στον ίδιο φάκελο με το
+`vcclient-server`. Η μεταγλώττισή του χρειάζεται το SDK της NVIDIA, γι' αυτό το GitHub Actions δεν το δημιουργεί.
+Μεταγλωττίστε το ως εξής.
+
+1. Ετοιμάστε τα παρακάτω.
+   - clang++ 18
+   - Το SDK TensorRT for RTX 1.7.1 (για CUDA 12.9). Κατεβάστε το από τον ιστότοπο προγραμματιστών της NVIDIA, αφού
+     αποδεχτείτε την άδεια.
+   - Το αρχείο του CUDA 12.9 runtime (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`), ένα από τα αναδιανεμήσιμα
+     αρχεία που δημοσιεύει η NVIDIA.
+2. Μεταγλωττίστε.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<φάκελος όπου αποσυμπιέστηκε το TensorRT-RTX-1.7.1.116> \
+   CUDA_PATH=<φάκελος όπου αποσυμπιέστηκε το αρχείο cuda_cudart> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<φάκελος εξόδου> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. Τοποθετήστε το `<φάκελος εξόδου>/librvcn_trt.so` στον φάκελο όπου αποσυμπιέσατε το πακέτο (δίπλα στο
+   `vcclient-server`).
+
+Αν εκτελέσετε το `tools/package/package_linux.sh` με τα ίδια `TENSORRT_RTX_ROOT` και `CUDA_PATH`, δημιουργείται πακέτο
+που περιλαμβάνει το πρόσθετο (με `VCCLIENT_SKIP_TRT=1` το πρόσθετο παραλείπεται).
+
+Αφού τοποθετήσετε το πρόσθετο, κατεβάστε από την οθόνη τις βιβλιοθήκες NVIDIA που χρειάζονται κατά την εκτέλεση, όπως
+περιγράφεται στο [Χρήση GPU](#χρήση-gpu).
 
 ## Άδεια χρήσης
 

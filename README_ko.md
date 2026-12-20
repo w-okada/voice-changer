@@ -84,6 +84,10 @@ v3는 새로 작성한 버전입니다. v2 이전의 설정, 데이터, API와�
 
 [Releases](https://github.com/w-okada/voice-changer/releases)에서 사용하는 OS에 맞는 파일을 내려받아 압축을 풉니다.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple 실리콘): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | 창과 함께 실행 | 서버만 실행 |
 |---|---|---|
 | Windows | `vcclient-app.exe`를 더블 클릭 | `vcclient-server.exe` |
@@ -135,6 +139,9 @@ v3는 새로 작성한 버전입니다. v2 이전의 설정, 데이터, API와�
   배포 파일에 포함되어 있지 않습니다. "고급 설정"의 백엔드 항목에 있는 내려받기 버튼을 누르면 NVIDIA 배포처에서
   내려받아 데이터 폴더에 저장합니다 (다운로드 약 90 MB, 디스크에서 약 210 MB).
   내려받으면 NVIDIA 라이선스에 동의한 것으로 간주됩니다. 라이선스 링크는 버튼 옆에 있습니다.
+  또한 Linux용 배포 파일에는 TensorRT 플러그인 (`librvcn_trt.so`)이 포함되어 있지 않습니다. 플러그인이 없으면 백엔드에
+  TensorRT가 표시되지 않습니다. TensorRT를 사용하려면 [Linux용 TensorRT 플러그인](#linux용-tensorrt-플러그인)의 절차대로
+  플러그인을 빌드하여 배포 파일의 폴더에 넣으세요.
 
 설정을 변경하면 GPU용 엔진을 다시 빌드하므로 몇 초가 걸릴 수 있습니다.
 
@@ -181,6 +188,47 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 | `src/apps/gui` | 화면 (TypeScript + React)과 창 (Tauri) |
 
 빌드 방법은 각 폴더의 README에 있습니다.
+
+## 빌드
+
+배포 파일은 `tools/package/`의 스크립트로 빌드합니다. 출력 위치는 `dist-package/`입니다.
+
+| OS | 스크립트 | 빌드하는 곳 |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (llvm-mingw로 크로스 빌드) |
+| macOS (Apple 실리콘) | `tools/package/package_macos.sh` | Mac |
+
+각 스크립트에 필요한 도구는 스크립트 맨 위에 적혀 있습니다.
+
+GitHub Actions (`.github/workflows/build.yml`)에서도 같은 스크립트로 세 가지 배포 파일을 빌드합니다. 워크플로는 수동으로
+시작합니다. 시작할 때 릴리스 태그를 입력하면 빌드한 배포 파일이 초안 릴리스에 첨부됩니다.
+
+### Linux용 TensorRT 플러그인
+
+Linux에서 TensorRT를 사용하려면 플러그인 `librvcn_trt.so`가 `vcclient-server`와 같은 폴더에 있어야 합니다. 빌드에 NVIDIA
+SDK가 필요하므로 GitHub Actions에서는 빌드하지 않습니다. 다음 절차로 빌드합니다.
+
+1. 다음을 준비합니다.
+   - clang++ 18
+   - TensorRT for RTX 1.7.1 SDK (CUDA 12.9용). NVIDIA 개발자 사이트에서 라이선스에 동의한 뒤 내려받습니다.
+   - CUDA 12.9 런타임 아카이브 (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`). NVIDIA가 공개하는 재배포용 아카이브
+     중 하나입니다.
+2. 빌드합니다.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<TensorRT-RTX-1.7.1.116의 압축을 푼 위치> \
+   CUDA_PATH=<cuda_cudart 아카이브의 압축을 푼 위치> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<출력 폴더> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. `<출력 폴더>/librvcn_trt.so`를 배포 파일의 압축을 푼 폴더 (`vcclient-server` 옆)에 넣습니다.
+
+같은 `TENSORRT_RTX_ROOT`와 `CUDA_PATH`를 지정하여 `tools/package/package_linux.sh`를 실행하면 플러그인이 포함된 배포
+파일이 만들어집니다 (`VCCLIENT_SKIP_TRT=1`을 지정하면 플러그인이 빠집니다).
+
+플러그인을 넣은 뒤, 실행 시 필요한 NVIDIA 라이브러리는 [GPU 사용하기](#gpu-사용하기)의 설명대로 화면에서 내려받습니다.
 
 ## 라이선스
 

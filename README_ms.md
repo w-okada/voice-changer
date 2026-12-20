@@ -84,6 +84,10 @@ Selain itu, kedua-dua versi memuat turun model kongsi yang diperlukan untuk penu
 
 Dapatkan muat turun untuk OS anda daripada [Releases](https://github.com/w-okada/voice-changer/releases) dan ekstrak fail itu.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | Dengan tetingkap | Pelayan sahaja |
 |---|---|---|
 | Windows | klik dua kali `vcclient-app.exe` | `vcclient-server.exe` |
@@ -136,6 +140,9 @@ Pilih backend dalam "Pilihan lain" → "Tetapan lanjutan". Hanya backend yang di
   tidak disertakan dalam muat turun. Tekan butang muat turun di bahagian backend dalam "Tetapan lanjutan" untuk mendapatkannya
   daripada sumber pengedaran NVIDIA dan menyimpannya dalam folder data (kira-kira 90 MB untuk dimuat turun, kira-kira 210 MB pada cakera).
   Dengan memuat turun, anda bersetuju dengan lesen NVIDIA; pautan ke lesen itu terletak di sebelah butang.
+  Selain itu, muat turun Linux tidak menyertakan pemalam TensorRT (`librvcn_trt.so`). Tanpanya, TensorRT tidak
+  disenaraikan sebagai backend. Untuk menggunakan TensorRT, bina pemalam itu seperti yang diterangkan dalam
+  [Pemalam TensorRT untuk Linux](#pemalam-tensorrt-untuk-linux) dan letakkannya dalam folder muat turun.
 
 Mengubah tetapan akan membina semula enjin untuk GPU, dan ini boleh mengambil masa beberapa saat.
 
@@ -182,6 +189,51 @@ Semua yang dilakukan oleh skrin boleh dilakukan melalui API REST, dan audio bole
 | `src/apps/gui` | Skrin (TypeScript + React) dan tetingkap (Tauri) |
 
 Arahan binaan terdapat dalam README setiap folder.
+
+## Binaan
+
+Muat turun dibina dengan skrip dalam `tools/package/`. Output disimpan dalam `dist-package/`.
+
+| OS | Skrip | Tempat membina |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (binaan silang dengan llvm-mingw) |
+| macOS (Apple silicon) | `tools/package/package_macos.sh` | Mac |
+
+Alatan yang diperlukan oleh setiap skrip disenaraikan di bahagian atas skrip itu.
+
+GitHub Actions (`.github/workflows/build.yml`) membina ketiga-tiga muat turun dengan skrip yang sama. Aliran kerja itu
+dimulakan secara manual. Jika anda memasukkan tag keluaran semasa memulakannya, muat turun itu dilampirkan pada keluaran
+draf.
+
+### Pemalam TensorRT untuk Linux
+
+Untuk menggunakan TensorRT pada Linux, pemalam `librvcn_trt.so` mesti berada dalam folder yang sama dengan
+`vcclient-server`. Pembinaannya memerlukan SDK NVIDIA, jadi GitHub Actions tidak membinanya. Bina pemalam itu seperti
+berikut.
+
+1. Sediakan perkara berikut.
+   - clang++ 18
+   - SDK TensorRT for RTX 1.7.1 (untuk CUDA 12.9). Dapatkannya daripada laman pembangun NVIDIA selepas menerima lesen.
+   - Arkib masa jalan CUDA 12.9 (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`), salah satu arkib boleh edar semula
+     yang diterbitkan oleh NVIDIA.
+2. Bina.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<tempat TensorRT-RTX-1.7.1.116 diekstrak> \
+   CUDA_PATH=<tempat arkib cuda_cudart diekstrak> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<folder output> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. Letakkan `<folder output>/librvcn_trt.so` dalam folder tempat anda mengekstrak muat turun (di sebelah
+   `vcclient-server`).
+
+Menjalankan `tools/package/package_linux.sh` dengan `TENSORRT_RTX_ROOT` dan `CUDA_PATH` yang sama menghasilkan muat
+turun yang menyertakan pemalam (`VCCLIENT_SKIP_TRT=1` mengecualikan pemalam).
+
+Selepas pemalam diletakkan, dapatkan pustaka NVIDIA yang diperlukan semasa masa jalan melalui skrin, seperti yang
+diterangkan dalam [Menggunakan GPU](#menggunakan-gpu).
 
 ## Lesen
 

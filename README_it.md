@@ -85,6 +85,10 @@ Entrambe le versioni scaricano inoltre, al primo avvio, i modelli condivisi nece
 
 Scaricare il pacchetto per il proprio OS da [Releases](https://github.com/w-okada/voice-changer/releases) ed estrarlo.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (chip Apple): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | Con finestra | Solo server |
 |---|---|---|
 | Windows | doppio clic su `vcclient-app.exe` | `vcclient-server.exe` |
@@ -137,6 +141,9 @@ Scegliere il backend in «Altre opzioni» → «Impostazioni avanzate». Sono el
   non sono incluse nel download. Premere il pulsante di download nella sezione del backend delle «Impostazioni avanzate» per ottenerle
   dalla distribuzione di NVIDIA e salvarle nella cartella dei dati (circa 90 MB da scaricare, circa 210 MB su disco).
   Scaricandole si accettano le licenze di NVIDIA; i link alle licenze si trovano accanto al pulsante.
+  Inoltre, il download per Linux non include il plugin TensorRT (`librvcn_trt.so`). Senza il plugin, TensorRT non
+  compare tra i backend. Per usare TensorRT, creare il plugin come descritto in
+  [Plugin TensorRT per Linux](#plugin-tensorrt-per-linux) e metterlo nella cartella del pacchetto scaricato.
 
 La modifica di un'impostazione ricostruisce il motore per la GPU, il che può richiedere alcuni secondi.
 
@@ -183,6 +190,50 @@ Tutto ciò che fa l'interfaccia è disponibile tramite l'API REST, e l'audio pu�
 | `src/apps/gui` | Interfaccia (TypeScript + React) e finestra (Tauri) |
 
 Le istruzioni di build si trovano nel README di ciascuna cartella.
+
+## Build
+
+I pacchetti vengono creati con gli script in `tools/package/`. L'output viene scritto in `dist-package/`.
+
+| OS | Script | Dove eseguire la build |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (cross-build con llvm-mingw) |
+| macOS (chip Apple) | `tools/package/package_macos.sh` | Mac |
+
+Gli strumenti richiesti da ciascuno script sono elencati all'inizio dello script.
+
+GitHub Actions (`.github/workflows/build.yml`) crea i tre pacchetti con gli stessi script. Il workflow si avvia
+manualmente. Se all'avvio si inserisce un tag di release, i pacchetti vengono allegati a una release in bozza.
+
+### Plugin TensorRT per Linux
+
+Per usare TensorRT su Linux, il plugin `librvcn_trt.so` deve trovarsi nella stessa cartella di `vcclient-server`. La sua
+build richiede l'SDK di NVIDIA, quindi GitHub Actions non lo crea. Crearlo come segue.
+
+1. Preparare quanto segue.
+   - clang++ 18
+   - L'SDK TensorRT for RTX 1.7.1 (per CUDA 12.9). Scaricarlo dal sito per sviluppatori di NVIDIA dopo aver accettato la
+     licenza.
+   - L'archivio del runtime CUDA 12.9 (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`), uno degli archivi
+     ridistribuibili pubblicati da NVIDIA.
+2. Eseguire la build.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<cartella in cui è stato estratto TensorRT-RTX-1.7.1.116> \
+   CUDA_PATH=<cartella in cui è stato estratto l'archivio cuda_cudart> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<cartella di output> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. Mettere `<cartella di output>/librvcn_trt.so` nella cartella in cui è stato estratto il pacchetto (accanto a
+   `vcclient-server`).
+
+Eseguendo `tools/package/package_linux.sh` con gli stessi `TENSORRT_RTX_ROOT` e `CUDA_PATH` si ottiene un pacchetto che
+include il plugin (con `VCCLIENT_SKIP_TRT=1` il plugin viene escluso).
+
+Una volta posizionato il plugin, scaricare dall'interfaccia le librerie NVIDIA necessarie in fase di esecuzione, come
+descritto in [Usare una GPU](#usare-una-gpu).
 
 ## Licenza
 

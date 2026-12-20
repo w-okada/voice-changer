@@ -84,6 +84,10 @@ Utraque editio praeterea exemplaria communia ad conversionem necessaria primo in
 
 Sarcinam systemati tuo aptam ex [Releases](https://github.com/w-okada/voice-changer/releases) deprome et explica.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | Cum fenestra | Servus solus |
 |---|---|---|
 | Windows | bis preme `vcclient-app.exe` | `vcclient-server.exe` |
@@ -135,6 +139,9 @@ Machinam computandi elige in «Plures optiones» → «Optiones provectae». Eae
   in sarcina non continentur. Preme bullam arcessendi in parte machinae computandi in «Optiones provectae», ut eae
   ex distributione NVIDIA arcessantur et in capsa datorum ponantur (circiter 90 MB arcessenda, circiter 210 MB in disco).
   Eas arcessendo licentiis NVIDIA assentiris; nexus ad licentias iuxta bullam sunt.
+  Praeterea sarcina Linux additamentum TensorRT (`librvcn_trt.so`) non continet. Sine eo TensorRT inter machinas
+  computandi non ostenditur. Ut TensorRT utaris, additamentum aedifica sicut in
+  [Additamentum TensorRT pro Linux](#additamentum-tensorrt-pro-linux) describitur et in capsa sarcinae pone.
 
 Optione mutata machina pro GPU reficitur, quod pauca secunda poscere potest.
 
@@ -181,6 +188,48 @@ Quidquid pagina facit, per API REST praesto est, et sonus per WebSocket mitti et
 | `src/apps/gui` | Pagina (TypeScript + React) et fenestra (Tauri) |
 
 Praecepta aedificandi in README cuiusque capsae sunt.
+
+## Aedificatio
+
+Sarcinae scriptis in `tools/package/` positis aedificantur. Exitus in `dist-package/` ponitur.
+
+| OS | Scriptum | Ubi aedificatur |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (aedificatio transversa per llvm-mingw) |
+| macOS (Apple silicon) | `tools/package/package_macos.sh` | Mac |
+
+Programmata quibus quodque scriptum eget in capite eius scripti enumerantur.
+
+GitHub Actions (`.github/workflows/build.yml`) tres sarcinas eisdem scriptis aedificat. Opus manu incipitur. Si
+incipiens signum editionis (release tag) inscribis, sarcinae editioni adumbratae (draft release) adiunguntur.
+
+### Additamentum TensorRT pro Linux
+
+Ut TensorRT in Linux utaris, additamentum `librvcn_trt.so` in eadem capsa ac `vcclient-server` esse debet. Ad id
+aedificandum SDK NVIDIA requiritur; itaque GitHub Actions id non aedificat. Sic aedifica.
+
+1. Haec para.
+   - clang++ 18
+   - SDK TensorRT for RTX 1.7.1 (pro CUDA 12.9). Ex situ NVIDIA ad programmatores destinato, licentia accepta, deprome.
+   - Archivum CUDA 12.9 runtime (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`), unum ex archivis redistribuendis
+     quae NVIDIA publicat.
+2. Aedifica.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<ubi TensorRT-RTX-1.7.1.116 explicatum est> \
+   CUDA_PATH=<ubi archivum cuda_cudart explicatum est> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<capsa exitus> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. Pone `<capsa exitus>/librvcn_trt.so` in capsa ubi sarcinam explicasti (iuxta `vcclient-server`).
+
+Si `tools/package/package_linux.sh` cum eisdem `TENSORRT_RTX_ROOT` et `CUDA_PATH` exsequeris, sarcina fit quae
+additamentum continet (`VCCLIENT_SKIP_TRT=1` additamentum omittit).
+
+Additamento posito, bibliothecas NVIDIA quae in exsequendo requiruntur ex pagina arcesse, sicut in
+[GPU adhibere](#gpu-adhibere) describitur.
 
 ## Licentia
 

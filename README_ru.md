@@ -84,6 +84,10 @@ v3 написана заново. Она несовместима с настр�
 
 Скачайте дистрибутив для своей OS со страницы [Releases](https://github.com/w-okada/voice-changer/releases) и распакуйте его.
 
+- Windows (x64): [vcclient-3.0.0-windows-x86_64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-windows-x86_64.zip)
+- macOS (Apple silicon): [vcclient-3.0.0-macos-arm64.zip](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-macos-arm64.zip)
+- Linux (x86-64): [vcclient-3.0.0-linux-x86_64.tar.gz](https://github.com/w-okada/voice-changer/releases/download/v.3.0.0/vcclient-3.0.0-linux-x86_64.tar.gz)
+
 | OS | С окном | Только сервер |
 |---|---|---|
 | Windows | двойной щелчок по `vcclient-app.exe` | `vcclient-server.exe` |
@@ -136,6 +140,9 @@ v3 написана заново. Она несовместима с настр�
   не входят в дистрибутив. Нажмите кнопку скачивания в разделе бэкенда в «Расширенных настройках», чтобы получить их
   из источника NVIDIA и сохранить в папке данных (около 90 MB при скачивании, около 210 MB на диске).
   Скачивая их, вы принимаете лицензии NVIDIA; ссылки на лицензии находятся рядом с кнопкой.
+  Кроме того, дистрибутив для Linux не содержит плагин TensorRT (`librvcn_trt.so`). Без него TensorRT не появляется в
+  списке бэкендов. Чтобы использовать TensorRT, соберите плагин, как описано в разделе
+  [Плагин TensorRT для Linux](#плагин-tensorrt-для-linux), и положите его в папку дистрибутива.
 
 При изменении настройки движок пересобирается для GPU, что может занять несколько секунд.
 
@@ -182,6 +189,48 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 | `src/apps/gui` | Экран (TypeScript + React) и окно (Tauri) |
 
 Инструкции по сборке находятся в README каждой папки.
+
+## Сборка
+
+Дистрибутивы собираются скриптами из `tools/package/`. Результат помещается в `dist-package/`.
+
+| OS | Скрипт | Где собирать |
+|---|---|---|
+| Linux (x86-64) | `tools/package/package_linux.sh` | Linux |
+| Windows (x64) | `tools/package/package_windows.sh` | Linux (кросс-сборка с помощью llvm-mingw) |
+| macOS (Apple silicon) | `tools/package/package_macos.sh` | Mac |
+
+Инструменты, нужные каждому скрипту, перечислены в начале скрипта.
+
+GitHub Actions (`.github/workflows/build.yml`) собирает три дистрибутива теми же скриптами. Workflow запускается
+вручную. Если при запуске указать тег релиза, дистрибутивы прикрепляются к черновику релиза.
+
+### Плагин TensorRT для Linux
+
+Чтобы использовать TensorRT в Linux, плагин `librvcn_trt.so` должен находиться в той же папке, что и `vcclient-server`.
+Для его сборки нужен SDK от NVIDIA, поэтому GitHub Actions его не собирает. Соберите его следующим образом.
+
+1. Подготовьте следующее.
+   - clang++ 18
+   - SDK TensorRT for RTX 1.7.1 (для CUDA 12.9). Скачайте его с сайта NVIDIA для разработчиков, приняв лицензию.
+   - Архив среды выполнения CUDA 12.9 (`cuda_cudart-linux-x86_64-12.9.79-archive.tar.xz`) — один из распространяемых
+     архивов, которые публикует NVIDIA.
+2. Выполните сборку.
+
+   ```sh
+   TENSORRT_RTX_ROOT=<папка, куда распакован TensorRT-RTX-1.7.1.116> \
+   CUDA_PATH=<папка, куда распакован архив cuda_cudart> \
+   RVCN_TRT_RPATH=origin RVCN_TRT_BUILD_DIR=<папка вывода> \
+     src/engines/rvc/tools/build_trt.sh librvcn_trt
+   ```
+
+3. Положите `<папка вывода>/librvcn_trt.so` в папку, куда вы распаковали дистрибутив (рядом с `vcclient-server`).
+
+Если запустить `tools/package/package_linux.sh` с теми же `TENSORRT_RTX_ROOT` и `CUDA_PATH`, получится дистрибутив с
+плагином (с `VCCLIENT_SKIP_TRT=1` плагин не включается).
+
+Когда плагин на месте, скачайте нужные во время выполнения библиотеки NVIDIA с экрана, как описано в разделе
+[Использование GPU](#использование-gpu).
 
 ## Лицензия
 

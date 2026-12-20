@@ -1,5 +1,7 @@
 # 配布物 (Linux / Windows / macOS) をビルドする。手動で起動する。
-# できたものは、実行結果のページの Artifacts から取得できる。
+# できたものは、実行結果のページの Artifacts から取得できる (ログインが必要で、保存には期限がある)。
+# 起動するときに「リリースのタグ」を入れると、できたものを載せた下書きのリリースも作る。下書きを公開すると、
+# README からリンクしている https://github.com/w-okada/voice-changer/releases/download/<タグ>/<ファイル名> で取得できるようになる。
 name: build
 
 on:
@@ -17,6 +19,10 @@ on:
         description: macOS (Apple シリコン)
         type: boolean
         default: true
+      release_tag:
+        description: リリースのタグ (例 v.3.0.0)。入れると、下書きのリリースを作って配布物を載せる。空なら作るだけ
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -113,3 +119,22 @@ jobs:
           name: vcclient-macos-arm64
           path: dist-package/*.zip
           if-no-files-found: error
+
+  release:
+    if: ${{ inputs.release_tag != '' && !cancelled() && !contains(needs.*.result, 'failure') }}
+    needs: [linux, windows, macos]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: 下書きのリリースを作る
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          ls -la artifacts
+          gh release create "$TAG" artifacts/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --draft --title "$TAG"
