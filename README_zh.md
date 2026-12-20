@@ -46,7 +46,7 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 一次转换 (分块 80 ms，F0 使用 RMVPE，无索引) 所需的时间。数值为中位数，括号内为第 99 百分位数。
 两个版本在同一台机器上使用同一个模型 (v2、40 kHz、有 F0) 测量。v1 为 1.5.3 系列的最后一个版本。
 
-![v1 与 v3 的转换时间](docs/speed-v1-v3.en.svg)
+![v1 与 v3 的转换时间](src/docs/speed-v1-v3.en.svg)
 
 | 机器 | 配置 | v1 | v3 | 提速 |
 |---|---|---:|---:|---:|
@@ -166,25 +166,25 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 界面上的所有操作都可以通过 REST API 完成，音频可以通过 WebSocket 收发。
 
-- REST / WebSocket 参考: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- 转换引擎的 C API (核心 API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- 服务器选项: `vcclient-server --help`、[apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- REST / WebSocket 参考: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- 转换引擎的 C API (核心 API): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- 服务器选项: `vcclient-server --help`、[apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## 目录结构
 
 | 文件夹 | 内容 |
 |---|---|
-| `engines/rvc` | 推理引擎 (C++): CPU (AVX2 / NEON)、DirectML、TensorRT、Metal |
-| `crates/rvcn` | 引擎的 Rust 封装 |
-| `apps/server-core` | 模型存储、设置、音频路由、转换线程 |
-| `apps/vcclient-server` | REST + WebSocket 服务器 |
-| `apps/gui` | 界面 (TypeScript + React) 和窗口 (Tauri) |
+| `src/engines/rvc` | 推理引擎 (C++): CPU (AVX2 / NEON)、DirectML、TensorRT、Metal |
+| `src/crates/rvcn` | 引擎的 Rust 封装 |
+| `src/apps/server-core` | 模型存储、设置、音频路由、转换线程 |
+| `src/apps/vcclient-server` | REST + WebSocket 服务器 |
+| `src/apps/gui` | 界面 (TypeScript + React) 和窗口 (Tauri) |
 
 构建方法见各文件夹的 README。
 
 ## 许可证
 
-本软件以 MIT 许可证发布 ([LICENSE](../LICENSE))。所包含软件的许可证可在
+本软件以 MIT 许可证发布 ([LICENSE](LICENSE))。所包含软件的许可证可在
 界面的“更多选项”→“许可证信息”以及下载包中的 `THIRD-PARTY-LICENSES.txt` 中查看。
 
 每个语音模型都有其作者规定的使用条款。使用模型以及公开转换后的音频时，请遵守这些条款。

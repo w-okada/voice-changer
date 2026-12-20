@@ -46,7 +46,7 @@ Aucun des deux n'est nécessaire si vous démarrez uniquement le serveur et util
 Temps d'une conversion (blocs de 80 ms, RMVPE pour F0, sans index). Les chiffres sont des médianes, avec le 99e centile entre parenthèses.
 Les deux versions ont tourné sur la même machine avec le même modèle (v2, 40 kHz, avec F0). La v1 est la dernière version de la série 1.5.3.
 
-![Temps de conversion de la v1 et de la v3](docs/speed-v1-v3.en.svg)
+![Temps de conversion de la v1 et de la v3](src/docs/speed-v1-v3.en.svg)
 
 | Machine | Configuration | v1 | v3 | Accélération |
 |---|---|---:|---:|---:|
@@ -167,25 +167,25 @@ Il contient les modèles, les paramètres, les modèles partagés, les caches GP
 
 Tout ce que fait l'interface est disponible via l'API REST, et l'audio peut être envoyé et reçu par WebSocket.
 
-- Référence REST / WebSocket : [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- API C du moteur de conversion (API cœur) : [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- Options du serveur : `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- Référence REST / WebSocket : [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- API C du moteur de conversion (API cœur) : [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- Options du serveur : `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## Organisation
 
 | Dossier | Contenu |
 |---|---|
-| `engines/rvc` | Moteur d'inférence (C++) : CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | Wrapper Rust du moteur |
-| `apps/server-core` | Gestion des modèles, paramètres, routage audio, thread de conversion |
-| `apps/vcclient-server` | Serveur REST + WebSocket |
-| `apps/gui` | Interface (TypeScript + React) et fenêtre (Tauri) |
+| `src/engines/rvc` | Moteur d'inférence (C++) : CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | Wrapper Rust du moteur |
+| `src/apps/server-core` | Gestion des modèles, paramètres, routage audio, thread de conversion |
+| `src/apps/vcclient-server` | Serveur REST + WebSocket |
+| `src/apps/gui` | Interface (TypeScript + React) et fenêtre (Tauri) |
 
 Les instructions de compilation se trouvent dans le README de chaque dossier.
 
 ## Licence
 
-Ce logiciel est publié sous licence MIT ([LICENSE](../LICENSE)). Les licences des logiciels intégrés sont
+Ce logiciel est publié sous licence MIT ([LICENSE](LICENSE)). Les licences des logiciels intégrés sont
 affichées dans « Plus d'options » → « Informations de licence » de l'interface et dans le fichier `THIRD-PARTY-LICENSES.txt` du téléchargement.
 
 Chaque modèle de voix a des conditions d'utilisation fixées par son auteur. Respectez-les lorsque vous utilisez un modèle et lorsque vous

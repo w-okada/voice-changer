@@ -46,7 +46,7 @@ v3는 새로 작성한 버전입니다. v2 이전의 설정, 데이터, API와�
 변환 1회 (청크 80 ms, F0는 RMVPE, 인덱스 없음)에 걸리는 시간입니다. 수치는 중앙값이며, 괄호 안은 99번째 백분위수입니다.
 두 버전 모두 같은 기기에서 같은 모델 (v2, 40 kHz, F0 있음)로 측정했습니다. v1은 1.5.3 계열의 마지막 릴리스입니다.
 
-![v1과 v3의 변환 시간](docs/speed-v1-v3.en.svg)
+![v1과 v3의 변환 시간](src/docs/speed-v1-v3.en.svg)
 
 | 기기 | 구성 | v1 | v3 | 속도 향상 |
 |---|---|---:|---:|---:|
@@ -166,25 +166,25 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 화면에서 하는 모든 작업은 REST API로도 할 수 있으며, 오디오는 WebSocket으로 송수신할 수 있습니다.
 
-- REST / WebSocket 레퍼런스: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- 변환 엔진의 C API (코어 API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- 서버 옵션: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- REST / WebSocket 레퍼런스: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- 변환 엔진의 C API (코어 API): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- 서버 옵션: `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## 구성
 
 | 폴더 | 내용 |
 |---|---|
-| `engines/rvc` | 추론 엔진 (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | 엔진의 Rust 래퍼 |
-| `apps/server-core` | 모델 저장소, 설정, 오디오 라우팅, 변환 스레드 |
-| `apps/vcclient-server` | REST + WebSocket 서버 |
-| `apps/gui` | 화면 (TypeScript + React)과 창 (Tauri) |
+| `src/engines/rvc` | 추론 엔진 (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | 엔진의 Rust 래퍼 |
+| `src/apps/server-core` | 모델 저장소, 설정, 오디오 라우팅, 변환 스레드 |
+| `src/apps/vcclient-server` | REST + WebSocket 서버 |
+| `src/apps/gui` | 화면 (TypeScript + React)과 창 (Tauri) |
 
 빌드 방법은 각 폴더의 README에 있습니다.
 
 ## 라이선스
 
-이 소프트웨어는 MIT 라이선스로 배포됩니다 ([LICENSE](../LICENSE)). 포함된 소프트웨어의 라이선스는
+이 소프트웨어는 MIT 라이선스로 배포됩니다 ([LICENSE](LICENSE)). 포함된 소프트웨어의 라이선스는
 화면의 "추가 옵션" → "라이선스 정보"와 배포 파일의 `THIRD-PARTY-LICENSES.txt`에서 확인할 수 있습니다.
 
 음성 모델에는 각 제작자가 정한 이용 약관이 있습니다. 모델을 사용할 때와 변환한 오디오를 공개할 때는

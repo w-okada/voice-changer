@@ -46,7 +46,7 @@ v3 написана заново. Она несовместима с настр�
 Время одного преобразования (фрагменты по 80 ms, RMVPE для F0, без индекса). Приведены медианы, в скобках — 99-й процентиль.
 Обе версии запускались на одном и том же компьютере с одной и той же моделью (v2, 40 kHz, с F0). v1 — последний выпуск ветки 1.5.3.
 
-![Время преобразования в v1 и v3](docs/speed-v1-v3.en.svg)
+![Время преобразования в v1 и v3](src/docs/speed-v1-v3.en.svg)
 
 | Компьютер | Конфигурация | v1 | v3 | Ускорение |
 |---|---|---:|---:|---:|
@@ -167,25 +167,25 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 Всё, что делает экран, доступно через REST API, а звук можно отправлять и получать по WebSocket.
 
-- Справочник по REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- C API движка преобразования (API ядра): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- Параметры сервера: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- Справочник по REST / WebSocket: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- C API движка преобразования (API ядра): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- Параметры сервера: `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## Структура
 
 | Папка | Содержимое |
 |---|---|
-| `engines/rvc` | Движок инференса (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | Обёртка движка на Rust |
-| `apps/server-core` | Хранилище моделей, настройки, маршрутизация звука, поток преобразования |
-| `apps/vcclient-server` | Сервер REST + WebSocket |
-| `apps/gui` | Экран (TypeScript + React) и окно (Tauri) |
+| `src/engines/rvc` | Движок инференса (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | Обёртка движка на Rust |
+| `src/apps/server-core` | Хранилище моделей, настройки, маршрутизация звука, поток преобразования |
+| `src/apps/vcclient-server` | Сервер REST + WebSocket |
+| `src/apps/gui` | Экран (TypeScript + React) и окно (Tauri) |
 
 Инструкции по сборке находятся в README каждой папки.
 
 ## Лицензия
 
-Это программное обеспечение распространяется по лицензии MIT ([LICENSE](../LICENSE)). Лицензии встроенного программного
+Это программное обеспечение распространяется по лицензии MIT ([LICENSE](LICENSE)). Лицензии встроенного программного
 обеспечения показаны на экране в меню «Ещё» → «Сведения о лицензиях» и в файле `THIRD-PARTY-LICENSES.txt` дистрибутива.
 
 У каждой голосовой модели есть условия использования, установленные её автором. Соблюдайте их, когда используете модель

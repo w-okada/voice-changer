@@ -47,7 +47,7 @@ Python ή PyTorch, και κάθε πακέτο λήψης είναι περίπ
 Χρόνος μίας μετατροπής (τμήματα 80 ms, RMVPE για το F0, χωρίς ευρετήριο). Οι τιμές είναι διάμεσοι, με το 99ο εκατοστημόριο σε παρένθεση.
 Και οι δύο εκδόσεις εκτελέστηκαν στον ίδιο υπολογιστή με το ίδιο μοντέλο (v2, 40 kHz, με F0). Η v1 είναι η τελευταία έκδοση της σειράς 1.5.3.
 
-![Χρόνος μετατροπής της v1 και της v3](docs/speed-v1-v3.en.svg)
+![Χρόνος μετατροπής της v1 και της v3](src/docs/speed-v1-v3.en.svg)
 
 | Υπολογιστής | Διαμόρφωση | v1 | v3 | Επιτάχυνση |
 |---|---|---:|---:|---:|
@@ -172,25 +172,25 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 Ό,τι κάνει η οθόνη είναι διαθέσιμο μέσω του REST API, και ο ήχος μπορεί να αποστέλλεται και να λαμβάνεται μέσω WebSocket.
 
-- Αναφορά REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- C API της μηχανής μετατροπής (API πυρήνα): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- Επιλογές διακομιστή: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- Αναφορά REST / WebSocket: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- C API της μηχανής μετατροπής (API πυρήνα): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- Επιλογές διακομιστή: `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## Δομή
 
 | Φάκελος | Περιεχόμενα |
 |---|---|
-| `engines/rvc` | Μηχανή συμπερασμού (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | Wrapper της μηχανής σε Rust |
-| `apps/server-core` | Αποθήκη μοντέλων, ρυθμίσεις, δρομολόγηση ήχου, νήμα μετατροπής |
-| `apps/vcclient-server` | Διακομιστής REST + WebSocket |
-| `apps/gui` | Οθόνη (TypeScript + React) και παράθυρο (Tauri) |
+| `src/engines/rvc` | Μηχανή συμπερασμού (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | Wrapper της μηχανής σε Rust |
+| `src/apps/server-core` | Αποθήκη μοντέλων, ρυθμίσεις, δρομολόγηση ήχου, νήμα μετατροπής |
+| `src/apps/vcclient-server` | Διακομιστής REST + WebSocket |
+| `src/apps/gui` | Οθόνη (TypeScript + React) και παράθυρο (Tauri) |
 
 Οι οδηγίες μεταγλώττισης βρίσκονται στο README κάθε φακέλου.
 
 ## Άδεια χρήσης
 
-Το λογισμικό αυτό διατίθεται με την άδεια MIT ([LICENSE](../LICENSE)). Οι άδειες του ενσωματωμένου λογισμικού εμφανίζονται στην
+Το λογισμικό αυτό διατίθεται με την άδεια MIT ([LICENSE](LICENSE)). Οι άδειες του ενσωματωμένου λογισμικού εμφανίζονται στην
 οθόνη, στο «Περισσότερες επιλογές» → «Πληροφορίες αδειών», και στο αρχείο `THIRD-PARTY-LICENSES.txt` του πακέτου λήψης.
 
 Κάθε μοντέλο φωνής έχει όρους χρήσης που έχει ορίσει ο δημιουργός του. Να τους τηρείτε όταν χρησιμοποιείτε ένα μοντέλο και όταν

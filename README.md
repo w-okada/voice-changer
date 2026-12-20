@@ -46,7 +46,7 @@ v3 は作り直した版です。v2 までの設定、データ、API との互�
 1 回の変換 (チャンク長 80 ms、F0 抽出は RMVPE、index なし) にかかる時間です。数字は中央値で、かっこ内は 99% 値です。
 同じ機械、同じモデル (v2、40 kHz、F0 あり) で測りました。v1 は 1.5.3 系の最終版です。
 
-![v1 と v3 の変換時間の比較](docs/speed-v1-v3.ja.svg)
+![v1 と v3 の変換時間の比較](src/docs/speed-v1-v3.ja.svg)
 
 | 機械 | 構成 | v1 | v3 | 短縮 |
 |---|---|---:|---:|---:|
@@ -162,25 +162,25 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 画面が行う操作は、すべて REST の API でも行えます。音声は WebSocket で送受信できます。
 
-- REST / WebSocket の仕様: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- 変換エンジンを直接使う C API (コア API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- サーバのオプション: `vcclient-server --help`、[apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- REST / WebSocket の仕様: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- 変換エンジンを直接使う C API (コア API): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- サーバのオプション: `vcclient-server --help`、[apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## 構成
 
 | フォルダ | 内容 |
 |---|---|
-| `engines/rvc` | 推論エンジン (C++)。CPU (AVX2 / NEON)、DirectML、TensorRT、Metal |
-| `crates/rvcn` | エンジンの Rust ラッパー |
-| `apps/server-core` | モデル管理、設定、音声の経路、変換スレッド |
-| `apps/vcclient-server` | REST + WebSocket のサーバ |
-| `apps/gui` | 画面 (TypeScript + React) と、ウィンドウ (Tauri) |
+| `src/engines/rvc` | 推論エンジン (C++)。CPU (AVX2 / NEON)、DirectML、TensorRT、Metal |
+| `src/crates/rvcn` | エンジンの Rust ラッパー |
+| `src/apps/server-core` | モデル管理、設定、音声の経路、変換スレッド |
+| `src/apps/vcclient-server` | REST + WebSocket のサーバ |
+| `src/apps/gui` | 画面 (TypeScript + React) と、ウィンドウ (Tauri) |
 
 ビルドの手順は、各フォルダの README にあります。
 
 ## ライセンス
 
-このソフトウェアは MIT ライセンスです ([LICENSE](../LICENSE))。組み込んでいるソフトウェアのライセンスは、
+このソフトウェアは MIT ライセンスです ([LICENSE](LICENSE))。組み込んでいるソフトウェアのライセンスは、
 画面の「詳細メニュー」→「ライセンス情報」と、配布物の `THIRD-PARTY-LICENSES.txt` にあります。
 
 ボイスモデルには、それぞれの作者が定めた利用規約があります。モデルを使うとき、変換した音声を公開するときは、

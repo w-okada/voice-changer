@@ -46,7 +46,7 @@ Neutrum requiritur cum servum solum incipis et navigatro uteris.
 Tempus unius conversionis (segmenta 80 ms, RMVPE ad F0, sine indice). Numeri sunt valores mediani; in parenthesi centilis 99.
 Utraque editio in eodem computatro eodemque exemplari (v2, 40 kHz, cum F0) cucurrit. v1 est ultima editio seriei 1.5.3.
 
-![Tempus conversionis v1 et v3](docs/speed-v1-v3.en.svg)
+![Tempus conversionis v1 et v3](src/docs/speed-v1-v3.en.svg)
 
 | Computatrum | Configuratio | v1 | v3 | Acceleratio |
 |---|---|---:|---:|---:|
@@ -166,25 +166,25 @@ Continet exemplaria, optiones, exemplaria communia, thesauros GPU et acta. Utere
 
 Quidquid pagina facit, per API REST praesto est, et sonus per WebSocket mitti et accipi potest.
 
-- Descriptio REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- C API machinae conversionis (core API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- Optiones servi: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- Descriptio REST / WebSocket: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- C API machinae conversionis (core API): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- Optiones servi: `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## Structura
 
 | Capsa | Contenta |
 |---|---|
-| `engines/rvc` | Machina inferendi (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | Involucrum Rust machinae |
-| `apps/server-core` | Repositorium exemplarium, optiones, via soni, filum conversionis |
-| `apps/vcclient-server` | Servus REST + WebSocket |
-| `apps/gui` | Pagina (TypeScript + React) et fenestra (Tauri) |
+| `src/engines/rvc` | Machina inferendi (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | Involucrum Rust machinae |
+| `src/apps/server-core` | Repositorium exemplarium, optiones, via soni, filum conversionis |
+| `src/apps/vcclient-server` | Servus REST + WebSocket |
+| `src/apps/gui` | Pagina (TypeScript + React) et fenestra (Tauri) |
 
 Praecepta aedificandi in README cuiusque capsae sunt.
 
 ## Licentia
 
-Hoc programma sub MIT License editur ([LICENSE](../LICENSE)). Licentiae programmatum inclusorum
+Hoc programma sub MIT License editur ([LICENSE](LICENSE)). Licentiae programmatum inclusorum
 ostenduntur in «Plures optiones» → «De licentiis» in pagina et in `THIRD-PARTY-LICENSES.txt` sarcinae.
 
 Unicuique exemplari vocis condiciones usus sunt ab auctore eius statutae. Eas serva cum exemplari uteris et cum

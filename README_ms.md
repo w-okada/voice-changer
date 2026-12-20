@@ -46,7 +46,7 @@ Kedua-duanya tidak diperlukan jika anda hanya memulakan pelayan dan menggunakan 
 Masa untuk satu penukaran (cebisan 80 ms, RMVPE untuk F0, tanpa indeks). Angka ialah median, dengan persentil ke-99 dalam kurungan.
 Kedua-dua versi dijalankan pada mesin yang sama dengan model yang sama (v2, 40 kHz, dengan F0). v1 ialah keluaran 1.5.3 yang terakhir.
 
-![Masa penukaran v1 dan v3](docs/speed-v1-v3.en.svg)
+![Masa penukaran v1 dan v3](src/docs/speed-v1-v3.en.svg)
 
 | Mesin | Konfigurasi | v1 | v3 | Peningkatan kelajuan |
 |---|---|---:|---:|---:|
@@ -167,25 +167,25 @@ Ia menyimpan model, tetapan, model kongsi, cache GPU dan log. Gunakan `--data-di
 
 Semua yang dilakukan oleh skrin boleh dilakukan melalui API REST, dan audio boleh dihantar dan diterima melalui WebSocket.
 
-- Rujukan REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- API C bagi enjin penukaran (API teras): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- Pilihan pelayan: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- Rujukan REST / WebSocket: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- API C bagi enjin penukaran (API teras): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- Pilihan pelayan: `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## Susun atur
 
 | Folder | Kandungan |
 |---|---|
-| `engines/rvc` | Enjin inferens (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | Pembalut Rust bagi enjin |
-| `apps/server-core` | Stor model, tetapan, penghalaan audio, bebenang penukaran |
-| `apps/vcclient-server` | Pelayan REST + WebSocket |
-| `apps/gui` | Skrin (TypeScript + React) dan tetingkap (Tauri) |
+| `src/engines/rvc` | Enjin inferens (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | Pembalut Rust bagi enjin |
+| `src/apps/server-core` | Stor model, tetapan, penghalaan audio, bebenang penukaran |
+| `src/apps/vcclient-server` | Pelayan REST + WebSocket |
+| `src/apps/gui` | Skrin (TypeScript + React) dan tetingkap (Tauri) |
 
 Arahan binaan terdapat dalam README setiap folder.
 
 ## Lesen
 
-Perisian ini dikeluarkan di bawah Lesen MIT ([LICENSE](../LICENSE)). Lesen perisian yang disertakan
+Perisian ini dikeluarkan di bawah Lesen MIT ([LICENSE](LICENSE)). Lesen perisian yang disertakan
 dipaparkan dalam "Pilihan lain" → "Maklumat lesen" pada skrin dan dalam `THIRD-PARTY-LICENSES.txt` dalam muat turun.
 
 Setiap model suara mempunyai terma penggunaan yang ditetapkan oleh penciptanya. Patuhi terma itu apabila anda menggunakan model dan

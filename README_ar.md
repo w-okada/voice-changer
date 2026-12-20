@@ -46,7 +46,7 @@
 الزمن اللازم لتحويل واحد (مقاطع بطول 80 ms، RMVPE لاستخراج F0، بلا فهرس). الأرقام هي الوسيط، وبين القوسين المئين 99.
 شُغّل الإصداران على الجهاز نفسه وبالنموذج نفسه (v2، 40 kHz، مع F0). v1 هو آخر إصدار من سلسلة 1.5.3.
 
-![زمن التحويل في v1 و v3](docs/speed-v1-v3.en.svg)
+![زمن التحويل في v1 و v3](src/docs/speed-v1-v3.en.svg)
 
 | الجهاز | التهيئة | v1 | v3 | التسريع |
 |---|---|---:|---:|---:|
@@ -166,25 +166,25 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 كل ما تفعله الشاشة متاح عبر REST API، ويمكن إرسال الصوت واستقباله عبر WebSocket.
 
-- مرجع REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- C API لمحرك التحويل (core API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- خيارات الخادم: `vcclient-server --help`، [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- مرجع REST / WebSocket: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- C API لمحرك التحويل (core API): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- خيارات الخادم: `vcclient-server --help`، [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## البنية
 
 | المجلد | المحتويات |
 |---|---|
-| `engines/rvc` | محرك الاستدلال (C++): CPU (AVX2 / NEON)، DirectML، TensorRT، Metal |
-| `crates/rvcn` | مغلِّف Rust للمحرك |
-| `apps/server-core` | مخزن النماذج، الإعدادات، توجيه الصوت، خيط التحويل |
-| `apps/vcclient-server` | خادم REST + WebSocket |
-| `apps/gui` | الشاشة (TypeScript + React) والنافذة (Tauri) |
+| `src/engines/rvc` | محرك الاستدلال (C++): CPU (AVX2 / NEON)، DirectML، TensorRT، Metal |
+| `src/crates/rvcn` | مغلِّف Rust للمحرك |
+| `src/apps/server-core` | مخزن النماذج، الإعدادات، توجيه الصوت، خيط التحويل |
+| `src/apps/vcclient-server` | خادم REST + WebSocket |
+| `src/apps/gui` | الشاشة (TypeScript + React) والنافذة (Tauri) |
 
 تعليمات البناء موجودة في ملف README لكل مجلد.
 
 ## الترخيص
 
-هذا البرنامج منشور بموجب ترخيص MIT ([LICENSE](../LICENSE)). تراخيص البرمجيات المضمّنة
+هذا البرنامج منشور بموجب ترخيص MIT ([LICENSE](LICENSE)). تراخيص البرمجيات المضمّنة
 معروضة في «خيارات أخرى» ← «معلومات التراخيص» على الشاشة وفي الملف `THIRD-PARTY-LICENSES.txt` ضمن الحزمة.
 
 لكل نموذج صوت شروط استخدام يحددها مؤلفه. التزم بها عند استخدام النموذج وعند نشر

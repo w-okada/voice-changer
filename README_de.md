@@ -46,7 +46,7 @@ Beides ist nicht nötig, wenn Sie nur den Server starten und einen Browser verwe
 Zeit für eine Umwandlung (Chunks von 80 ms, RMVPE für F0, kein Index). Die Werte sind Mediane, in Klammern steht das 99. Perzentil.
 Beide Versionen liefen auf demselben Rechner mit demselben Modell (v2, 40 kHz, mit F0). v1 ist die letzte Version der Reihe 1.5.3.
 
-![Umwandlungszeit von v1 und v3](docs/speed-v1-v3.en.svg)
+![Umwandlungszeit von v1 und v3](src/docs/speed-v1-v3.en.svg)
 
 | Rechner | Konfiguration | v1 | v3 | Beschleunigung |
 |---|---|---:|---:|---:|
@@ -168,25 +168,25 @@ Dort liegen die Modelle, Einstellungen, gemeinsamen Modelle, GPU-Caches und Prot
 
 Alles, was die Oberfläche tut, ist über die REST-API verfügbar, und Audio kann über WebSocket gesendet und empfangen werden.
 
-- Referenz zu REST / WebSocket: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- C-API der Umwandlungs-Engine (Core-API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- Server-Optionen: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- Referenz zu REST / WebSocket: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- C-API der Umwandlungs-Engine (Core-API): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- Server-Optionen: `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## Aufbau
 
 | Ordner | Inhalt |
 |---|---|
-| `engines/rvc` | Inferenz-Engine (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | Rust-Wrapper der Engine |
-| `apps/server-core` | Modellverwaltung, Einstellungen, Audio-Routing, Umwandlungs-Thread |
-| `apps/vcclient-server` | REST- und WebSocket-Server |
-| `apps/gui` | Oberfläche (TypeScript + React) und Fenster (Tauri) |
+| `src/engines/rvc` | Inferenz-Engine (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | Rust-Wrapper der Engine |
+| `src/apps/server-core` | Modellverwaltung, Einstellungen, Audio-Routing, Umwandlungs-Thread |
+| `src/apps/vcclient-server` | REST- und WebSocket-Server |
+| `src/apps/gui` | Oberfläche (TypeScript + React) und Fenster (Tauri) |
 
 Die Build-Anleitungen stehen in der README des jeweiligen Ordners.
 
 ## Lizenz
 
-Diese Software steht unter der MIT-Lizenz ([LICENSE](../LICENSE)). Die Lizenzen der mitgelieferten Software werden
+Diese Software steht unter der MIT-Lizenz ([LICENSE](LICENSE)). Die Lizenzen der mitgelieferten Software werden
 in der Oberfläche unter „Weitere Optionen“ → „Lizenzinformationen“ und in `THIRD-PARTY-LICENSES.txt` im Download angezeigt.
 
 Für jedes Stimmmodell gelten Nutzungsbedingungen, die sein Autor festgelegt hat. Halten Sie diese ein, wenn Sie ein Modell verwenden und

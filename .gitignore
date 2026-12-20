@@ -2,6 +2,10 @@
 target/
 target-*/
 /src/engines/rvc/build-*/
+/dist-package/
+
+# ビルドに使う外部の道具 (llvm-mingw など)
+/sdk/
 
 # OS が作るファイル
 .DS_Store

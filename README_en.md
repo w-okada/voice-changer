@@ -46,7 +46,7 @@ Neither is needed when you start only the server and use a browser.
 Time for one conversion (80 ms chunks, RMVPE for F0, no index). Figures are medians, with the 99th percentile in parentheses.
 Both versions ran on the same machine with the same model (v2, 40 kHz, with F0). v1 is the last 1.5.3 release.
 
-![Conversion time of v1 and v3](docs/speed-v1-v3.en.svg)
+![Conversion time of v1 and v3](src/docs/speed-v1-v3.en.svg)
 
 | Machine | Configuration | v1 | v3 | Speed-up |
 |---|---|---:|---:|---:|
@@ -166,25 +166,25 @@ It holds the models, settings, shared models, GPU caches and logs. Use `--data-d
 
 Everything the screen does is available through the REST API, and audio can be sent and received over WebSocket.
 
-- REST / WebSocket reference: [apps/vcclient-server/docs/api.md](apps/vcclient-server/docs/api.md)
-- C API of the conversion engine (core API): [engines/rvc/docs/core_api.md](engines/rvc/docs/core_api.md)
-- Server options: `vcclient-server --help`, [apps/vcclient-server/README.md](apps/vcclient-server/README.md)
+- REST / WebSocket reference: [apps/vcclient-server/docs/api.md](src/apps/vcclient-server/docs/api.md)
+- C API of the conversion engine (core API): [engines/rvc/docs/core_api.md](src/engines/rvc/docs/core_api.md)
+- Server options: `vcclient-server --help`, [apps/vcclient-server/README.md](src/apps/vcclient-server/README.md)
 
 ## Layout
 
 | Folder | Contents |
 |---|---|
-| `engines/rvc` | Inference engine (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
-| `crates/rvcn` | Rust wrapper of the engine |
-| `apps/server-core` | Model store, settings, audio routing, conversion thread |
-| `apps/vcclient-server` | REST + WebSocket server |
-| `apps/gui` | Screen (TypeScript + React) and window (Tauri) |
+| `src/engines/rvc` | Inference engine (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/crates/rvcn` | Rust wrapper of the engine |
+| `src/apps/server-core` | Model store, settings, audio routing, conversion thread |
+| `src/apps/vcclient-server` | REST + WebSocket server |
+| `src/apps/gui` | Screen (TypeScript + React) and window (Tauri) |
 
 Build instructions are in the README of each folder.
 
 ## License
 
-This software is released under the MIT License ([LICENSE](../LICENSE)). The licenses of the bundled software are
+This software is released under the MIT License ([LICENSE](LICENSE)). The licenses of the bundled software are
 shown in "More options" → "Licenses" on the screen and in `THIRD-PARTY-LICENSES.txt` of the download.
 
 Each voice model has terms of use set by its author. Follow them when you use a model and when you publish
