@@ -104,6 +104,9 @@ takes the next free port; the address is printed when it starts.
 
 The application is not code-signed.
 
+Because of this, your browser, Windows or antivirus software may show a warning when you download or start it,
+and some antivirus products may flag it by mistake. The released files are built from the source in this repository by GitHub Actions.
+
 - Windows: if SmartScreen shows a warning, choose "More info" → "Run anyway".
 - macOS: the first time, right-click `VCClient.app` → "Open". If it still does not open, run
   `xattr -dr com.apple.quarantine VCClient.app`.

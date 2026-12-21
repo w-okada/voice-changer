@@ -106,6 +106,9 @@ den nächsten freien Port; die Adresse wird beim Start ausgegeben.
 
 Die Anwendung ist nicht codesigniert.
 
+Deshalb können Browser, Windows oder Antivirensoftware beim Herunterladen oder Starten eine Warnung anzeigen,
+und manche Antivirenprogramme melden die Dateien fälschlicherweise. Die veröffentlichten Dateien werden von GitHub Actions aus dem Quellcode dieses Repositorys gebaut.
+
 - Windows: Wenn SmartScreen eine Warnung anzeigt, wählen Sie „Weitere Informationen“ → „Trotzdem ausführen“.
 - macOS: Beim ersten Mal Rechtsklick auf `VCClient.app` → „Öffnen“. Wenn sie sich trotzdem nicht öffnen lässt, führen Sie
   `xattr -dr com.apple.quarantine VCClient.app` aus.

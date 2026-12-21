@@ -35,6 +35,8 @@ env:
   NODE_VERSION: "24"
   PNPM_VERSION: "10.28.1"
   LLVM_MINGW_VERSION: "20240619"
+  # llvm-mingw-<版>-ucrt-ubuntu-20.04-x86_64.tar.xz の SHA-256。版を変えるときは一緒に変える
+  LLVM_MINGW_SHA256: "27d33157cc252c29ad6f777a96a0d94176fea1b534ff09b5071485def143b90e"
 
 jobs:
   linux:
@@ -78,6 +80,7 @@ jobs:
           name=llvm-mingw-$LLVM_MINGW_VERSION-ucrt-ubuntu-20.04-x86_64
           curl -fsSL -o /tmp/llvm-mingw.tar.xz \
             "https://github.com/mstorsjo/llvm-mingw/releases/download/$LLVM_MINGW_VERSION/$name.tar.xz"
+          echo "$LLVM_MINGW_SHA256  /tmp/llvm-mingw.tar.xz" | sha256sum -c -
           mkdir -p "$RUNNER_TEMP/llvm-mingw"
           tar -xJf /tmp/llvm-mingw.tar.xz -C "$RUNNER_TEMP/llvm-mingw"
           echo "LLVM_MINGW=$RUNNER_TEMP/llvm-mingw/$name" >> "$GITHUB_ENV"

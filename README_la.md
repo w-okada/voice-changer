@@ -106,6 +106,9 @@ proximum portum vacuum sumit; inscriptio initio ostenditur.
 
 Applicatio signo codicis non munita est.
 
+Quam ob rem navigatrum, Windows, vel programma antivirale monitum ostendere potest cum applicationem depromis vel incipis,
+et quaedam programmata antiviralia eam per errorem notare possunt. Fasciculi editi a GitHub Actions ex fontibus huius repositorii aedificantur.
+
 - Windows: si SmartScreen monitum ostendit, elige "More info" → "Run anyway".
 - macOS: prima vice `VCClient.app` dextra bulla preme → "Open". Si ne sic quidem aperitur, exsequere
   `xattr -dr com.apple.quarantine VCClient.app`.

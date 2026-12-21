@@ -106,6 +106,9 @@ usa el siguiente puerto libre; la dirección se muestra al iniciarse.
 
 La aplicación no tiene firma de código.
 
+Por eso, el navegador, Windows o el antivirus pueden mostrar una advertencia al descargarla o iniciarla,
+y algunos antivirus pueden detectarla por error. Los archivos publicados se compilan con GitHub Actions a partir del código fuente de este repositorio.
+
 - Windows: si SmartScreen muestra una advertencia, elige «Más información» → «Ejecutar de todas formas».
 - macOS: la primera vez, haz clic derecho en `VCClient.app` → «Abrir». Si aun así no se abre, ejecuta
   `xattr -dr com.apple.quarantine VCClient.app`.

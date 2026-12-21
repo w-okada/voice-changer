@@ -103,6 +103,9 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 
 本应用程序没有代码签名。
 
+因此，在下载或启动时，浏览器、Windows 或杀毒软件可能会显示警告，
+部分杀毒软件也可能误报。发布的文件是由 GitHub Actions 从本仓库的源代码构建的。
+
 - Windows: 如果 SmartScreen 显示警告，请选择“更多信息”→“仍要运行”。
 - macOS: 首次启动时，右键单击 `VCClient.app` →“打开”。如果仍然无法打开，请运行
   `xattr -dr com.apple.quarantine VCClient.app`。

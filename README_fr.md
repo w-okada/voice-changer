@@ -106,6 +106,9 @@ prend le port libre suivant ; l'adresse est affichée au démarrage.
 
 L'application n'est pas signée.
 
+C'est pourquoi le navigateur, Windows ou un antivirus peuvent afficher un avertissement lors du téléchargement ou du démarrage,
+et certains antivirus peuvent la signaler à tort. Les fichiers publiés sont construits par GitHub Actions à partir du code source de ce dépôt.
+
 - Windows : si SmartScreen affiche un avertissement, choisissez « Informations complémentaires » → « Exécuter quand même ».
 - macOS : la première fois, faites un clic droit sur `VCClient.app` → « Ouvrir ». Si elle ne s'ouvre toujours pas, exécutez
   `xattr -dr com.apple.quarantine VCClient.app`.

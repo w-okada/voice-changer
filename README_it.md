@@ -107,6 +107,9 @@ usa la successiva porta libera; l'indirizzo viene mostrato all'avvio.
 
 L'applicazione non è firmata.
 
+Per questo motivo il browser, Windows o il software antivirus possono mostrare un avviso durante il download o l'avvio,
+e alcuni antivirus possono segnalarla per errore. I file pubblicati sono compilati da GitHub Actions a partire dal codice sorgente di questo repository.
+
 - Windows: se SmartScreen mostra un avviso, scegliere «Ulteriori informazioni» → «Esegui comunque».
 - macOS: la prima volta, fare clic con il pulsante destro su `VCClient.app` → «Apri». Se ancora non si apre, eseguire
   `xattr -dr com.apple.quarantine VCClient.app`.

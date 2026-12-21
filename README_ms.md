@@ -105,6 +105,9 @@ mengambil port kosong yang seterusnya; alamatnya dipaparkan semasa pelayan bermu
 
 Aplikasi ini tidak ditandatangani kod.
 
+Oleh itu, pelayar, Windows atau perisian antivirus mungkin memaparkan amaran semasa anda memuat turun atau memulakannya,
+dan sesetengah perisian antivirus mungkin mengesannya secara silap. Fail yang diedarkan dibina daripada kod sumber dalam repositori ini oleh GitHub Actions.
+
 - Windows: jika SmartScreen memaparkan amaran, pilih "More info" → "Run anyway".
 - macOS: pada kali pertama, klik kanan `VCClient.app` → "Open". Jika masih tidak dapat dibuka, jalankan
   `xattr -dr com.apple.quarantine VCClient.app`.
