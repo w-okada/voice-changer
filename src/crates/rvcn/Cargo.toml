@@ -1,6 +1,6 @@
 [package]
 name = "rvcn"
-version = "3.0.0"
+version = "3.0.1"
 edition = "2024"
 publish = false
 description = "Safe Rust wrapper of the rvc-native C API (src/engines/rvc): RVC v2 realtime voice conversion on CPU / TensorRT / DirectML / Metal"

@@ -1355,7 +1355,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rvcn"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "cc",
 ]
@@ -1469,7 +1469,7 @@ dependencies = [
 
 [[package]]
 name = "server-core"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "alsa",
  "cpal",
@@ -1907,7 +1907,7 @@ checksum = "3a3b425286980a367278453f3b6d28cdcb134b574e5a35824a6ff5eebad50bb6"
 
 [[package]]
 name = "vcclient-server"
-version = "3.0.0"
+version = "3.0.1"
 dependencies = [
  "axum",
  "axum-server",

@@ -33,6 +33,11 @@ cp "$APPS/gui/src-tauri/target/$TARGET/release/vcclient-app.exe" \
   "$APPS/gui/src-tauri/target/$TARGET/release/WebView2Loader.dll" "$STAGE/"
 llvm-strip --strip-debug -o "$STAGE/vcclient-server.exe" "$APPS/vcclient-server/target/$TARGET/release/vcclient-server.exe"
 llvm-strip --strip-debug "$STAGE/vcclient-app.exe"
+# サーバの exe にマニフェスト (文字コードを UTF-8 にする指定) が入っていること
+if ! grep -a -q "<activeCodePage" "$STAGE/vcclient-server.exe"; then
+  echo "vcclient-server.exe has no activeCodePage manifest" >&2
+  exit 1
+fi
 # 追加の DLL に依存していないこと (Windows 付属のものと WebView2Loader.dll だけ)
 for exe in vcclient-server.exe vcclient-app.exe; do
   if llvm-objdump -p "$STAGE/$exe" | grep 'DLL Name' | grep -qiE 'libc\+\+|libunwind|libgcc|libstdc|libwinpthread'; then
