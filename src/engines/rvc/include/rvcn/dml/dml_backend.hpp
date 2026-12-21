@@ -122,7 +122,16 @@ struct Device {
     slot_list_[0] = list;
     chk(d3d->CreateFence(0, D3D12_FENCE_FLAG_NONE, IID_PPV_ARGS(&fence)), "CreateFence");
     event = CreateEventA(nullptr, FALSE, FALSE, nullptr);
-    chk(create1(d3d, DML_CREATE_DEVICE_FLAG_NONE, DML_FEATURE_LEVEL_2_1, IID_PPV_ARGS(&dml)), "DMLCreateDevice1");
+    {
+      const HRESULT hr_dml = create1(d3d, DML_CREATE_DEVICE_FLAG_NONE, DML_FEATURE_LEVEL_2_1, IID_PPV_ARGS(&dml));
+      // DXGI_ERROR_UNSUPPORTED: the loaded DirectML.dll is older than the feature level asked for (the one in Windows 10 is)
+      if (hr_dml == DXGI_ERROR_UNSUPPORTED)
+        throw std::runtime_error(
+            "DMLCreateDevice1 failed (HRESULT 0x887a0004): the DirectML.dll of this Windows is too old (" + dll_path +
+            "). On Windows 10, put a newer DirectML.dll next to vcclient-server.exe (see \"Using a GPU\" in the README), "
+            "or choose the CPU backend.");
+      chk(hr_dml, "DMLCreateDevice1");
+    }
     chk(dml->CreateCommandRecorder(IID_PPV_ARGS(&recorder)), "CreateCommandRecorder");
     DML_FEATURE_LEVEL req[] = {DML_FEATURE_LEVEL_2_1, DML_FEATURE_LEVEL_3_0, DML_FEATURE_LEVEL_3_1, DML_FEATURE_LEVEL_4_0,
                                DML_FEATURE_LEVEL_4_1, DML_FEATURE_LEVEL_5_0, DML_FEATURE_LEVEL_5_1, DML_FEATURE_LEVEL_5_2,

@@ -142,6 +142,10 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 在“更多选项”→“高级设置”中选择后端。只会列出该下载包支持的后端。
 
 - **Windows (DirectML)** 和 **macOS (Metal)** 无需额外准备。
+- **在 Windows 10 上使用 DirectML** 时，需要自行放入较新的 `DirectML.dll`。Windows 10 自带的版本过旧，
+  直接开始转换会出现 `DMLCreateDevice1 failed` 错误。请打开 NuGet 上的 [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML)，点击
+  “Download package”，把下载的 `.nupkg` 的扩展名改为 `.zip` 并解压，然后把其中的 `bin\x64-win\DirectML.dll` 复制到
+  `vcclient-server.exe` 所在的文件夹。Windows 11 不需要这样做。
 - **Linux (TensorRT)** 需要 NVIDIA 驱动程序以及 NVIDIA TensorRT-RTX 和 CUDA 运行时库，这些库
   不包含在下载包中。点击“高级设置”的后端一栏中的下载按钮，即可从 NVIDIA 的发布源获取它们
   并保存到数据文件夹 (下载约 90 MB，占用磁盘约 210 MB)。

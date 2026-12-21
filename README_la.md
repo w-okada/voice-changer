@@ -145,6 +145,10 @@ dum tempus tractationis in «Efficacia» infra longitudinem segmenti manet.
 Machinam computandi elige in «Plures optiones» → «Optiones provectae». Eae tantum ostenduntur quas sarcina deprompta sustinet.
 
 - **Windows (DirectML)** et **macOS (Metal)** nulla alia praeparatione egent.
+- **DirectML in Windows 10** recentiorem `DirectML.dll` requirit, quam ipse addere debes. Ea quae cum Windows 10 traditur nimis vetus est,
+  et conversio incipiens errore `DMLCreateDevice1 failed` deficit. Aperi [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) apud NuGet, preme
+  "Download package", fasciculi `.nupkg` deprompti extensionem in `.zip` muta, eum explica, et `bin\x64-win\DirectML.dll` in eum folliculum transcribe
+  qui `vcclient-server.exe` continet. In Windows 11 hoc non opus est.
 - **Linux (TensorRT)** agitatorem NVIDIA et bibliothecas NVIDIA TensorRT-RTX et CUDA runtime requirit, quae
   in sarcina non continentur. Preme bullam arcessendi in parte machinae computandi in «Optiones provectae», ut eae
   ex distributione NVIDIA arcessantur et in capsa datorum ponantur (circiter 90 MB arcessenda, circiter 210 MB in disco).

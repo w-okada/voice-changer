@@ -142,6 +142,10 @@ v3는 새로 작성한 버전입니다. v2 이전의 설정, 데이터, API와�
 "추가 옵션" → "고급 설정"에서 백엔드를 선택합니다. 해당 배포 파일이 지원하는 백엔드만 표시됩니다.
 
 - **Windows (DirectML)** 와 **macOS (Metal)** 는 추가 준비가 필요 없습니다.
+- **Windows 10에서 DirectML을 사용**하려면 새 `DirectML.dll`을 직접 넣어야 합니다. Windows 10에 포함된 것은 오래되어,
+  그대로는 변환을 시작할 때 `DMLCreateDevice1 failed` 오류가 납니다. NuGet의 [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML)에서
+  "Download package"를 누르고, 받은 `.nupkg`의 확장자를 `.zip`으로 바꿔 압축을 푼 다음, 안에 있는 `bin\x64-win\DirectML.dll`을
+  `vcclient-server.exe`와 같은 폴더에 넣으십시오. Windows 11에서는 필요 없습니다.
 - **Linux (TensorRT)** 는 NVIDIA 드라이버와 NVIDIA TensorRT-RTX 및 CUDA 런타임 라이브러리가 필요하며, 이들은
   배포 파일에 포함되어 있지 않습니다. "고급 설정"의 백엔드 항목에 있는 내려받기 버튼을 누르면 NVIDIA 배포처에서
   내려받아 데이터 폴더에 저장합니다 (다운로드 약 90 MB, 디스크에서 약 210 MB).

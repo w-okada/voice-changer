@@ -145,6 +145,10 @@ selagi masa pemprosesan dalam "Prestasi" kekal di bawah panjang cebisan.
 Pilih backend dalam "Pilihan lain" → "Tetapan lanjutan". Hanya backend yang disokong oleh muat turun itu disenaraikan.
 
 - **Windows (DirectML)** dan **macOS (Metal)** tidak memerlukan persediaan tambahan.
+- **DirectML pada Windows 10** memerlukan `DirectML.dll` yang lebih baharu, yang perlu anda tambah sendiri. Fail yang disertakan dengan Windows 10 terlalu lama,
+  dan penukaran gagal dimulakan dengan ralat `DMLCreateDevice1 failed`. Buka [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) di NuGet, klik
+  "Download package", tukar sambungan fail `.nupkg` yang dimuat turun kepada `.zip`, ekstrak, dan salin `bin\x64-win\DirectML.dll` ke dalam folder
+  yang mengandungi `vcclient-server.exe`. Windows 11 tidak memerlukannya.
 - **Linux (TensorRT)** memerlukan pemacu NVIDIA serta pustaka masa jalan NVIDIA TensorRT-RTX dan CUDA, yang
   tidak disertakan dalam muat turun. Tekan butang muat turun di bahagian backend dalam "Tetapan lanjutan" untuk mendapatkannya
   daripada sumber pengedaran NVIDIA dan menyimpannya dalam folder data (kira-kira 90 MB untuk dimuat turun, kira-kira 210 MB pada cakera).

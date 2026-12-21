@@ -143,6 +143,10 @@ when the processing time in "Performance" stays below the chunk length.
 Choose the backend in "More options" → "Advanced settings". Only the backends that the download supports are listed.
 
 - **Windows (DirectML)** and **macOS (Metal)** need no extra setup.
+- **DirectML on Windows 10** needs a newer `DirectML.dll` that you add yourself. The one that ships with Windows 10 is too old,
+  and starting a conversion fails with `DMLCreateDevice1 failed`. Open [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) on NuGet, click
+  "Download package", rename the downloaded `.nupkg` to `.zip`, extract it, and copy `bin\x64-win\DirectML.dll` into the folder
+  that contains `vcclient-server.exe`. Windows 11 does not need this.
 - **Linux (TensorRT)** needs the NVIDIA driver and the NVIDIA TensorRT-RTX and CUDA runtime libraries, which are
   not included in the download. Press the download button in the backend section of "Advanced settings" to get them
   from NVIDIA's distribution and store them in the data folder (about 90 MB to download, about 210 MB on disk).

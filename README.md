@@ -139,6 +139,10 @@ v3 は作り直した版です。v2 までの設定、データ、API との互�
 「詳細メニュー」→「詳細設定」でバックエンドを選びます。その配布物で使えるものだけが出ます。
 
 - **Windows (DirectML)** と **macOS (Metal)** は、追加の準備は要りません。
+- **Windows 10 で DirectML を使う**には、新しい `DirectML.dll` を自分で置く必要があります。Windows 10 に付属のものは古く、
+  そのままでは変換を始めると `DMLCreateDevice1 failed` というエラーになります。NuGet の [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) で
+  「Download package」を押し、取得した `.nupkg` の拡張子を `.zip` に変えて展開して、中の `bin\x64-win\DirectML.dll` を
+  `vcclient-server.exe` と同じフォルダに置いてください。Windows 11 では要りません。
 - **Linux (TensorRT)** は、NVIDIA のドライバに加えて、NVIDIA の TensorRT-RTX と CUDA のランタイムライブラリが必要です。
   配布物には入っていません。「詳細設定」のバックエンドの欄にある取得のボタンを押すと、NVIDIA の配布元から取得して
   データの置き場に保存します (取得は約 90 MB、保存後は約 210 MB)。取得すると、NVIDIA のライセンスに同意したことになります。

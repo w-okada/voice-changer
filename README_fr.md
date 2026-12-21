@@ -146,6 +146,10 @@ tant que le temps de traitement indiqué dans « Performances » reste inférieu
 Choisissez le backend dans « Plus d'options » → « Paramètres avancés ». Seuls les backends pris en charge par le téléchargement sont listés.
 
 - **Windows (DirectML)** et **macOS (Metal)** ne nécessitent aucune configuration supplémentaire.
+- **DirectML sous Windows 10** nécessite une version plus récente de `DirectML.dll`, à ajouter vous-même. Celle fournie avec Windows 10 est trop ancienne,
+  et le démarrage de la conversion échoue avec `DMLCreateDevice1 failed`. Ouvrez [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) sur NuGet, cliquez sur
+  « Download package », renommez le fichier `.nupkg` téléchargé en `.zip`, extrayez-le et copiez `bin\x64-win\DirectML.dll` dans le dossier
+  qui contient `vcclient-server.exe`. Ce n'est pas nécessaire sous Windows 11.
 - **Linux (TensorRT)** nécessite le pilote NVIDIA ainsi que les bibliothèques d'exécution NVIDIA TensorRT-RTX et CUDA, qui ne sont
   pas incluses dans le téléchargement. Appuyez sur le bouton de téléchargement dans la section backend des « Paramètres avancés » pour
   les récupérer depuis la distribution de NVIDIA et les stocker dans le dossier de données (environ 90 MB à télécharger, environ 210 MB

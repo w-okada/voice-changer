@@ -38,6 +38,10 @@ GPU
 ---
 「詳細設定」でバックエンドを選びます。CPU だけでも動きます。
     Windows  DirectML (Direct3D 12 対応の GPU。メーカーは問いません)
+             Windows 10 では、付属の DirectML.dll が古いので、新しいものを自分で置く必要があります。
+             https://www.nuget.org/packages/Microsoft.AI.DirectML で「Download package」を押し、
+             取得した .nupkg の拡張子を .zip に変えて展開して、中の bin\x64-win\DirectML.dll を
+             vcclient-server.exe と同じフォルダに置いてください。Windows 11 では要りません。
     macOS    Metal (Apple シリコン)
     Linux    TensorRT (NVIDIA の GPU)。NVIDIA のドライバに加えて、NVIDIA のライブラリ (TensorRT for RTX 1.7 と
              CUDA 12 のランタイム) が必要です。これらは NVIDIA の許諾の下で配布されているもので、
@@ -100,6 +104,10 @@ GPU
 ---
 Choose the backend in "Advanced settings". The CPU alone works too.
     Windows  DirectML (any GPU with Direct3D 12, any vendor)
+             On Windows 10 the bundled DirectML.dll is too old, so add a newer one yourself:
+             open https://www.nuget.org/packages/Microsoft.AI.DirectML, click "Download package",
+             rename the downloaded .nupkg to .zip, extract it, and copy bin\x64-win\DirectML.dll
+             into the folder that contains vcclient-server.exe. Windows 11 does not need this.
     macOS    Metal (Apple silicon)
     Linux    TensorRT (NVIDIA GPUs). Besides the NVIDIA driver it needs NVIDIA's
              libraries (TensorRT for RTX 1.7 and the CUDA 12 runtime). They are
