@@ -9,6 +9,10 @@
 // 32k [10,8,2,2] / [20,16,4,4], 40k [10,10,2,2] / [16,16,4,4], 48k [12,10,2,2] / [24,20,4,4]).  One feature frame
 // (10 ms) yields `upp` = sr / 100 output samples.  v1 checkpoints are rejected.
 //
+// Applio's RefineGAN decoder ("vocoder": "RefineGAN" in the checkpoint; 24 / 32 kHz) is supported as a second
+// generator behind the same TextEncoder and Flow: see the RefineGAN section below (definition taken from
+// IAHispano/Applio, MIT; rvc/lib/algorithm/generators/refinegan.py).  It needs F0.
+//
 // Shapes are fixed at construction (frames, skip_head); all buffers are allocated once.
 // `infer()` performs no dynamic allocation.
 #pragma once
@@ -56,6 +60,8 @@ class Synth {
   // has_f0: true = SynthesizerTrnMs768NSFsid (pitch embedding + NSF generator),
   //         false = SynthesizerTrnMs768NSFsid_nono (no pitch embedding, plain HiFi-GAN generator).
   bool has_f0 = true;
+  bool refine = false;   // decoder: false = NSF-HiFiGAN, true = RefineGAN (Applio)
+  std::string embedder;  // "embedder_model" of the checkpoint ("" when the file does not say: ContentVec)
   std::vector<int> rb_k, up_rates, up_k;
   std::vector<std::vector<int>> rb_d;
   int flow_layers = 3, flow_k = 5, n_flows = 4;
@@ -81,8 +87,9 @@ class Synth {
     T = o.frames;
     head = o.skip_head;
     if (T < 1 || head < 0 || head >= T) throw std::runtime_error("invalid frames / skip_head");
+    if (refine) opt.exact_tail = false;  // RefineGAN: official semantics only
     dstart = head;
-    if (o.exact_tail && head > 0) {
+    if (opt.exact_tail && head > 0) {
       int m = 0;
       while (head - m > 0 && !plan(head - m)) ++m;
       dstart = head - m;
@@ -100,7 +107,8 @@ class Synth {
     half_ = o.half_flow;
     build_flow(ck);
     half_ = o.half_dec;
-    build_decoder(ck);
+    if (refine) build_refinegan(ck);
+    else build_decoder(ck);
     set_speaker(o.speaker);
     ar_.prefault();
   }
@@ -108,7 +116,12 @@ class Synth {
   Exec& exec() { return ex_; }
   size_t arena_bytes() const { return ar_.bytes(); }
   int out_samples() const { return (T - head) * upp; }
-  int noise_samples() const { return has_f0 ? Td * upp : 0; }
+  // Standard-normal values one call consumes after the flow noise.  HiFi-GAN: the additive noise of the sine
+  // source.  RefineGAN: the source noise followed by the noise of every AdaIN (see rg_decoder for the order).
+  int noise_samples() const { return refine ? rg_noise_ : has_f0 ? Td * upp : 0; }
+  // true: the decoder draws its own noise when `nsf_noise` is null (RefineGAN needs millions of values per
+  // call, so it has a fast generator of its own); false: the caller must supply it.
+  bool self_noise() const { return refine; }
   int rnd_frames() const { return Tf; }
 
   void set_speaker(int sid) {
@@ -125,7 +138,7 @@ class Synth {
         flow_[f].in_bias[l][ch] = flow_[f].in_bias0[l][size_t(ch)] + s;
       }
     }
-    for (int o = 0; o < up_init; ++o) {
+    for (int o = 0; o < pre_ch_; ++o) {
       const float* w = dec_cond_w_.data() + size_t(o) * gin;
       float s = 0.f;
       for (int c = 0; c < gin; ++c) s += w[c] * g[c];
@@ -137,7 +150,8 @@ class Synth {
   // pitch  : [T]            coarse pitch 0..255        (ignored / may be null when !has_f0)
   // pitchf : [T]            f0 in Hz                   (ignored / may be null when !has_f0)
   // rnd    : [Tf][inter]    flow input noise (channels-last), Tf = T - max(skip_head-24, 0)
-  // nsf_noise : [Td*upp]    NSF additive noise (standard normal) for frames [dstart, T)  (unused when !has_f0)
+  // nsf_noise : [noise_samples()]  decoder noise (standard normal); HiFi-GAN: NSF additive noise for frames
+  //             [dstart, T) (unused when !has_f0).  RefineGAN: may be null (the decoder then draws its own).
   // audio  : [(T-skip_head)*upp]
   // dbg_stats / dbg_z : optional dumps of [Tf][2*inter] (m_p, logs_p) and [Tf][inter] (z after flow)
   void infer(const float* phone, const int32_t* pitch, const float* pitchf, const float* rnd,
@@ -165,8 +179,84 @@ class Synth {
   }
   void run_source(const float* pitchf, const float* nsf_noise) {
     ScopedDenormalsOff dz;
-    if (has_f0) source(pitchf, nsf_noise);
+    if (!has_f0) return;
+    if (refine) rg_source(pitchf, nsf_noise, nullptr);
+    else source(pitchf, nsf_noise);
   }
+  // ---- RefineGAN: what the GPU graph (dml/synth_dml.hpp) shares with this class ----
+  // Decoder noise of one call = source noise [Td * upp], then the AdaIN noise of every (stage, block, before /
+  // after the ResBlock) site in execution order.  This class reads a site as [T][C]; the graph reads it as [C][T].
+  int rg_source_noise() const { return Td * upp; }
+  // n standard-normal values from the fast generator (a new sequence on every call)
+  void fill_noise(float* p, size_t n) {
+    const float* tab = normal_table();
+    rg_seed_ += 0xA0761D6478BD642Full;
+    const uint64_t seed = rg_seed_;
+    par_range(int((n + 4095) / 4096), 16, [&](int a, int b) {
+      FastRng rng(seed ^ (uint64_t(a) * 0xD1B54A32D192ED03ull));
+      for (int q = a; q < b; ++q) {
+        const size_t i0 = size_t(q) * 4096, i1 = i0 + 4096 < n ? i0 + 4096 : n;
+        size_t i = i0;
+        for (; i + 4 <= i1; i += 4) rng.normal(p + i, 4, tab);
+        if (i < i1) {
+          float t[4];
+          rng.normal(t, 4, tab);
+          for (size_t k = 0; i + k < i1; ++k) p[i + k] = t[k];
+        }
+      }
+    });
+  }
+  // AdaIN part of the noise (after the source noise): [T][C] per site -> [C][T] per site
+  void rg_noise_to_nchw(const float* src, float* dst) const {
+    for (int i = 0; i < 4; ++i) {
+      const int Tn = rg_[i].T, C = rg_[i].C;
+      for (int site = 0; site < 6; ++site) {
+        for (int t = 0; t < Tn; ++t)
+          for (int c = 0; c < C; ++c) dst[size_t(c) * Tn + t] = src[size_t(t) * C + c];
+        src += size_t(Tn) * C;
+        dst += size_t(Tn) * C;
+      }
+    }
+  }
+  // torchaudio.functional.resample(orig = r, new = 1, sinc_interp_kaiser) as used by the generator:
+  // kernel[k] for k in [0, 2*width + r), output t reads input rows t*r - width + k.
+  static std::vector<float> rg_kernel(int r, int& width) {
+    const double lpw = 64.0, rolloff = 0.9475937167399596, beta = 14.769656459379492;
+    width = int(std::ceil(lpw * r / rolloff));
+    auto i0 = [](double x) {  // modified Bessel function of the first kind, order 0
+      double sum = 1.0, term = 1.0;
+      const double q = x * x / 4.0;
+      for (int k = 1; k < 500; ++k) {
+        term *= q / (double(k) * k);
+        sum += term;
+        if (term < sum * 1e-17) break;
+      }
+      return sum;
+    };
+    const double i0b = i0(beta);
+    std::vector<float> h(size_t(2 * width + r));
+    for (int k = 0; k < 2 * width + r; ++k) {
+      double t = double(k - width) / r * rolloff;
+      t = t < -lpw ? -lpw : t > lpw ? lpw : t;
+      const double win = i0(beta * std::sqrt(1.0 - (t / lpw) * (t / lpw))) / i0b;
+      t *= M_PI;
+      const double sinc = t == 0.0 ? 1.0 : std::sin(t) / t;
+      h[size_t(k)] = float(sinc * win * (rolloff / r));
+    }
+    return h;
+  }
+  // nn.Upsample(scale_factor = u, mode = "linear") as the kernel of a transposed convolution with stride u:
+  // w[k] = tri((k - u/2 + 0.5) / u - 0.5), k in [0, 2u), on an input padded by one replicated row at each end
+  // (output padding 3u/2 at each end).  u must be even.
+  static std::vector<float> rg_linear_kernel(int u) {
+    std::vector<float> w(size_t(2 * u));
+    for (int k = 0; k < 2 * u; ++k) {
+      const double d = std::fabs((k - u / 2 + 0.5) / u - 0.5);
+      w[size_t(k)] = float(d < 1.0 ? 1.0 - d : 0.0);
+    }
+    return w;
+  }
+
   const float* z() const { return Z_.p; }      // [Tf][inter], channels-last
   const float* har() const { return HAR_.p; }  // [Td*upp]; null when !has_f0
 
@@ -253,10 +343,24 @@ class Synth {
     const int ver = ck.get(root, "version");
     if (ver < 0 || ck.at(ver).kind != pth::Kind::Str || ck.at(ver).s != "v2")
       throw std::runtime_error("only RVC v2 models are supported (v1 is not)");
+    // Applio writes the decoder and the feature model the voice was trained with.  Files without the keys (the
+    // official RVC and most other trainers) are HiFi-GAN + ContentVec.
+    // The decoder is decided by the weights in the file; the label is only checked for names this library does
+    // not know (a file may carry no label, or a label that was edited).
+    const int voc = ck.get(root, "vocoder");
+    if (voc >= 0 && ck.at(voc).kind == pth::Kind::Str) {
+      const std::string& v = ck.at(voc).s;
+      if (v != "RefineGAN" && v != "HiFi-GAN")
+        throw std::runtime_error("unsupported vocoder '" + v + "' (supported: HiFi-GAN, RefineGAN)");
+    }
+    refine = has(ck, wd_, "dec.pre_conv.bias") && has(ck, wd_, "dec.mel_conv.bias");
+    const int emb = ck.get(root, "embedder_model");
+    if (emb >= 0 && ck.at(emb).kind == pth::Kind::Str) embedder = ck.at(emb).s;
     const int f0 = ck.get(root, "f0");  // official loader: cpt.get("f0", 1)
     const int f0v = f0 < 0 ? 1 : as_int(ck, f0);
     if (f0v != 0 && f0v != 1) throw std::runtime_error("unsupported 'f0' flag (expected 0 or 1)");
     has_f0 = f0v == 1;
+    if (refine && !has_f0) throw std::runtime_error("RefineGAN models without F0 do not exist (unsupported)");
     const auto& c = ck.at(cfg).items;
     inter = as_int(ck, c[2]);
     hidden = as_int(ck, c[3]);
@@ -277,10 +381,12 @@ class Synth {
       sr = int(ck.at(srh).i);
     } else if (ck.at(srh).kind == pth::Kind::Str) {
       const std::string& t = ck.at(srh).s;
-      sr = t == "32k" ? 32000 : t == "40k" ? 40000 : t == "48k" ? 48000 : 0;
+      sr = t == "24k" ? 24000 : t == "32k" ? 32000 : t == "40k" ? 40000 : t == "48k" ? 48000 : 0;
     }
-    if (sr != 32000 && sr != 40000 && sr != 48000)
-      throw std::runtime_error("unsupported sampling rate (expected 32000, 40000 or 48000)");
+    // 24 kHz exists only as a RefineGAN layout
+    if (sr != 32000 && sr != 40000 && sr != 48000 && !(refine && sr == 24000))
+      throw std::runtime_error(refine ? "unsupported sampling rate (expected 24000, 32000, 40000 or 48000)"
+                                      : "unsupported sampling rate (expected 32000, 40000 or 48000)");
     feat_dim = 768;
     const int eg = ck.get(wd_, "emb_g.weight");
     if (eg < 0) throw std::runtime_error("emb_g.weight missing");
@@ -296,6 +402,12 @@ class Synth {
     // one feature frame is 10 ms: the v2 configurations (32k: 10*8*2*2, 40k: 10*10*2*2, 48k: 12*10*2*2) satisfy this;
     // the v1-style 5-stage layouts are rejected by the 4-stage check above.
     if (upp * 100 != sr) throw std::runtime_error("upsampling product does not match the sampling rate (sr / 100)");
+    // RefineGAN: the F0 branch starts from 16 channels and doubles four times, which fixes the width at 512
+    if (refine && up_init != 512) throw std::runtime_error("unsupported RefineGAN configuration (upsample_initial_channel must be 512)");
+    for (int u : up_rates)
+      if (refine && u % 2 != 0) throw std::runtime_error("unsupported RefineGAN configuration (odd upsampling rate)");
+
+    pre_ch_ = refine ? up_init / 2 : up_init;
   }
 
   // ======================= exact-tail planning =======================
@@ -684,6 +796,7 @@ class Synth {
   PackedConv conv_pre_;
   std::vector<float> pre_bias0_, dec_cond_w_, dec_cond_b_, emb_g_, post_w_;
   float* pre_bias_ = nullptr;
+  int pre_ch_ = 0;  // channels the speaker embedding is added to (HiFi-GAN: conv_pre, RefineGAN: mel_conv)
   float lin_w_ = 1.f, lin_b_ = 0.f;
   Stage st_[4];
   Seq ZD_, HAR_, PST_;
@@ -835,6 +948,7 @@ class Synth {
   }
 
   void decoder(const float* f0, const float* noise, float* audio) {
+    if (refine) return rg_decoder(f0, noise, audio);
     double t0 = now_ms(), t1;
     if (has_f0) source(f0, noise);
     t1 = now_ms(); prof[P_SRC] += t1 - t0; t0 = t1;
@@ -878,6 +992,392 @@ class Synth {
       }
     });
     t1 = now_ms(); prof[P_POST] += t1 - t0;
+  }
+
+
+  // ======================= RefineGAN generator (Applio) =======================
+  // Applio's RefineGANGenerator, inference path:
+  //   source : F0 linearly interpolated to the output rate -> sine (fundamental only) + noise -> merge (1x1, tanh)
+  //   F0 branch (U-Net encoder): pre_conv (1 -> 16, k7); then four times [leaky_relu, keep as skip, low-pass
+  //            resample down by the upsampling rate of the matching stage (windowed sinc, Kaiser), conv k7 that
+  //            doubles the channels]  -> 256 channels at the frame rate
+  //   mel    : mel_conv (inter -> 256, k7) + speaker; concatenated with the F0 branch -> 512 channels
+  //   stage i: leaky_relu, linear upsampling by rate[i], concatenation with the skip of the same rate,
+  //            input_conv (k7, halves the channels), then three blocks in parallel (kernel 3 / 7 / 11):
+  //            [x + noise * w -> leaky_relu] -> ResBlock (dilations 1, 3, 5) -> [x + noise * w -> leaky_relu];
+  //            the stage output is the mean of the three
+  //   out    : leaky_relu, conv_post (k7, no bias), tanh
+  // All leaky_relu slopes are 0.2.  The decoder sees frames [dstart, T) only (official skip_head semantics).
+  struct RStage {
+    int Cin = 0, C = 0, Cd = 0, T = 0, u = 1;
+    PackedConv in, c1[3][3], c2[3][3];
+    std::vector<float> w_pre[3], w_post[3];  // AdaIN noise weights per channel
+    Seq V;                // [T][Cin + Cd]: upsampled input | skip of the F0 branch
+    Seq X, X0, A, B, R, S;
+  };
+  static constexpr int kRgK[3] = {3, 7, 11}, kRgD[3] = {1, 3, 5};
+  RStage rg_[4];
+  PackedConv rg_pre_, rg_down_[4], rg_mel_;
+  Seq rg_rs_[4];                   // resampled F0 branch: input of rg_down_[j]
+  std::vector<float> rg_fir_[4];   // low-pass kernels of the four down-samplings
+  int rg_width_[4] = {}, rg_rate_[4] = {};
+  Seq rg_u0_;                      // [Td][up_init]: mel_conv | F0 branch
+  float* rg_f0_ = nullptr;         // [Td * upp] interpolated F0
+  int rg_noise_ = 0;
+  uint64_t rg_seed_ = 0x243F6A8885A308D3ull;
+
+  // Standard-normal table: the inverse CDF at 65536 equally probable points.  One draw is a table read with 16
+  // random bits, so the millions of values a call needs cost about as much as copying them.
+  static const float* normal_table() {
+    static const std::vector<float> tab = [] {
+      std::vector<float> t(65536);
+      for (int i = 0; i < 65536; ++i) t[size_t(i)] = float(inv_normal_cdf((i + 0.5) / 65536.0));
+      return t;
+    }();
+    return tab.data();
+  }
+  // Inverse of the standard normal CDF (rational approximation by P. J. Acklam, relative error < 1.2e-9).
+  static double inv_normal_cdf(double p) {
+    static const double a[] = {-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
+                               1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00};
+    static const double b[] = {-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
+                               6.680131188771972e+01, -1.328068155288572e+01};
+    static const double c[] = {-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00,
+                               -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00};
+    static const double d[] = {7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00,
+                               3.754408661907416e+00};
+    const double lo = 0.02425;
+    if (p < lo) {
+      const double q = std::sqrt(-2 * std::log(p));
+      return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
+             ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+    }
+    if (p > 1 - lo) return -inv_normal_cdf(1 - p);
+    const double q = p - 0.5, r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
+           (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  struct FastRng {  // xoshiro256++
+    uint64_t s[4];
+    static uint64_t rotl(uint64_t x, int k) { return (x << k) | (x >> (64 - k)); }
+    explicit FastRng(uint64_t seed) {
+      for (auto& v : s) {  // splitmix64
+        seed += 0x9E3779B97F4A7C15ull;
+        uint64_t z = seed;
+        z = (z ^ (z >> 30)) * 0xBF58476D1CE4E5B9ull;
+        z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+        v = z ^ (z >> 31);
+      }
+    }
+    RVCN_INLINE uint64_t next() {
+      const uint64_t r = rotl(s[0] + s[3], 23) + s[0], t = s[1] << 17;
+      s[2] ^= s[0]; s[3] ^= s[1]; s[1] ^= s[2]; s[0] ^= s[3]; s[2] ^= t;
+      s[3] = rotl(s[3], 45);
+      return r;
+    }
+    // n standard-normal values (n multiple of 4)
+    RVCN_INLINE void normal(float* p, int n, const float* tab) {
+      for (int i = 0; i < n; i += 4) {
+        const uint64_t v = next();
+        p[i] = tab[v & 0xffff];
+        p[i + 1] = tab[(v >> 16) & 0xffff];
+        p[i + 2] = tab[(v >> 32) & 0xffff];
+        p[i + 3] = tab[v >> 48];
+      }
+    }
+  };
+
+  void build_refinegan(const pth::Checkpoint& ck) {
+    emb_g_ = get(ck, wd_, "emb_g.weight", {n_speakers, gin});
+    const int L = Td * upp;
+    lin_w_ = get(ck, wd_, "dec.m_source.merge.0.weight", {1, 1})[0];
+    lin_b_ = 0.f;
+    HAR_ = Seq::make(ar_, L, 1, 8);
+    rg_f0_ = ar_.floats(size_t(L) + 8);
+    ZD_ = Seq::make(ar_, Td, inter, 4);
+    // ---- stages (channels and lengths) ----
+    int Tcur = Td, Cin = up_init;
+    rg_noise_ = L;
+    for (int i = 0; i < 4; ++i) {
+      RStage& s = rg_[i];
+      s.u = up_rates[size_t(i)];
+      s.Cin = Cin;
+      s.C = Cin / 2;
+      s.Cd = Cin / 4;
+      s.T = Tcur * s.u;
+      const std::string p = "dec.upsample_conv_blocks." + std::to_string(i);
+      {
+        RawConv r = raw_conv(ck, p + ".input_conv", s.C, s.Cin + s.Cd, 7);
+        s.in = pack_conv(ar_, r.w.data(), r.b.data(), nullptr, s.C, s.Cin + s.Cd, 7, 1, 1, 3, half_);
+      }
+      int maxpad = 1;
+      for (int j = 0; j < 3; ++j) {
+        const std::string b = p + ".blocks." + std::to_string(j);
+        s.w_pre[j] = get(ck, wd_, b + ".0.weight", {s.C});
+        s.w_post[j] = get(ck, wd_, b + ".2.weight", {s.C});
+        const int kk = kRgK[j];
+        for (int m = 0; m < 3; ++m) {
+          const int d = kRgD[m], pad = (kk * d - d) / 2;
+          maxpad = pad > maxpad ? pad : maxpad;
+          s.c1[j][m] = conv(ck, b + ".1.convs1." + std::to_string(m), s.C, s.C, kk, d, pad);
+          s.c2[j][m] = conv(ck, b + ".1.convs2." + std::to_string(m), s.C, s.C, kk, 1, (kk - 1) / 2);
+        }
+      }
+      s.V = Seq::make(ar_, s.T, s.Cin + s.Cd, 3);
+      s.X = Seq::make(ar_, s.T, s.C, 0);
+      s.X0 = Seq::make(ar_, s.T, s.C, 0);
+      s.A = Seq::make(ar_, s.T, s.C, maxpad);
+      s.B = Seq::make(ar_, s.T, s.C, maxpad);
+      s.R = Seq::make(ar_, s.T, s.C, 0);
+      s.S = Seq::make(ar_, s.T, s.C, 0);
+      rg_noise_ += 6 * s.T * s.C;
+      macs[P_UP0 + 5 * i] = s.in.macs_per_t * uint64_t(s.T);
+      for (int j = 0; j < 3; ++j)
+        for (int m = 0; m < 3; ++m)
+          macs[P_RB0_0 + 5 * i + j] += (s.c1[j][m].macs_per_t + s.c2[j][m].macs_per_t) * uint64_t(s.T);
+      Tcur = s.T;
+      Cin = s.C;
+    }
+    // ---- F0 branch: pre_conv, then down-sampling j = 0..3 by the rate of stage 3 - j ----
+    {
+      RawConv r = raw_conv(ck, "dec.pre_conv", 16, 1, 7);
+      rg_pre_ = pack_conv(ar_, r.w.data(), r.b.data(), nullptr, 16, 1, 7, 1, 1, 3, false);
+      macs[P_SRC] = rg_pre_.macs_per_t * uint64_t(L);
+    }
+    int Tb = L, Cb = 16;
+    for (int j = 0; j < 4; ++j) {
+      const int r = up_rates[size_t(3 - j)];
+      rg_rate_[j] = r;
+      rg_fir_[j] = rg_kernel(r, rg_width_[j]);
+      Tb /= r;
+      rg_rs_[j] = Seq::make(ar_, Tb, Cb, 3);
+      rg_down_[j] = conv(ck, "dec.downsample_blocks." + std::to_string(j), 2 * Cb, Cb, 7, 1, 3);
+      macs[P_SRC] += rg_down_[j].macs_per_t * uint64_t(Tb) + uint64_t(Tb) * Cb * rg_fir_[j].size();
+      Cb *= 2;
+    }
+    if (Tb != Td || Cb != up_init / 2) throw std::runtime_error("internal error (RefineGAN F0 branch)");
+    // ---- mel_conv + speaker ----
+    rg_mel_ = conv(ck, "dec.mel_conv", pre_ch_, inter, 7, 1, 3);
+    pre_bias0_.assign(rg_mel_.bias, rg_mel_.bias + pre_ch_);
+    pre_bias_ = const_cast<float*>(rg_mel_.bias);
+    auto cr = raw_conv(ck, "dec.cond", pre_ch_, gin, 1);
+    dec_cond_w_ = cr.w;
+    dec_cond_b_ = cr.b;
+    macs[P_PRE] = rg_mel_.macs_per_t * uint64_t(Td);
+    rg_u0_ = Seq::make(ar_, Td, up_init, 0);
+    // ---- conv_post (weight-normed, no bias) ----
+    {
+      if (has(ck, wd_, "dec.conv_post.bias")) throw std::runtime_error("conv_post with bias is not supported");
+      RawConv r = raw_conv(ck, "dec.conv_post", 1, Cin, post_k_, false);
+      post_w_.assign(size_t(post_k_) * Cin, 0.f);
+      for (int c = 0; c < Cin; ++c)
+        for (int k = 0; k < post_k_; ++k) post_w_[size_t(k) * Cin + c] = r.w[size_t(c) * post_k_ + k];
+    }
+    PST_ = Seq::make(ar_, Tcur, Cin, post_k_);
+    macs[P_POST] = uint64_t(post_k_) * Cin * uint64_t(Tcur);
+    normal_table();
+  }
+
+  // F0 (frames [dstart, T)) -> HAR_: interpolated to the output rate, sine + noise, merge.
+  // `noise`: [Td * upp] standard normal, or null to draw from `rng`.
+  void rg_source(const float* f0, const float* noise, FastRng* rng) {
+    const int L = Td * upp;
+    const float* fr = f0 + dstart;
+    // F.interpolate(mode = "linear", align_corners = False)
+    const float scale = float(Td) / float(L);
+    for (int i = 0; i < L; ++i) {
+      float pos = scale * (float(i) + 0.5f) - 0.5f;
+      if (pos < 0.f) pos = 0.f;
+      const int i0 = int(pos), i1 = i0 + 1 < Td ? i0 + 1 : Td - 1;
+      const float l1 = pos - float(i0), l0 = 1.f - l1;
+      rg_f0_[i] = l0 * fr[i0] + l1 * fr[i1];
+    }
+    // SineGenerator (no overtones): the phase is the running sum of f0 / sr, wrapped by subtracting 1 at each
+    // crossing (the sums accumulate in double, like torch's CPU cumsum of a float tensor)
+    const float* tab = normal_table();
+    FastRng local(rg_seed_ ^ 0x5851F42D4C957F2Dull);
+    if (!rng) rng = &local;
+    float* har = HAR_.p;
+    double c1 = 0.0, c2 = 0.0;
+    float prev = 0.f;
+    alignas(32) float nz[8];
+    for (int i = 0; i < L; ++i) {
+      const float f = rg_f0_[i];
+      const float rad = std::fmod(f / float(sr), 1.0f);
+      c1 += double(rad);
+      const float wrapped = std::fmod(float(c1), 1.0f);
+      const float shift = (i > 0 && wrapped - prev < 0.f) ? -1.f : 0.f;
+      prev = wrapped;
+      c2 += double(rad + shift);
+      const float sine = std::sin(float(c2) * 2.f * float(M_PI)) * 0.1f;
+      const float uv = f > 0.f ? 1.f : 0.f;
+      float n;
+      if (noise) {
+        n = noise[i];
+      } else {
+        if ((i & 3) == 0) rng->normal(nz, 4, tab);
+        n = nz[i & 3];
+      }
+      const float amp = uv * 0.003f + (1.f - uv) * 0.1f / 3.f;
+      har[i] = std::tanh(lin_w_ * (sine * uv + amp * n));
+    }
+  }
+
+  // dst[t] = sum_k h[k] * src[t*r - width + k]   (per channel; rows outside the input are zero)
+  void rg_resample(const float* src, int src_C, int C, int Tin, int r, const std::vector<float>& h, int width,
+                   Seq& dst) {
+    const int K = int(h.size()), Tout = dst.T;
+    const float* hp = h.data();
+    par_range(Tout, 8, [&](int a, int b) {
+      for (int t = a; t < b; ++t) {
+        const int base = t * r - width;
+        const int k0 = base < 0 ? -base : 0, k1 = base + K > Tin ? Tin - base : K;
+        float* o = dst.row(t);
+        for (int c = 0; c < C; c += 16) {
+          __m256 s0 = _mm256_setzero_ps(), s1 = _mm256_setzero_ps();
+          const float* x = src + ptrdiff_t(base + k0) * src_C + c;
+          for (int k = k0; k < k1; ++k, x += src_C) {
+            const __m256 w = _mm256_set1_ps(hp[k]);
+            s0 = _mm256_fmadd_ps(w, _mm256_loadu_ps(x), s0);
+            s1 = _mm256_fmadd_ps(w, _mm256_loadu_ps(x + 8), s1);
+          }
+          _mm256_store_ps(o + c, s0);
+          _mm256_store_ps(o + c + 8, s1);
+        }
+      }
+    });
+  }
+
+  // nn.Upsample(scale_factor = u, mode = "linear"): dst[i] (first C floats of a row of dst_C) from src [Tin][C]
+  void rg_upsample(const Seq& src, int u, float* dst, int dst_C) {
+    const int C = src.C, Tin = src.T;
+    const float scale = 1.0f / float(u);
+    par_range(Tin * u, 64, [&](int a, int b) {
+      for (int i = a; i < b; ++i) {
+        float pos = scale * (float(i) + 0.5f) - 0.5f;
+        if (pos < 0.f) pos = 0.f;
+        const int i0 = int(pos), i1 = i0 + 1 < Tin ? i0 + 1 : Tin - 1;
+        const float l1 = pos - float(i0);
+        const __m256 v1 = _mm256_set1_ps(l1), v0 = _mm256_set1_ps(1.f - l1);
+        const float* x0 = src.row(i0);
+        const float* x1 = src.row(i1);
+        float* o = dst + ptrdiff_t(i) * dst_C;
+        for (int c = 0; c < C; c += 8)
+          _mm256_store_ps(o + c, _mm256_add_ps(_mm256_mul_ps(v0, _mm256_load_ps(x0 + c)),
+                                               _mm256_mul_ps(v1, _mm256_load_ps(x1 + c))));
+      }
+    });
+  }
+
+  // AdaIN: dst = leaky_relu(src + noise * w, 0.2); `also` (optional) = leaky_relu(dst, 0.2).
+  // noise: [T][C] standard normal (channels-last), or null to draw (stream `id` of this call).
+  void rg_adain(const Seq& src, const std::vector<float>& w, const float* noise, uint64_t id, float* dst,
+                float* also) {
+    const int C = src.C;
+    const float* tab = normal_table();
+    const float* wp = w.data();
+    const uint64_t seed = rg_seed_ + id * 0x9E3779B97F4A7C15ull;
+    par_range(src.T, 16, [&](int a, int b) {
+      FastRng rng(seed ^ (uint64_t(a) * 0xD1B54A32D192ED03ull));
+      alignas(32) float nz[512];
+      const __m256 sl = _mm256_set1_ps(0.2f);
+      for (int t = a; t < b; ++t) {
+        const float* n = noise ? noise + size_t(t) * C : nz;
+        if (!noise) rng.normal(nz, C, tab);
+        const float* x = src.row(t);
+        float* o = dst + size_t(t) * C;
+        for (int c = 0; c < C; c += 8) {
+          const __m256 v = simd::lrelu(_mm256_fmadd_ps(_mm256_loadu_ps(n + c), _mm256_loadu_ps(wp + c), _mm256_load_ps(x + c)), sl);
+          _mm256_store_ps(o + c, v);
+          if (also) _mm256_store_ps(also + size_t(t) * C + c, simd::lrelu(v, sl));
+        }
+      }
+    });
+  }
+
+  void rg_decoder(const float* f0, const float* noise, float* audio) {
+    double t0 = now_ms(), t1;
+    auto lap = [&](int i) { t1 = now_ms(); prof[i] += t1 - t0; t0 = t1; };
+    const int L = Td * upp;
+    rg_seed_ += 0xA0761D6478BD642Full;  // a new noise sequence for every call
+    rg_source(f0, noise, nullptr);
+    const float* nz = noise ? noise + L : nullptr;
+    // ---- F0 branch.  The skip of stage i lives in the tail channels of rg_[i].V ----
+    {
+      RStage& s3 = rg_[3];
+      crun(rg_pre_, HAR_.p, 1, s3.V.p + s3.Cin, s3.V.C, nullptr, 0, L, Post::LRelu, 0.2f);
+      const float* skip = s3.V.p + s3.Cin;
+      int skip_C = s3.V.C, Tin = L, Cb = 16;
+      for (int j = 0; j < 4; ++j) {
+        rg_resample(skip, skip_C, Cb, Tin, rg_rate_[j], rg_fir_[j], rg_width_[j], rg_rs_[j]);
+        Tin = rg_rs_[j].T;
+        if (j < 3) {
+          RStage& s = rg_[2 - j];
+          crun(rg_down_[j], rg_rs_[j].p, Cb, s.V.p + s.Cin, s.V.C, nullptr, 0, Tin, Post::LRelu, 0.2f);
+          skip = s.V.p + s.Cin;
+          skip_C = s.V.C;
+        } else {
+          crun(rg_down_[j], rg_rs_[j].p, Cb, rg_u0_.p + pre_ch_, up_init, nullptr, 0, Tin);
+        }
+        Cb *= 2;
+      }
+    }
+    lap(P_SRC);
+    // ---- mel_conv (+ speaker, folded into the bias) ----
+    for (int t = 0; t < Td; ++t) std::memcpy(ZD_.row(t), Z_.row(dec_head + t), sizeof(float) * size_t(inter));
+    crun(rg_mel_, ZD_.p, inter, rg_u0_.p, up_init, nullptr, 0, Td);
+    lrelu_copy(rg_u0_.p, rg_u0_.p, size_t(Td) * up_init, 0.2f);
+    lap(P_PRE);
+    const Seq* prev = &rg_u0_;
+    uint64_t id = 1;
+    for (int i = 0; i < 4; ++i) {
+      RStage& s = rg_[i];
+      rg_upsample(*prev, s.u, s.V.p, s.V.C);
+      crun(s.in, s.V.p, s.V.C, s.X.p, s.C, nullptr, 0, s.T);
+      lap(P_UP0 + 5 * i);
+      const size_t n = size_t(s.T) * s.C;
+      for (int j = 0; j < 3; ++j) {
+        // x0 = AdaIN(X); A = leaky_relu(x0)
+        rg_adain(s.X, s.w_pre[j], nz, id++, s.X0.p, s.A.p);
+        if (nz) nz += n;
+        for (int m = 0; m < 3; ++m) {
+          crun(s.c1[j][m], s.A.p, s.C, s.B.p, s.C, nullptr, 0, s.T, Post::LRelu, 0.2f);
+          crun(s.c2[j][m], s.B.p, s.C, s.R.p, s.C, m == 0 ? s.X0.p : s.R.p, 0, s.T);
+          if (m < 2) lrelu_copy(s.A.p, s.R.p, n, 0.2f);
+        }
+        // out_j = AdaIN(R), accumulated into S
+        rg_adain(s.R, s.w_post[j], nz, id++, s.X0.p, nullptr);
+        if (nz) nz += n;
+        float* S = s.S.p;
+        const float* o = s.X0.p;
+        par_range(int(n / 8), 4096, [&](int lo, int hi) {
+          for (int q = lo; q < hi; ++q)
+            _mm256_store_ps(S + 8 * q, j == 0 ? _mm256_load_ps(o + 8 * q)
+                                              : _mm256_add_ps(_mm256_load_ps(S + 8 * q), _mm256_load_ps(o + 8 * q)));
+        });
+        lap(P_RB0_0 + 5 * i + j);
+      }
+      // mean of the three blocks, then leaky_relu (input of the next stage / of conv_post)
+      float* dst = i < 3 ? s.X.p : PST_.p;
+      const float* S = s.S.p;
+      par_range(int(n / 8), 4096, [&](int lo, int hi) {
+        const __m256 three = _mm256_set1_ps(3.0f), sl = _mm256_set1_ps(0.2f);
+        for (int q = lo; q < hi; ++q)
+          _mm256_store_ps(dst + 8 * q, simd::lrelu(_mm256_div_ps(_mm256_load_ps(S + 8 * q), three), sl));
+      });
+      prev = &s.X;
+      lap(P_MIX0 + 5 * i);
+    }
+    const int C = PST_.C, nw = post_k_ * C, N = PST_.T;
+    const float* w = post_w_.data();
+    par_range(N / 8, 256, [&](int lo, int hi) {
+      alignas(32) float tmp[8];
+      for (int q = lo; q < hi; ++q) {
+        for (int u = 0; u < 8; ++u) tmp[u] = dot(PST_.row(q * 8 + u - post_k_ / 2), w, nw);
+        _mm256_storeu_ps(audio + 8 * q, simd::tanh(_mm256_load_ps(tmp)));
+      }
+    });
+    lap(P_POST);
   }
 
   Arena ar_{size_t(1) << 30, std::getenv("RVCN_NO_HUGEPAGE") == nullptr};

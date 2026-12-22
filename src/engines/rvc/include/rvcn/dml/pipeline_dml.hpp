@@ -19,6 +19,21 @@
 
 namespace rvcn::dml {
 
+// Decoder noise of one call for a pipeline (RefineGAN models; see Synth::noise_samples): either the caller's
+// (verification: given in the CPU layout, the AdaIN part is re-ordered for the graph) or freshly drawn with the
+// fast generator of the model.  Returns the buffer to use; its first Synth::rg_source_noise() values are the source
+// noise, the rest the AdaIN noise in the layout of the graph.
+inline const float* refine_noise(Synth& syn, const float* given, std::vector<float>& buf) {
+  const size_t n = size_t(syn.noise_samples()), ns = size_t(syn.rg_source_noise());
+  if (!given) {
+    syn.fill_noise(buf.data(), n);
+  } else {
+    std::memcpy(buf.data(), given, ns * sizeof(float));
+    syn.rg_noise_to_nchw(given + ns, buf.data() + ns);
+  }
+  return buf.data();
+}
+
 // Build-time switches (set before constructing a pipeline): write fully connected layers / 1x1 convolutions as GEMM.
 //   gemm_hubert: HuBERT (post_extract_proj and the q/k/v/out/fc1/fc2 linears of the 12 layers)
 //   gemm_synth : synthesizer (emb_phone linear and every eligible 1x1 convolution: attention q/k/v/o, proj, flow
@@ -200,14 +215,18 @@ class DmlPipeline {
       rng_.fill(rnd_.data(), rnd_floats());
       rnd = rnd_.data();
     }
-    if (!noise && has_f0) {
+    const float* anoise = nullptr;
+    if (synth_->refine) {
+      noise = refine_noise(*synth_, noise, noise_);
+      anoise = noise + synth_->rg_source_noise();
+    } else if (!noise && has_f0) {
       rng_.fill(noise_.data(), noise_floats());
       noise = noise_.data();
     }
     ms_index = 0;
     sg->cpu_front(*synth_, nullptr, last_pitch_, last_pitchf_, rnd, noise);
     for (size_t i = 0; i < stage_.size(); ++i)
-      if (!stage_[i].empty()) sg->pack_input(i, *synth_, nullptr, last_pitch_, rnd, stage_[i].data());
+      if (!stage_[i].empty()) sg->pack_input(i, *synth_, nullptr, last_pitch_, rnd, stage_[i].data(), anoise);
     double t4 = now_ms();
     be.run_hubert_synth(window, ptrs_.data(), out, phone);
     ms_cpu_f0 = (t1 - t0) + (t3 - t2);
@@ -315,7 +334,8 @@ class DmlSinglePipeline {
   int T = 0, hubert_frames = 0, f0_samples = 0, f0_frames = 0, Tm = 0, sr = 0, out_samples = 0, out_total = 0;
   int n_speakers = 0;  // speakers of the model (the graph is compiled for opt.speaker)
   // unified runtime inputs; slot[u] says which graph (0 = g, 1 = g_h, 2 = g_c, 3 = g_r) and which runtime input of it
-  enum { U_WAVE, U_MEL, U_SHIFT, U_NOISE, U_RND, U_STATE, U_COUNT };
+  // U_ANOISE (RefineGAN models only): the noise of the AdaIN sites of the generator
+  enum { U_WAVE, U_MEL, U_SHIFT, U_NOISE, U_RND, U_STATE, U_ANOISE, U_COUNT };
   struct Slot {
     int graph = -1, index = -1;
   };
@@ -539,8 +559,11 @@ class DmlSinglePipeline {
       X pemb = F0Graph::embed(g, coarse, w.get("enc_p.emb_pitch.weight", {256, sy.hidden}), sy.hidden);
       slot[U_NOISE] = {0, int(g.runtime_inputs())};
       X noise = g.input({1, 1, u32(sy.Td), u32(sy.upp)});
-      X har = F0Graph::source(g, g.slice(pf, 3, u32(sy.dstart), u32(sy.Td)), noise, sy.sr, sy.upp,
-                              w.get("dec.m_source.l_linear.weight", {1, 1})[0], w.get("dec.m_source.l_linear.bias", {1})[0]);
+      X fdec = g.slice(pf, 3, u32(sy.dstart), u32(sy.Td));
+      X har = sy.refine ? F0Graph::source_refine(g, fdec, noise, sy.sr, sy.upp, Synth::rg_linear_kernel(sy.upp),
+                                                 w.get("dec.m_source.merge.0.weight", {1, 1})[0])
+                        : F0Graph::source(g, fdec, noise, sy.sr, sy.upp, w.get("dec.m_source.l_linear.weight", {1, 1})[0],
+                                          w.get("dec.m_source.l_linear.bias", {1})[0]);
       mark_f0 = mark_synth = int(g.nodes.size());
       X out;
       if (split) {
@@ -554,6 +577,7 @@ class DmlSinglePipeline {
           if (sgc_->in_kinds[i] == SynthGraph::IN_PEMB) c_pemb = int(i);
           if (sgc_->in_kinds[i] == SynthGraph::IN_HAR) c_har = int(i);
           if (sgc_->in_kinds[i] == SynthGraph::IN_RND) slot[U_RND] = {2, int(i)};
+          if (sgc_->in_kinds[i] == SynthGraph::IN_ANOISE) slot[U_ANOISE] = {2, int(i)};
         }
         mark_synth_enc = sgc_->mark_enc;
         mark_synth_flow = sgc_->mark_flow;
@@ -563,7 +587,12 @@ class DmlSinglePipeline {
         SynthGraph::no_output = true;
         SynthGraph sg(g, ck, sy, Part::All, o.speaker, &phone, &pemb, &har);
         SynthGraph::no_output = false;
-        if (sg.in_kinds.size() != 1 || sg.in_kinds[0] != SynthGraph::IN_RND) throw std::runtime_error("single: unexpected synth inputs");
+        // the synthesizer adds its runtime inputs in this order: rnd, then (RefineGAN) the AdaIN noise
+        const size_t want = sy.refine ? 2 : 1;
+        if (sg.in_kinds.size() != want || sg.in_kinds[0] != SynthGraph::IN_RND ||
+            (sy.refine && sg.in_kinds[1] != SynthGraph::IN_ANOISE))
+          throw std::runtime_error("single: unexpected synth inputs");
+        if (sy.refine) slot[U_ANOISE] = {0, slot[U_RND].index + 1};
         mark_synth = int(g.nodes.size());
         mark_synth_enc = sg.mark_enc;
         mark_synth_flow = sg.mark_flow;
@@ -613,7 +642,7 @@ class DmlSinglePipeline {
     }
   }
 
-  // rnd: [Tf][inter] as for the CPU pipeline; noise: [Td*upp]
+  // rnd: [Tf][inter] as for the CPU pipeline; noise: [noise_floats()] as for the CPU pipeline
   void process_window(SingleBackend& be, const float* window, float* out, const float* rnd = nullptr, const float* noise = nullptr) {
     const double t0 = now_ms();
     if (has_f0) rmvpe_->compute_mel(window + (opt.window_samples - f0_samples));
@@ -621,7 +650,9 @@ class DmlSinglePipeline {
       rng_.fill(rnd_.data(), rnd_n_);
       rnd = rnd_.data();
     }
-    if (!noise && has_f0) {
+    if (synth_->refine) {
+      noise = refine_noise(*synth_, noise, noise_);
+    } else if (!noise && has_f0) {
       rng_.fill(noise_.data(), noise_n_);
       noise = noise_.data();
     }
@@ -634,6 +665,7 @@ class DmlSinglePipeline {
     ptrs_[U_SHIFT] = has_f0 ? &shift_ : nullptr;
     ptrs_[U_NOISE] = has_f0 ? noise : nullptr;
     ptrs_[U_RND] = rnd_t_.data();
+    ptrs_[U_ANOISE] = synth_->refine ? noise + synth_->rg_source_noise() : nullptr;
     ms_cpu = now_ms() - t0;
     be.run(ptrs_.data(), all_.data());
     std::memcpy(out, all_.data(), sizeof(float) * size_t(out_samples));

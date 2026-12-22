@@ -102,6 +102,18 @@ export const ar: Dict = {
   upload: "رفع",
   uploading: "جارٍ الرفع…",
   uploadLimit: "حتى {mb} MB",
+  pthProperties: "الخصائص",
+  pthChange: "تغيير",
+  pthChangeTitle: "تغيير الخصائص",
+  pthEmbedderLabel: "نموذج استخراج الخصائص (HuBERT)",
+  pthVocoderLabel: "Vocoder",
+  pthFromFile: "المذكور في الملف: {value}",
+  pthNotWritten: "غير مذكور",
+  pthChangeNote: "إذا اخترت نوعًا غير الذي دُرِّب به النموذج، فلن يُحوَّل الصوت بشكل صحيح.",
+  pthEmbedder:
+    "هذا النموذج دُرِّب باستخدام نموذج استخراج الخصائص {name}. يُنزَّل ملفه (نحو 360 ميغابايت) عند اختيار النموذج.",
+  pthUnsupported: "لا يمكن تسجيل هذا الملف ({reason}).",
+  pthUnreadable: "تعذَّرت قراءة محتوى الملف هنا. يفحصه الخادم عند الرفع.",
 
   editTitle: "تعديل النماذج",
   description: "الوصف",
@@ -118,6 +130,8 @@ export const ar: Dict = {
   sharedModels: "النماذج المشتركة (HuBERT / RMVPE)",
   sharedIntro:
     "يحتاج تحويل الصوت إلى ملفَّي نموذجين مشتركين. يُنزَّلان مرة واحدة من مستودع RVC الرسمي (ترخيص {license}) ويُتحقَّق منهما باستخدام SHA-256.",
+  sharedEmbedder:
+    "النموذج المحدَّد دُرِّب باستخدام نموذج استخراج الخصائص {name}. يُنزَّل مرة واحدة من مستودع Applio (ترخيص {license}) ويُتحقَّق منه باستخدام SHA-256.",
   sharedMissing: "لم يُنزَّل",
   sharedDownloading: "جارٍ التنزيل",
   sharedVerifying: "جارٍ التحقق",

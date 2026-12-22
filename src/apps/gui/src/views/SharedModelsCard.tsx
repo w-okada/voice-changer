@@ -46,8 +46,15 @@ export function SharedModelsCard() {
   const t = useT();
   const shared = useStore((s) => s.status?.shared_models ?? null);
   const files = useStore((s) => s.info?.shared_model_files ?? null);
+  // 選択中のモデルが ContentVec 以外の特徴抽出モデルで学習されていれば、それも対象にする
+  const embedder = useStore((s) => {
+    const name = s.models.find((m) => m.id === s.settings?.model_id)?.embedder;
+    return name && name !== "contentvec" ? name : null;
+  });
   if (!shared || !files) return null;
-  const all = [shared.hubert, shared.rmvpe];
+  const extra = embedder ? (shared.embedders?.find((e) => e.name === embedder) ?? null) : null;
+  const extraIndex = files.sources.findIndex((s) => s.name === embedder);
+  const all = extra ? [shared.hubert, shared.rmvpe, extra] : [shared.hubert, shared.rmvpe];
   if (all.every((f) => f.state === "ready")) return null;
   const busy = all.some((f) => f.state === "downloading" || f.state === "verifying");
   const failed = all.some((f) => f.state === "error");
@@ -58,6 +65,19 @@ export function SharedModelsCard() {
       <p className="muted">{t("sharedIntro", { license: files.license })}</p>
       <FileRow name="hubert_base.pt" file={shared.hubert} path={files.paths[0]} />
       <FileRow name="rmvpe.pt" file={shared.rmvpe} path={files.paths[1]} />
+      {extra && embedder ? (
+        <>
+          <p className="muted">
+            {t("sharedEmbedder", { name: embedder, license: files.sources[extraIndex]?.license ?? "" })}
+          </p>
+          <FileRow name={`${embedder}.bin`} file={extra} path={files.paths[extraIndex]} />
+          {extra.state === "missing" || extra.state === "error" ? (
+            <p className="muted small" style={{ overflowWrap: "anywhere" }}>
+              {t("sharedSource")}: {files.sources[extraIndex]?.url}
+            </p>
+          ) : null}
+        </>
+      ) : null}
       {idle ? (
         <div className="stack tight">
           {!files.auto_download ? <p className="muted">{t("sharedAutoOff")}</p> : null}

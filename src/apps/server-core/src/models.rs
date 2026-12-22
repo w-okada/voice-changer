@@ -36,6 +36,14 @@ pub struct ModelMeta {
     pub sample_rate: u32,
     pub has_f0: bool,
     pub n_speakers: u32,
+    /// 学習に使われた特徴抽出モデル (.pth の `embedder_model`。記載が無いモデルは "contentvec")。
+    /// この項目ができる前に取り込んだモデルは None で、最初に読んだときに .pth から調べて書き込む。
+    #[serde(default)]
+    pub embedder: Option<String>,
+    /// デコーダの種類 (.pth の `vocoder`。"HiFi-GAN" / "RefineGAN"。記載が無いモデルは "HiFi-GAN")。
+    /// 古い取り込みでは None で、embedder と同じく最初に読んだときに書き込む。
+    #[serde(default)]
+    pub vocoder: Option<String>,
     pub file_bytes: u64,
     /// 取り込み時刻 (UNIX 秒)。
     pub created_unix: u64,
@@ -74,6 +82,29 @@ pub struct ModelMeta {
     pub terms_url: Option<String>,
     #[serde(default)]
     pub credit: Option<String>,
+}
+
+/// 利用者が選んだデコーダの種類を、ファイルの重みから分かる種類と照らす。デコーダは重みそのものなので、
+/// 別の種類として扱うことはできない: 合わなければ理由つきで断る。知らない名前も断る。
+pub fn check_vocoder(wanted: Option<&str>, actual: rvcn::Vocoder) -> ServerCoreResult<()> {
+    match wanted {
+        None => Ok(()),
+        Some(w) if w == actual.name() => Ok(()),
+        Some(w) if w == "HiFi-GAN" || w == "RefineGAN" => Err(ServerCoreError::invalid(format!(
+            "the weights of this model are for {} and cannot be used as {w}",
+            actual.name()
+        ))),
+        Some(w) => Err(ServerCoreError::invalid(format!(
+            "unknown vocoder '{w}' (HiFi-GAN, RefineGAN)"
+        ))),
+    }
+}
+
+impl ModelMeta {
+    /// 特徴抽出モデルの名前 (未調査のものは "contentvec")。
+    pub fn embedder_name(&self) -> &str {
+        self.embedder.as_deref().unwrap_or("contentvec")
+    }
 }
 
 pub struct ModelStore {
@@ -183,12 +214,44 @@ impl ModelStore {
                 }
             }
         }
-        Ok(ModelStore {
+        let store = ModelStore {
             root,
             tmp,
             lock: Mutex::new(()),
             rev: std::sync::atomic::AtomicU64::new(0),
-        })
+        };
+        store.fill_properties();
+        Ok(store)
+    }
+
+    /// 特徴抽出モデルとデコーダの種類の項目ができる前に取り込んだモデル: .pth から調べて meta.json に書き込む
+    /// (モデルごとに一度だけ。すでに入っている項目は変えない)。知らない特徴抽出モデルは "unknown" と書く
+    /// (変換を始めるときに断る)。読めないファイルはそのままにする。
+    fn fill_properties(&self) {
+        let _guard = self.lock.lock().unwrap();
+        for mut meta in self.list().unwrap_or_default() {
+            if meta.embedder.is_some() && meta.vocoder.is_some() {
+                continue;
+            }
+            let Ok(file) = self.model_path(&meta.id) else {
+                continue;
+            };
+            let Ok(info) = rvcn::probe_model(&file) else {
+                continue;
+            };
+            let known = meta.embedder.is_some();
+            let name = info.embedder.map_or("unknown", |e| e.name());
+            meta.embedder.get_or_insert_with(|| name.to_string());
+            meta.vocoder
+                .get_or_insert_with(|| info.vocoder.name().to_string());
+            if self.put(&meta).is_ok() && !known && name != "contentvec" {
+                crate::log_info!(
+                    "model",
+                    "feature model of id={:?} is {name} (read from the model file)",
+                    meta.id
+                );
+            }
+        }
     }
 
     /// 一覧の版 (取り込み・編集・削除のたびに増える)。
@@ -311,6 +374,8 @@ impl ModelStore {
     fn finish_import(
         &self,
         name: &str,
+        embedder: Option<rvcn::Embedder>,
+        vocoder: Option<&str>,
         place: impl FnOnce(&Path) -> ServerCoreResult<()>,
     ) -> ServerCoreResult<ModelMeta> {
         let name = Self::check_name(name)?;
@@ -324,6 +389,14 @@ impl ModelStore {
             let info = rvcn::probe_model(&file).map_err(|e| {
                 ServerCoreError::invalid(format!("not a supported RVC v2 model: {}", e.message()))
             })?;
+            check_vocoder(vocoder, info.vocoder)?;
+            // 利用者が種類を指定していれば、ファイルの記載より優先する (記載の無いファイルや、記載が合っていないファイル用)
+            let embedder = embedder.or(info.embedder).ok_or_else(|| {
+                ServerCoreError::invalid(format!(
+                    "not a supported RVC v2 model: it was trained with a feature model this application does not have (supported: {})",
+                    rvcn::Embedder::ALL.map(|e| e.name()).join(", ")
+                ))
+            })?;
             let bytes = fs::metadata(&file)
                 .map_err(|e| ServerCoreError::io("stat model", e))?
                 .len();
@@ -336,6 +409,8 @@ impl ModelStore {
                 sample_rate: info.sample_rate,
                 has_f0: info.has_f0,
                 n_speakers: info.n_speakers,
+                embedder: Some(embedder.name().to_string()),
+                vocoder: Some(info.vocoder.name().to_string()),
                 file_bytes: bytes,
                 created_unix: SystemTime::now()
                     .duration_since(UNIX_EPOCH)
@@ -368,12 +443,14 @@ impl ModelStore {
         match &result {
             Ok(m) => crate::log_info!(
                 "model",
-                "imported id={:?} name={:?} sample_rate={} f0={} speakers={} bytes={}",
+                "imported id={:?} name={:?} sample_rate={} f0={} speakers={} embedder={} vocoder={} bytes={}",
                 m.id,
                 m.name,
                 m.sample_rate,
                 m.has_f0,
                 m.n_speakers,
+                m.embedder_name(),
+                m.vocoder.as_deref().unwrap_or("HiFi-GAN"),
                 m.file_bytes
             ),
             Err(e) => {
@@ -397,7 +474,7 @@ impl ModelStore {
                 source.display()
             )));
         }
-        self.finish_import(name, |dest| {
+        self.finish_import(name, None, None, |dest| {
             fs::copy(source, dest)
                 .map(|_| ())
                 .map_err(|e| ServerCoreError::io("copy model", e))
@@ -406,7 +483,19 @@ impl ModelStore {
 
     /// [`temp_path`](Self::temp_path) に受けたアップロードを取り込む (移動)。成否にかかわらず一時ファイルは残らない。
     pub fn import_temp(&self, temp: &Path, name: &str) -> ServerCoreResult<ModelMeta> {
-        let result = self.finish_import(name, |dest| {
+        self.import_temp_as(temp, name, None, None)
+    }
+
+    /// 同じく、特徴抽出モデルの種類を利用者が指定して取り込む (`None` ならファイルの記載に従う)。
+    /// `vocoder` は利用者が選んだデコーダの種類で、ファイルの重みと合わなければ断る ([`check_vocoder`])。
+    pub fn import_temp_as(
+        &self,
+        temp: &Path,
+        name: &str,
+        embedder: Option<rvcn::Embedder>,
+        vocoder: Option<&str>,
+    ) -> ServerCoreResult<ModelMeta> {
+        let result = self.finish_import(name, embedder, vocoder, |dest| {
             fs::rename(temp, dest).map_err(|e| ServerCoreError::io("move uploaded model", e))
         });
         let _ = fs::remove_file(temp);
@@ -415,7 +504,7 @@ impl ModelStore {
 
     /// メモリ上の内容を取り込む。
     pub fn import_bytes(&self, bytes: &[u8], name: &str) -> ServerCoreResult<ModelMeta> {
-        self.finish_import(name, |dest| {
+        self.finish_import(name, None, None, |dest| {
             let mut f =
                 fs::File::create(dest).map_err(|e| ServerCoreError::io("create model file", e))?;
             f.write_all(bytes)
@@ -445,6 +534,44 @@ impl ModelStore {
             }
             Ok(())
         })
+    }
+
+    /// 特徴抽出モデルとデコーダの種類を変える (`None` の項目は変えない)。
+    /// デコーダは重みで決まるので、ファイルの重みと合わない種類は断る ([`check_vocoder`])。
+    pub fn set_properties(
+        &self,
+        id: &str,
+        embedder: Option<rvcn::Embedder>,
+        vocoder: Option<&str>,
+    ) -> ServerCoreResult<ModelMeta> {
+        let actual = match vocoder {
+            Some(_) => Some(
+                rvcn::probe_model(&self.model_path(id)?)
+                    .map_err(|e| ServerCoreError::invalid(e.message().to_string()))?
+                    .vocoder,
+            ),
+            None => None,
+        };
+        if let Some(actual) = actual {
+            check_vocoder(vocoder, actual)?;
+        }
+        let meta = self.modify(id, |meta, _| {
+            if let Some(e) = embedder {
+                meta.embedder = Some(e.name().to_string());
+            }
+            if let Some(v) = actual {
+                meta.vocoder = Some(v.name().to_string());
+            }
+            Ok(())
+        })?;
+        crate::log_info!(
+            "model",
+            "properties changed id={:?} embedder={} vocoder={}",
+            meta.id,
+            meta.embedder_name(),
+            meta.vocoder.as_deref().unwrap_or("HiFi-GAN")
+        );
+        Ok(meta)
     }
 
     /// このモデルの設定を保存する。

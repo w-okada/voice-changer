@@ -469,6 +469,8 @@ export const actions = {
     icon: File | null,
     onProgress?: (p: UploadProgress) => void,
     signal?: AbortSignal,
+    embedder?: string | null,
+    vocoder?: string | null,
   ) =>
     run(async () => {
       const total = file.size + (index?.size ?? 0) + (icon?.size ?? 0);
@@ -480,7 +482,7 @@ export const actions = {
       });
       let model: Model | null = null;
       try {
-        model = await client.uploadModel(file, name, step("model", file.size));
+        model = await client.uploadModel(file, name, step("model", file.size), embedder, vocoder);
         done += file.size;
         // index とアイコンは、どちらかが失敗しても本体は残す (失敗は通知に出る)
         const optional = async (send: () => Promise<unknown>) => {
@@ -544,7 +546,10 @@ export const actions = {
             : null;
     return actions.moveModel(id, before);
   },
-  editModel: (id: string, patch: { name?: string; description?: string }) =>
+  editModel: (
+    id: string,
+    patch: { name?: string; description?: string; embedder?: string; vocoder?: string },
+  ) =>
     run(async () => {
       await client.patchModel(id, patch);
       await refreshModels();

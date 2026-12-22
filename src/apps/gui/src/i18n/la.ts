@@ -102,6 +102,18 @@ export const la: Dict = {
   upload: "Mitte",
   uploading: "Mittitur…",
   uploadLimit: "Usque ad {mb} MB",
+  pthProperties: "Proprietates",
+  pthChange: "Mutare",
+  pthChangeTitle: "Proprietates mutare",
+  pthEmbedderLabel: "Exemplar notarum (HuBERT)",
+  pthVocoderLabel: "Vocoder",
+  pthFromFile: "In fasciculo scriptum: {value}",
+  pthNotWritten: "non scriptum",
+  pthChangeNote: "Si genus aliud eligis quam quo exemplar institutum est, vox non recte convertetur.",
+  pthEmbedder:
+    "Hoc exemplar exemplari notarum {name} institutum est. Fasciculus eius (circiter 360 MB) depromitur cum exemplar eligitur.",
+  pthUnsupported: "Hic fasciculus inscribi non potest ({reason}).",
+  pthUnreadable: "Contenta fasciculi hic legi non potuerunt. Servitor eum inspicit cum mittitur.",
 
   editTitle: "Exemplaria recense",
   description: "Descriptio",
@@ -118,6 +130,8 @@ export const la: Dict = {
   sharedModels: "Exemplaria communia (HuBERT / RMVPE)",
   sharedIntro:
     "Conversio vocis duos fasciculos exemplarium communium requirit. Semel ex repositorio officiali RVC (licentia {license}) depromuntur et per SHA-256 comprobantur.",
+  sharedEmbedder:
+    "Exemplar electum exemplari notarum {name} institutum est. Semel ex repositorio Applio (licentia {license}) depromitur et per SHA-256 comprobatur.",
   sharedMissing: "Nondum depromptum",
   sharedDownloading: "Depromitur",
   sharedVerifying: "Comprobatur",

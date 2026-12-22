@@ -540,7 +540,15 @@ int rvcn_probe_model(const char* synth_path, rvcn_model_info* info) {
     info->sample_rate = s.sr;
     info->has_f0 = s.has_f0 ? 1 : 0;
     info->n_speakers = s.n_speakers;
-    info->reserved = 0;
+    info->vocoder = s.refine ? RVCN_VOCODER_REFINEGAN : RVCN_VOCODER_HIFIGAN;
+    const std::string& e = s.embedder;
+    info->embedder = e.empty() || e == "contentvec" ? RVCN_EMBEDDER_CONTENTVEC
+                     : e == "chinese-hubert-base"   ? RVCN_EMBEDDER_CHINESE_HUBERT_BASE
+                     : e == "japanese-hubert-base"  ? RVCN_EMBEDDER_JAPANESE_HUBERT_BASE
+                     : e == "korean-hubert-base"    ? RVCN_EMBEDDER_KOREAN_HUBERT_BASE
+                     : e == "spin"                  ? RVCN_EMBEDDER_SPIN
+                     : e == "spin-v2"               ? RVCN_EMBEDDER_SPIN_V2
+                                                    : RVCN_EMBEDDER_UNKNOWN;
     return int(RVCN_OK);
   });
 }

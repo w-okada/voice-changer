@@ -28,7 +28,7 @@ v3 is a rewrite. It is not compatible with the settings, data or API of v2 and e
 | Pitch estimator | RMVPE |
 | Index | faiss IVF Flat (the `.index` file RVC writes) |
 
-Models trained with another feature extractor, such as a Japanese HuBERT, cannot be used.
+Models trained with Applio using the Chinese, Japanese or Korean HuBERT, SPIN or SPIN v2 as the feature extractor can also be used (the file they need, about 360 MB, is downloaded when you select such a model). Applio's RefineGAN models (24 kHz / 32 kHz) can be used as well.
 
 ### Platforms and backends
 

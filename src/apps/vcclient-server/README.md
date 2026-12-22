@@ -83,6 +83,7 @@ target/release/vcclient-server \
   settings.json             全体設定・最後に選択したモデル・経路・モデルの並び順
   tmp/                      受信中のアップロード
   shared/hubert_base.pt, rmvpe.pt     共用モデル (--hubert / --rmvpe を渡さない場合)
+  shared/embedders/<名前>.bin         ContentVec 以外の特徴抽出モデル (それで学習されたモデルを選んだときに取得する)
   cache/                    GPU バックエンドの構築キャッシュ
   runtime/tensorrt/         (Linux) 利用者の指示で取得した NVIDIA のライブラリと、その許諾の文書
   tls/cert.pem, key.pem, info.txt     自己署名の証明書 (--https で、証明書の指定が無いとき)
@@ -100,7 +101,9 @@ target/release/vcclient-server \
 
 HuBERT (`hubert_base.pt`) と RMVPE (`rmvpe.pt`) は全モデル共用。`--hubert` / `--rmvpe` を付けておらず、`<data-dir>/shared/` に無ければ、
 起動時に自動で取得して SHA-256 を照合する (`--no-auto-download` で無効)。**このサーバが自分から外部へ通信するのは、この取得と、
-利用者が操作したときのサンプルモデルの取得だけ**。F0 なしのモデルだけなら RMVPE は無くてよい。
+利用者が操作したときのサンプルモデルの取得、ContentVec 以外の特徴抽出モデルの取得 (下) だけ**。F0 なしのモデルだけなら RMVPE は無くてよい。
+Applio で、ContentVec 以外の特徴抽出モデル (中国語・日本語・韓国語の HuBERT、SPIN、SPIN v2) を選んで学習したモデルは、
+そのモデルを選んだときに、対応する重み (約 360 MB) を `<data-dir>/shared/embedders/` へ取得して使う。
 取得元、進み具合の見え方、手で置く場合は `docs/api.md` の「共用モデル (HuBERT / RMVPE) の自動取得」。
 
 ### データの初期化

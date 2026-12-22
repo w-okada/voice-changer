@@ -2,7 +2,11 @@
 // Clean-room implementation of the inference path.  The mathematical definition follows the
 // HuBERT model as used by the official RVC (infer/hubert.py -> transformers HubertModel,
 // post-norm encoder, "group" feature-extractor norm); no code was copied.
-// Weights are read directly from the fairseq checkpoint (hubert_base.pt) state dict.
+// Weights are read directly from the file, in either of the two layouts in circulation:
+//  - a fairseq checkpoint (hubert_base.pt): the state dict under "model";
+//  - a transformers HubertModel state dict (pytorch_model.bin): the same tensors under other names.
+// The network is the same HuBERT base in both, so ContentVec and the HuBERT base models trained on other
+// languages differ only in the values.
 //
 // Shapes are fixed at construction (number of 16 kHz input samples); `infer()` allocates nothing.
 #pragma once
@@ -14,6 +18,49 @@ struct HubertOptions {
   int samples = 8640;  // 16 kHz input length
   bool half = true;    // keep packed weights in fp16 (the checkpoint is fp16, so this is lossless)
 };
+
+// fairseq name -> transformers HubertModel name.
+inline std::string hubert_hf_name(const std::string& n) {
+  auto starts = [&](const char* p) { return n.rfind(p, 0) == 0; };
+  auto swap = [](std::string s, const std::string& a, const std::string& b) {
+    const size_t i = s.find(a);
+    return i == std::string::npos ? s : s.replace(i, a.size(), b);
+  };
+  if (starts("feature_extractor.conv_layers.")) {
+    if (n.find(".0.2.") != std::string::npos) return swap(n, ".0.2.", ".0.layer_norm.");
+    return swap(n, ".0.weight", ".conv.weight");
+  }
+  if (starts("layer_norm.")) return "feature_projection." + n;
+  if (starts("post_extract_proj.")) return swap(n, "post_extract_proj.", "feature_projection.projection.");
+  if (starts("encoder.pos_conv.0.")) return swap(n, "encoder.pos_conv.0.", "encoder.pos_conv_embed.conv.");
+  if (starts("encoder.layers.")) {
+    if (n.find(".self_attn_layer_norm.") != std::string::npos) return swap(n, ".self_attn_layer_norm.", ".layer_norm.");
+    if (n.find(".self_attn.") != std::string::npos) return swap(n, ".self_attn.", ".attention.");
+    if (n.find(".fc1.") != std::string::npos) return swap(n, ".fc1.", ".feed_forward.intermediate_dense.");
+    if (n.find(".fc2.") != std::string::npos) return swap(n, ".fc2.", ".feed_forward.output_dense.");
+  }
+  return n;
+}
+
+// The same, for files saved by a newer PyTorch, where the weight norm of the positional convolution is stored as
+// parametrizations.weight.original0 (g) / original1 (v).
+inline std::string hubert_hf_name_param(const std::string& n) {
+  if (n == "encoder.pos_conv.0.weight_g") return "encoder.pos_conv_embed.conv.parametrizations.weight.original0";
+  if (n == "encoder.pos_conv.0.weight_v") return "encoder.pos_conv_embed.conv.parametrizations.weight.original1";
+  return hubert_hf_name(n);
+}
+
+// The weights of a HuBERT base file, whichever of the two layouts it uses.
+inline Weights hubert_weights(const pth::Checkpoint& ck) {
+  if (ck.at(ck.root).kind != pth::Kind::Dict) throw std::runtime_error("hubert: checkpoint root is not a dict");
+  const int m = ck.get(ck.root, "model");
+  if (m >= 0 && ck.at(m).kind == pth::Kind::Dict) return Weights{&ck, m};
+  if (ck.get(ck.root, "encoder.layers.0.attention.q_proj.weight") >= 0) {
+    const bool param = ck.get(ck.root, "encoder.pos_conv_embed.conv.parametrizations.weight.original0") >= 0;
+    return Weights{&ck, ck.root, param ? &hubert_hf_name_param : &hubert_hf_name};
+  }
+  throw std::runtime_error("hubert: not a HuBERT base file (neither a fairseq checkpoint nor a transformers state dict)");
+}
 
 class Hubert {
  public:
@@ -32,9 +79,7 @@ class Hubert {
     ex_.tap_outer_bytes = 8000;
     ex_.ic_chunk = 128;
     ex_.tb_bytes = 65536;
-    if (ck.at(ck.root).kind != pth::Kind::Dict) throw std::runtime_error("hubert: checkpoint root is not a dict");
-    Weights w{&ck, ck.get(ck.root, "model")};
-    if (w.dict < 0 || ck.at(w.dict).kind != pth::Kind::Dict) throw std::runtime_error("hubert: 'model' missing");
+    const Weights w = hubert_weights(ck);
     static const int ks[7] = {10, 3, 3, 3, 3, 2, 2}, st[7] = {5, 2, 2, 2, 2, 2, 2};
     len[0] = samples;
     for (int i = 0; i < 7; ++i) {

@@ -59,8 +59,8 @@
 | 項目 | 型 | 単位 | 既定 | 範囲 | 反映 | 意味 |
 |---|---|---|---|---|---|---|
 | `backend` | int | — | CPU | `RVCN_BACKEND_CPU / TENSORRT / DIRECTML / METAL` | 作り直し | 実行するバックエンド |
-| `synth_path` | 文字列 | — | (必須) | RVC v2 の `.pth` | 作り直し | 声のモデル (F0 あり / なし、32 / 40 / 48 kHz。ファイルから読む) |
-| `hubert_path` | 文字列 | — | (必須) | fairseq `hubert_base.pt` | 作り直し | |
+| `synth_path` | 文字列 | — | (必須) | RVC v2 の `.pth` | 作り直し | 声のモデル (F0 あり / なし、32 / 40 / 48 kHz。ファイルから読む)。Applio の RefineGAN のモデルは 24 / 32 kHz |
+| `hubert_path` | 文字列 | — | (必須) | HuBERT base の重み (fairseq `hubert_base.pt`、または transformers `pytorch_model.bin`) | 作り直し | 声のモデルが学習に使ったもの (`rvcn_probe_model` の `embedder`) |
 | `rmvpe_path` | 文字列 | — | NULL | `rmvpe.pt` | 作り直し | F0 ありのモデルでは必須。F0 なしなら NULL 可 |
 | `cache_dir` | 文字列 | — | NULL | | 作り直し | GPU バックエンドのコンパイル結果の置き場 (NULL: キャッシュしない) |
 | **`in_sample_rate`** | int | Hz | 0 (= 16000) | 0、8000〜192000 | **即時** (`set_sample_rates`。状態は消える) | `process` に渡す音声のレート |

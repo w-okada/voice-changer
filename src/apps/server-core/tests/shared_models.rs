@@ -350,3 +350,75 @@ fn start_is_refused_until_the_shared_models_are_ready() {
         t.hubert
     );
 }
+
+/// ContentVec 以外の特徴抽出モデル: 頼まれるまで取得しない。頼まれたら取得して照合し、次の起動では取りに行かない。
+#[test]
+fn embedders_are_fetched_only_when_a_model_needs_them() {
+    let t = setup("embedder");
+    let body = dummy(5, 150_000);
+    t.origin
+        .files
+        .lock()
+        .unwrap()
+        .push(("/m/embedders/japanese-hubert-base.bin".into(), body.clone()));
+    let options = |auto: bool| SharedOptions {
+        auto_download: auto,
+        embedder_dir: Some(t.dir.join("shared/embedders")),
+        test_embedder_specs: Some(vec![SharedSpec {
+            name: "japanese-hubert-base",
+            file: "embedders/japanese-hubert-base.bin",
+            url: format!("http://{}/m/embedders/japanese-hubert-base.bin", t.addr),
+            bytes: body.len() as u64,
+            sha256: sha(&body),
+            license: "test",
+        }]),
+        ..t.options()
+    };
+    let path = t.dir.join("shared/embedders/japanese-hubert-base.bin");
+    let state = |m: &SharedModels| m.status().embedder("japanese-hubert-base").unwrap().state;
+
+    let m = t.models(options(true));
+    let s = settle(&m);
+    assert_eq!(s.hubert.state, SharedState::Ready, "{s:?}");
+    // 起動しただけでは取りに行かない
+    assert_eq!(state(&m), SharedState::Missing);
+    assert_eq!(t.origin.requests.lock().unwrap().len(), 2);
+    assert!(!path.exists());
+    // 知らない名前は断る
+    assert!(!m.want_embedder("custom"));
+    assert_eq!(m.embedder_path("japanese-hubert-base"), Some(path.clone()));
+    // 頼むと取得して照合する
+    assert!(m.want_embedder("japanese-hubert-base"));
+    settle(&m);
+    assert_eq!(state(&m), SharedState::Ready);
+    assert_eq!(std::fs::read(&path).unwrap(), body);
+    assert_eq!(t.origin.requests.lock().unwrap().len(), 3);
+    // HuBERT / RMVPE の「途中か」には数えない (ContentVec のモデルの開始を止めない)
+    assert!(!m.status().busy());
+    drop(m);
+
+    // 次の起動: 照合済みの印があるので、頼まれなくても ready。取りに行かない
+    let m = t.models(options(true));
+    assert_eq!(state(&m), SharedState::Ready);
+    assert!(m.want_embedder("japanese-hubert-base"));
+    settle(&m);
+    assert_eq!(t.origin.requests.lock().unwrap().len(), 3);
+    drop(m);
+
+    // 自動取得が無効: 頼んでも取得しない。利用者が明示して取得を求めると取得する
+    std::fs::remove_file(&path).unwrap();
+    std::fs::remove_file(
+        t.dir
+            .join("shared/embedders/japanese-hubert-base.bin.sha256"),
+    )
+    .unwrap();
+    let m = t.models(options(false));
+    assert!(m.want_embedder("japanese-hubert-base"));
+    settle(&m);
+    assert_eq!(state(&m), SharedState::Missing);
+    assert_eq!(t.origin.requests.lock().unwrap().len(), 3);
+    m.request_download();
+    settle(&m);
+    assert_eq!(state(&m), SharedState::Ready);
+    assert_eq!(std::fs::read(&path).unwrap(), body);
+}

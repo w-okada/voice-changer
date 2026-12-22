@@ -282,6 +282,12 @@ details.card > summary {
   padding: 12px 16px;
   font-size: 14px;
 }
+/* 注意書き: 文字の大きさはそのままで、赤みをかけて目立たせる */
+.caution {
+  color: color-mix(in srgb, var(--app-danger) 75%, currentColor);
+  opacity: 1;
+}
+
 .notice.error {
   border-color: color-mix(in srgb, var(--app-danger) 50%, transparent);
   background: color-mix(in srgb, var(--app-danger) 10%, transparent);

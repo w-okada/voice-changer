@@ -1,6 +1,7 @@
 //! 共用モデル (HuBERT、RMVPE) の用意。データディレクトリに無ければ、公式の配布元から取得する。
 //!
-//! - 取得するのは下の [`HUBERT`] と [`RMVPE`] の 2 つだけ (RVC 公式の Hugging Face リポジトリ。リビジョン固定)。
+//! - 起動時に取得するのは [`hubert_spec`] と [`rmvpe_spec`] の 2 つだけ (RVC 公式の Hugging Face リポジトリ。リビジョン固定)。
+//! - ContentVec 以外の特徴抽出モデル ([`embedder_specs`]) は、それで学習された声のモデルを使うときにだけ取得する。
 //!   URL・サイズ・SHA-256 を定数で持ち、**取得後に必ず SHA-256 を照合する** (取得元を差し替えても照合する。外す手段は無い)。
 //! - `--hubert` / `--rmvpe` で場所を明示したファイルは、そのまま使う (取得も照合もしない)。
 //! - 一時ファイル (`<名前>.part`) に書き、切れたら HTTP Range で続きから取る。照合が通ってから rename する。
@@ -62,6 +63,74 @@ pub fn rmvpe_spec() -> SharedSpec {
     }
 }
 
+/// ContentVec 以外の特徴抽出モデル (HuBERT base の重み) の配布元: Applio の Hugging Face リポジトリ (リビジョン固定)。
+/// Applio で学習したモデルの `embedder_model` が指すファイルそのもの。
+pub const EMBEDDER_REPOSITORY: &str = "https://huggingface.co/IAHispano/Applio";
+pub const EMBEDDER_REVISION: &str = "5cab9acca00deb55a29bc2340acbcfc3568e00b5";
+
+/// ContentVec 以外の特徴抽出モデル。`name` は声のモデル (.pth) の `embedder_model` に書かれる名前。
+/// ライセンスは元のモデルのもの (中国語: TencentGameMate/chinese-hubert-base、日本語: rinna/japanese-hubert-base、
+/// 韓国語: team-lucid/hubert-base-korean、spin-v2: dr87/spinv2_rvc。この 4 つは元の配布物と SHA-256 が同じ)。
+pub fn embedder_specs() -> Vec<SharedSpec> {
+    let spec = |name, file, dir: &str, bytes, sha256: &str, license| SharedSpec {
+        name,
+        file,
+        url: format!(
+            "{EMBEDDER_REPOSITORY}/resolve/{EMBEDDER_REVISION}/Resources/embedders/{dir}/pytorch_model.bin"
+        ),
+        bytes,
+        sha256: sha256.into(),
+        license,
+    };
+    vec![
+        spec(
+            "chinese-hubert-base",
+            "embedders/chinese-hubert-base.bin",
+            "chinese_hubert_base",
+            377_552_987,
+            "2fefccd26c2794a583b80f6f7210c721873cb7ebae2c1cde3baf9b27855e24d8",
+            "MIT",
+        ),
+        spec(
+            "japanese-hubert-base",
+            "embedders/japanese-hubert-base.bin",
+            "japanese_hubert_base",
+            377_554_841,
+            "6c023ccb71e4c2b5a324c94fc5ebe12403d3081c5f370df229892419996fd113",
+            "Apache-2.0",
+        ),
+        spec(
+            "korean-hubert-base",
+            "embedders/korean-hubert-base.bin",
+            "korean_hubert_base",
+            377_554_841,
+            "931f6232879f8eadf7dbd9e00e1fa4cac61ad269af89d509b2ed75009b1a02c5",
+            "Apache-2.0",
+        ),
+        spec(
+            "spin",
+            "embedders/spin.bin",
+            "spin",
+            378_356_791,
+            "057f12bfda54e2d486d86a52a3beb2a07c96a888bc6ac0c382c12ac18dbd500c",
+            "MIT",
+        ),
+        spec(
+            "spin-v2",
+            "embedders/spin-v2.bin",
+            "spin-v2",
+            378_356_791,
+            "9a9ac0be326057b17607a988be497793817f8274e987cf691a1b61192510f823",
+            "MIT",
+        ),
+    ]
+}
+
+/// ContentVec 以外の特徴抽出モデルの置き場 (`<data-dir>/shared/embedders`)。
+pub fn embedder_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("shared").join("embedders")
+}
+
 /// 共用モデルの扱いの指定。
 #[derive(Clone, Debug, Default)]
 pub struct SharedOptions {
@@ -73,6 +142,9 @@ pub struct SharedOptions {
     /// 取得元の差し替え (ミラーや社内配布用)。`<base_url>/hubert_base.pt` と `<base_url>/rmvpe.pt` を取りに行く。
     /// 差し替えても SHA-256 は照合する。
     pub base_url: Option<String>,
+    /// ContentVec 以外の特徴抽出モデルの置き場 (`<ここ>/<名前>.bin`)。None なら扱わない。
+    /// 取得元を差し替えているときは `<base_url>/embedders/<名前>.bin` を取りに行く。
+    pub embedder_dir: Option<PathBuf>,
     /// サンプルモデルの取得元の差し替え (`<url>/<配布元でのパス>`)。SHA-256 は同じものを照合する。
     pub sample_base_url: Option<String>,
     /// GPU 用ライブラリ (NVIDIA の wheel) の取得元の差し替え (`<url>/<wheel のファイル名>`)。SHA-256 は同じものを照合する。
@@ -86,6 +158,9 @@ pub struct SharedOptions {
     /// テスト用: 取得するファイルの定義を差し替える (小さなダミーファイル)。
     #[doc(hidden)]
     pub test_specs: Option<Vec<SharedSpec>>,
+    /// テスト用: ContentVec 以外の特徴抽出モデルの定義を差し替える。
+    #[doc(hidden)]
+    pub test_embedder_specs: Option<Vec<SharedSpec>>,
     /// テスト用: http:// の取得元を許す (テスト内のローカルサーバ)。通常は HTTPS だけ。
     #[doc(hidden)]
     pub test_allow_http: bool,
@@ -119,14 +194,33 @@ pub struct SharedFileStatus {
     pub error: Option<String>,
 }
 
+/// ContentVec 以外の特徴抽出モデルの 1 つ分。
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct EmbedderStatus {
+    /// 声のモデルの `embedder_model` に書かれる名前。
+    pub name: &'static str,
+    #[serde(flatten)]
+    pub file: SharedFileStatus,
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct SharedStatus {
     pub hubert: SharedFileStatus,
     pub rmvpe: SharedFileStatus,
+    /// ContentVec 以外の特徴抽出モデル (使う声のモデルがあるときにだけ取得する)。
+    pub embedders: Vec<EmbedderStatus>,
 }
 
 impl SharedStatus {
-    /// 取得や照合の途中か。
+    /// ContentVec 以外の特徴抽出モデルの状態 (知らない名前は None)。
+    pub fn embedder(&self, name: &str) -> Option<&SharedFileStatus> {
+        self.embedders
+            .iter()
+            .find(|e| e.name == name)
+            .map(|e| &e.file)
+    }
+
+    /// 起動時にそろえる 2 つ (HuBERT / RMVPE) が、取得や照合の途中か。
     pub fn busy(&self) -> bool {
         [&self.hubert, &self.rmvpe]
             .iter()
@@ -138,10 +232,14 @@ struct Item {
     spec: SharedSpec,
     path: PathBuf,
     explicit: bool,
+    /// 頼まれたときにだけ取得する (ContentVec 以外の特徴抽出モデル)。
+    optional: bool,
 }
 
 struct Inner {
     items: Vec<Item>,
+    /// 項目ごと: 取得を頼まれたか (optional な項目だけが見る)。
+    wanted: Vec<AtomicBool>,
     opts: SharedOptions,
     status: Mutex<SharedStatus>,
     /// 状態が変わるたびに呼ぶ (status の revision を進める)。
@@ -223,18 +321,37 @@ impl SharedModels {
             }
         }
         let mut specs = specs.into_iter();
-        let items = vec![
+        let mut items = vec![
             Item {
                 spec: specs.next().expect("hubert spec"),
                 path: hubert,
                 explicit: opts.hubert_explicit,
+                optional: false,
             },
             Item {
                 spec: specs.next().expect("rmvpe spec"),
                 path: rmvpe,
                 explicit: opts.rmvpe_explicit,
+                optional: false,
             },
         ];
+        if let Some(dir) = &opts.embedder_dir {
+            for mut spec in opts
+                .test_embedder_specs
+                .clone()
+                .unwrap_or_else(embedder_specs)
+            {
+                if let Some(base) = &opts.base_url {
+                    spec.url = format!("{}/{}", base.trim_end_matches('/'), spec.file);
+                }
+                items.push(Item {
+                    path: dir.join(format!("{}.bin", spec.name)),
+                    spec,
+                    explicit: false,
+                    optional: true,
+                });
+            }
+        }
         // 起動時の状態: 明示したファイルは「あるか無いか」だけ。既定の場所のファイルは、照合済みの印があれば ready
         let initial = |item: &Item| {
             let size = std::fs::metadata(&item.path).map(|m| m.len()).unwrap_or(0);
@@ -253,12 +370,22 @@ impl SharedModels {
         let status = SharedStatus {
             hubert: initial(&items[0]),
             rmvpe: initial(&items[1]),
+            embedders: items[2..]
+                .iter()
+                .map(|i| EmbedderStatus {
+                    name: i.spec.name,
+                    file: initial(i),
+                })
+                .collect(),
         };
-        let needs_work = items
-            .iter()
-            .zip([&status.hubert, &status.rmvpe])
-            .any(|(i, s)| !i.explicit && s.state != SharedState::Ready);
+        // optional な項目は、ファイルが置いてあるとき (手で置いた) だけ照合に行く
+        let needs_work = items.iter().enumerate().any(|(n, i)| {
+            !i.explicit
+                && status.file(n).state != SharedState::Ready
+                && (!i.optional || i.path.is_file())
+        });
         let inner = Arc::new(Inner {
+            wanted: items.iter().map(|_| AtomicBool::new(false)).collect(),
             items,
             status: Mutex::new(status),
             notify,
@@ -338,6 +465,36 @@ impl SharedModels {
         self.inner.abort.store(false, Ordering::Release);
     }
 
+    /// ContentVec 以外の特徴抽出モデルを使えるようにする (それで学習された声のモデルが選ばれたときに呼ぶ)。
+    /// 自動取得が有効なら取得を始める。無効なら「必要」という印だけ付け、`request_download` で取得する。
+    /// 知らない名前なら false。
+    pub fn want_embedder(&self, name: &str) -> bool {
+        let Some(index) = self
+            .inner
+            .items
+            .iter()
+            .position(|i| i.optional && i.spec.name == name)
+        else {
+            return false;
+        };
+        let first = !self.inner.wanted[index].swap(true, Ordering::AcqRel);
+        let ready = self.inner.status.lock().unwrap().file(index).state == SharedState::Ready;
+        if first && !ready {
+            *self.inner.kick.lock().unwrap() = true;
+            self.inner.kick_cv.notify_all();
+        }
+        true
+    }
+
+    /// ContentVec 以外の特徴抽出モデルの置き場 (知らない名前は None)。
+    pub fn embedder_path(&self, name: &str) -> Option<PathBuf> {
+        self.inner
+            .items
+            .iter()
+            .find(|i| i.optional && i.spec.name == name)
+            .map(|i| i.path.clone())
+    }
+
     /// 不足しているものの取得を (もう一度) 試す。自動取得が無効でも、利用者が明示して呼んだときは取得する。
     pub fn request_download(&self) {
         *self.inner.kick.lock().unwrap() = true;
@@ -368,10 +525,10 @@ impl Inner {
     fn set(&self, index: usize, f: impl FnOnce(&mut SharedFileStatus)) {
         let snapshot = {
             let mut s = self.status.lock().unwrap();
-            f(if index == 0 {
-                &mut s.hubert
-            } else {
-                &mut s.rmvpe
+            f(match index {
+                0 => &mut s.hubert,
+                1 => &mut s.rmvpe,
+                n => &mut s.embedders[n - 2].file,
             });
             s.clone()
         };
@@ -409,7 +566,13 @@ impl Inner {
                 if self.stopped() {
                     break;
                 }
-                self.prepare(index, download);
+                let item = &self.items[index];
+                let wanted = self.wanted[index].load(Ordering::Acquire);
+                // optional な項目: 頼まれていなければ取得しない。置いてあれば照合だけはする
+                if item.optional && !wanted && !item.path.is_file() {
+                    continue;
+                }
+                self.prepare(index, download && (!item.optional || wanted));
             }
         }
     }
@@ -759,10 +922,10 @@ impl Drop for LockFile {
 
 impl SharedStatus {
     fn file(&self, index: usize) -> &SharedFileStatus {
-        if index == 0 {
-            &self.hubert
-        } else {
-            &self.rmvpe
+        match index {
+            0 => &self.hubert,
+            1 => &self.rmvpe,
+            n => &self.embedders[n - 2].file,
         }
     }
 }

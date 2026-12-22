@@ -40,6 +40,8 @@ pub use models::{INDEX_DIM, ModelMeta, ModelStore, check_index};
 pub use os::{ProcessPriority, ThreadPriority};
 pub use port::{OutBlock, PortStatus, StreamPort};
 pub use reset::{ResetReport, StorageInfo, Target as ResetTarget};
+/// 変換エンジンのラッパー (特徴抽出モデルの種類 [`rvcn::Embedder`] など、アプリの層でも使う型のため)。
+pub use rvcn;
 pub use samples::{SampleProgress, SampleSpec, SampleState};
 pub use settings::{Effect, GlobalSettings, ModelSettings, SettingsView};
 pub use shared::{SharedOptions, SharedSpec, SharedState, SharedStatus};

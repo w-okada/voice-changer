@@ -102,6 +102,18 @@ export const ko: Dict = {
   upload: "업로드",
   uploading: "업로드 중…",
   uploadLimit: "최대 {mb} MB",
+  pthProperties: "속성",
+  pthChange: "변경",
+  pthChangeTitle: "속성 변경",
+  pthEmbedderLabel: "특징 추출 모델 (HuBERT)",
+  pthVocoderLabel: "보코더",
+  pthFromFile: "파일에 기록된 값: {value}",
+  pthNotWritten: "기록 없음",
+  pthChangeNote: "학습에 사용한 것과 다른 종류를 선택하면 음성이 올바르게 변환되지 않습니다.",
+  pthEmbedder:
+    "이 모델은 특징 추출 모델 {name}(으)로 학습되었습니다. 필요한 파일 (약 360 MB)은 모델을 선택할 때 내려받습니다.",
+  pthUnsupported: "이 파일은 등록할 수 없습니다 ({reason}).",
+  pthUnreadable: "여기서는 파일 내용을 읽지 못했습니다. 업로드할 때 서버가 검사합니다.",
 
   editTitle: "모델 편집",
   description: "설명",
@@ -118,6 +130,8 @@ export const ko: Dict = {
   sharedModels: "공용 모델 (HuBERT / RMVPE)",
   sharedIntro:
     "음성 변환에는 공용 모델 파일 2개가 필요합니다. RVC 공식 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
+  sharedEmbedder:
+    "선택한 모델은 특징 추출 모델 {name}(으)로 학습되었습니다. Applio 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
   sharedMissing: "내려받지 않음",
   sharedDownloading: "다운로드 중",
   sharedVerifying: "검증 중",

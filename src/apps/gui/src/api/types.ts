@@ -64,6 +64,10 @@ export interface Model {
   sample_rate: number;
   has_f0: boolean;
   n_speakers: number;
+  /** 学習に使われた特徴抽出モデル ("contentvec" など。古いサーバには無い)。 */
+  embedder?: string | null;
+  /** デコーダの種類 ("HiFi-GAN" / "RefineGAN"。古いサーバには無い)。 */
+  vocoder?: string | null;
   file_bytes: number;
   created_unix: number;
   has_index: boolean;
@@ -170,13 +174,15 @@ export interface SharedFile {
 export interface SharedModelsStatus {
   hubert: SharedFile;
   rmvpe: SharedFile;
+  /** ContentVec 以外の特徴抽出モデル (使う声のモデルがあるときにだけ取得する)。古いサーバには無い。 */
+  embedders?: (SharedFile & { name: string })[];
 }
 
 /** 共用モデルの置き場と取得元 (`GET /shared-models`、`info.shared_model_files`)。 */
 export interface SharedModelFiles {
   status: SharedModelsStatus;
   auto_download: boolean;
-  /** 実際に使う場所 (hubert、rmvpe の順)。手で置く場合はここに置く。 */
+  /** 実際に使う場所 (`sources` と同じ順: hubert、rmvpe、特徴抽出モデル)。手で置く場合はここに置く。 */
   paths: string[];
   sources: { name: string; file: string; url: string; bytes: number; sha256: string; license: string }[];
   repository: string;

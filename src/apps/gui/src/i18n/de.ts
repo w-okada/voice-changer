@@ -103,6 +103,20 @@ export const de: Dict = {
   upload: "Hochladen",
   uploading: "Wird hochgeladen…",
   uploadLimit: "Bis zu {mb} MB",
+  pthProperties: "Eigenschaften",
+  pthChange: "Ändern",
+  pthChangeTitle: "Eigenschaften ändern",
+  pthEmbedderLabel: "Merkmalsmodell (HuBERT)",
+  pthVocoderLabel: "Vocoder",
+  pthFromFile: "In der Datei angegeben: {value}",
+  pthNotWritten: "keine Angabe",
+  pthChangeNote:
+    "Wenn Sie eine andere Art wählen als die, mit der das Modell trainiert wurde, wird die Stimme nicht korrekt umgewandelt.",
+  pthEmbedder:
+    "Dieses Modell wurde mit dem Merkmalsmodell {name} trainiert. Dessen Datei (etwa 360 MB) wird heruntergeladen, sobald Sie das Modell auswählen.",
+  pthUnsupported: "Diese Datei kann nicht registriert werden ({reason}).",
+  pthUnreadable:
+    "Der Inhalt der Datei konnte hier nicht gelesen werden. Der Server prüft sie beim Hochladen.",
 
   editTitle: "Modelle bearbeiten",
   description: "Beschreibung",
@@ -119,6 +133,8 @@ export const de: Dict = {
   sharedModels: "Gemeinsame Modelle (HuBERT / RMVPE)",
   sharedIntro:
     "Die Stimmumwandlung benötigt zwei gemeinsame Modelldateien. Sie werden einmalig aus dem offiziellen RVC-Repository ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
+  sharedEmbedder:
+    "Das ausgewählte Modell wurde mit dem Merkmalsmodell {name} trainiert. Es wird einmalig aus dem Applio-Repository ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
   sharedMissing: "Nicht heruntergeladen",
   sharedDownloading: "Wird heruntergeladen",
   sharedVerifying: "Wird geprüft",

@@ -28,7 +28,7 @@ La v3 est une réécriture. Elle n'est pas compatible avec les paramètres, les 
 | Estimateur de hauteur | RMVPE |
 | Index | faiss IVF Flat (le fichier `.index` écrit par RVC) |
 
-Les modèles entraînés avec un autre extracteur de caractéristiques, par exemple un HuBERT japonais, ne peuvent pas être utilisés.
+Les modèles entraînés avec Applio dont l'extracteur de caractéristiques est le HuBERT chinois, japonais ou coréen, SPIN ou SPIN v2 peuvent aussi être utilisés (le fichier nécessaire, d'environ 360 Mo, est téléchargé lorsque vous sélectionnez un tel modèle). Les modèles RefineGAN d'Applio (24 kHz / 32 kHz) peuvent aussi être utilisés.
 
 ### Plateformes et backends
 

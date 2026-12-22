@@ -102,6 +102,19 @@ export const fr: Dict = {
   upload: "Importer",
   uploading: "Importation…",
   uploadLimit: "Jusqu'à {mb} MB",
+  pthProperties: "Propriétés",
+  pthChange: "Modifier",
+  pthChangeTitle: "Modifier les propriétés",
+  pthEmbedderLabel: "Modèle de caractéristiques (HuBERT)",
+  pthVocoderLabel: "Vocodeur",
+  pthFromFile: "Indiqué dans le fichier : {value}",
+  pthNotWritten: "non indiqué",
+  pthChangeNote:
+    "Si vous choisissez un type différent de celui utilisé pour entraîner le modèle, la voix ne sera pas convertie correctement.",
+  pthEmbedder:
+    "Ce modèle a été entraîné avec le modèle de caractéristiques {name}. Son fichier (environ 360 Mo) est téléchargé lorsque vous sélectionnez le modèle.",
+  pthUnsupported: "Ce fichier ne peut pas être enregistré ({reason}).",
+  pthUnreadable: "Le contenu du fichier n'a pas pu être lu ici. Le serveur le vérifie lors de l'envoi.",
 
   editTitle: "Modifier les modèles",
   description: "Description",
@@ -118,6 +131,8 @@ export const fr: Dict = {
   sharedModels: "Modèles partagés (HuBERT / RMVPE)",
   sharedIntro:
     "La conversion de voix nécessite deux fichiers de modèles partagés. Ils sont téléchargés une seule fois depuis le dépôt officiel de RVC (licence {license}) et vérifiés par SHA-256.",
+  sharedEmbedder:
+    "Le modèle sélectionné a été entraîné avec le modèle de caractéristiques {name}. Il est téléchargé une seule fois depuis le dépôt d'Applio (licence {license}) et vérifié par SHA-256.",
   sharedMissing: "Non téléchargé",
   sharedDownloading: "Téléchargement",
   sharedVerifying: "Vérification",

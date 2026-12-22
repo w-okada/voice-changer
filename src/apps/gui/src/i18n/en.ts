@@ -101,6 +101,19 @@ export const en = {
   upload: "Upload",
   uploading: "Uploading…",
   uploadLimit: "Up to {mb} MB",
+  pthProperties: "Properties",
+  pthChange: "Change",
+  pthChangeTitle: "Change properties",
+  pthEmbedderLabel: "Feature model (HuBERT)",
+  pthVocoderLabel: "Vocoder",
+  pthFromFile: "Written in the file: {value}",
+  pthNotWritten: "not written",
+  pthChangeNote:
+    "If you choose a kind other than the one the model was trained with, the voice will not be converted correctly.",
+  pthEmbedder:
+    "This model was trained with the feature model {name}. Its file (about 360 MB) is downloaded when you select the model.",
+  pthUnsupported: "This file cannot be registered ({reason}).",
+  pthUnreadable: "The contents of the file could not be read here. The server checks it when you upload.",
 
   editTitle: "Edit models",
   description: "Description",
@@ -117,6 +130,8 @@ export const en = {
   sharedModels: "Shared models (HuBERT / RMVPE)",
   sharedIntro:
     "Voice conversion needs two shared model files. They are downloaded once from the official RVC repository ({license} license) and verified by SHA-256.",
+  sharedEmbedder:
+    "The selected model was trained with the feature model {name}. It is downloaded once from the Applio repository ({license} license) and verified by SHA-256.",
   sharedMissing: "Not downloaded",
   sharedDownloading: "Downloading",
   sharedVerifying: "Verifying",

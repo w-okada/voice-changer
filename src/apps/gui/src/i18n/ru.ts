@@ -102,6 +102,19 @@ export const ru: Dict = {
   upload: "Загрузить",
   uploading: "Загрузка…",
   uploadLimit: "До {mb} MB",
+  pthProperties: "Свойства",
+  pthChange: "Изменить",
+  pthChangeTitle: "Изменение свойств",
+  pthEmbedderLabel: "Модель признаков (HuBERT)",
+  pthVocoderLabel: "Вокодер",
+  pthFromFile: "Указано в файле: {value}",
+  pthNotWritten: "не указано",
+  pthChangeNote:
+    "Если выбрать тип, отличный от того, с которым обучена модель, голос будет преобразован неправильно.",
+  pthEmbedder:
+    "Эта модель обучена с моделью признаков {name}. Её файл (около 360 МБ) скачивается при выборе модели.",
+  pthUnsupported: "Этот файл нельзя зарегистрировать ({reason}).",
+  pthUnreadable: "Не удалось прочитать содержимое файла здесь. Сервер проверит его при загрузке.",
 
   editTitle: "Изменение моделей",
   description: "Описание",
@@ -118,6 +131,8 @@ export const ru: Dict = {
   sharedModels: "Общие модели (HuBERT / RMVPE)",
   sharedIntro:
     "Для преобразования голоса нужны два общих файла моделей. Они один раз скачиваются из официального репозитория RVC (лицензия {license}) и проверяются по SHA-256.",
+  sharedEmbedder:
+    "Выбранная модель обучена с моделью признаков {name}. Она один раз скачивается из репозитория Applio (лицензия {license}) и проверяется по SHA-256.",
   sharedMissing: "Не скачано",
   sharedDownloading: "Скачивание",
   sharedVerifying: "Проверка",

@@ -9,12 +9,15 @@
 //   Part::Dec      NSF-HiFiGAN generator only          inputs: z[dec frames], har
 //   Part::DecFlow  reverse flow + generator            inputs: z_p, har
 //   Part::All      TextEncoder + flow + generator      inputs: phone, pitch embedding, rnd, har
+// RefineGAN models (Applio; Synth::refine): the generator is decoder_refine below, and the graph has one more
+// input, the noise of its AdaIN sites (IN_ANOISE: [1, 1, 1, n], site after site, each as [C][T]).
 // Always on the CPU: the sine source (har, from f0 and noise), the random numbers, and the lookup of
 // the 256-entry pitch embedding table.  The speaker is fixed when the graph is built (its
 // conditioning is folded into biases, as model.hpp does in set_speaker).
 #pragma once
 #include <cmath>
 #include "../model.hpp"
+#include "f0_dml.hpp"
 #include "ir.hpp"
 
 namespace rvcn::dml {
@@ -26,7 +29,7 @@ class SynthGraph {
   Part part;
   int T, Tf, Td, flow_head, dec_head, inter, hidden, upp, feat_dim;
   std::vector<float> emb_pitch;  // [256][hidden]
-  enum In { IN_Z, IN_ZP, IN_PHONE, IN_PEMB, IN_RND, IN_HAR };
+  enum In { IN_Z, IN_ZP, IN_PHONE, IN_PEMB, IN_RND, IN_HAR, IN_ANOISE };
   std::vector<In> in_kinds;      // runtime inputs in binding order
   X audio;                       // [1, 1, 1, out_samples]
   // node index marks inside the graph: [.., mark_enc) TextEncoder (Part::All), [mark_enc, mark_flow) reverse flow,
@@ -78,7 +81,13 @@ class SynthGraph {
       har = g.input({1, 1, 1, U(Td * upp)});
       in_kinds.push_back(IN_HAR);
     }
-    audio = decoder(zdec, har);
+    if (syn.refine) {
+      X an = g.input({1, 1, 1, U(syn.noise_samples() - syn.rg_source_noise())});
+      in_kinds.push_back(IN_ANOISE);
+      audio = decoder_refine(zdec, har, an);
+    } else {
+      audio = decoder(zdec, har);
+    }
     if (!no_output) g.output(audio);
   }
 
@@ -89,8 +98,10 @@ class SynthGraph {
     if (part == Part::Dec) syn.run_flow();
     syn.run_source(pitchf, nsf_noise);
   }
-  // runtime input i in NCHW order (fp32); call cpu_front first
-  void pack_input(size_t i, const Synth& syn, const float* phone, const int32_t* pitch, const float* rnd, float* d) const {
+  // runtime input i in NCHW order (fp32); call cpu_front first.
+  // anoise (RefineGAN only): the AdaIN noise in the layout of the graph ([C][T] per site)
+  void pack_input(size_t i, const Synth& syn, const float* phone, const int32_t* pitch, const float* rnd, float* d,
+                  const float* anoise = nullptr) const {
     auto nchw = [](const float* src, int Tn, int C, float* dst) {  // [T][C] -> [C][T]
       for (int t = 0; t < Tn; ++t)
         for (int c = 0; c < C; ++c) dst[size_t(c) * Tn + t] = src[size_t(t) * C + c];
@@ -108,6 +119,10 @@ class SynthGraph {
         break;
       case IN_RND: nchw(rnd, Tf, inter, d); break;
       case IN_HAR: std::memcpy(d, syn.har(), size_t(Td) * upp * 4); break;
+      case IN_ANOISE:
+        if (!anoise) throw std::runtime_error("synth graph: the AdaIN noise was not given");
+        std::memcpy(d, anoise, size_t(syn.noise_samples() - syn.rg_source_noise()) * 4);
+        break;
     }
   }
 
@@ -395,6 +410,77 @@ class SynthGraph {
       x = g_.lrelu(g_.scale(sum, 1.0f / 3.0f), i < 3 ? 0.1f : 0.01f);
       Cin = C;
     }
+    if (has("dec.conv_post.bias")) throw std::runtime_error("conv_post with bias is not supported");
+    return conv(x, raw("dec.conv_post", 1, Cin, 7, false), 1, 3, Act::Tanh, 0.f, false);
+  }
+
+  // ---------------- RefineGAN generator (Applio) ----------------
+  // Same definition as Synth::rg_decoder (model.hpp).  The low-pass down-sampling of the F0 branch is a depthwise
+  // strided convolution with the Kaiser-windowed sinc kernel; the linear up-sampling is a depthwise transposed
+  // convolution with a triangular kernel (F0Graph::upsample_linear); the AdaIN noise comes in as one input.
+  X decoder_refine(const X& z, const X& har, const X& an) {
+    const float sl = 0.2f;
+    static const int kK[3] = {3, 7, 11}, kD[3] = {1, 3, 5};
+    // F0 branch
+    X d = conv(har, raw("dec.pre_conv", 16, 1, 7), 1, 3, Act::LRelu, sl);
+    X skip[4];
+    int Cb = 16;
+    for (int j = 0; j < 4; ++j) {
+      skip[j] = d;
+      const int r = s_.up_rates[size_t(3 - j)];
+      int width = 0;
+      const std::vector<float> h = Synth::rg_kernel(r, width);
+      std::vector<float> hw(size_t(Cb) * h.size());
+      for (int c = 0; c < Cb; ++c) std::copy(h.begin(), h.end(), hw.begin() + ptrdiff_t(size_t(c) * h.size()));
+      X rs = g_.conv(d, g_.constant(hw.data(), {U(Cb), 1, 1, U(int(h.size()))}), nullptr, U(r), 1, U(width), U(width),
+                     Act::None, 0.f, false, U(Cb));
+      const W dw = raw("dec.downsample_blocks." + std::to_string(j), 2 * Cb, Cb, 7);
+      d = j < 3 ? conv(rs, dw, 1, 3, Act::LRelu, sl) : conv(rs, dw, 1, 3);
+      Cb *= 2;
+    }
+    // mel_conv + speaker, concatenated with the F0 branch
+    W mel = raw("dec.mel_conv", s_.up_init / 2, inter, 7);
+    {
+      const auto c = cond(raw("dec.cond", s_.up_init / 2, s_.gin, 1));
+      for (int o = 0; o < s_.up_init / 2; ++o) mel.b[size_t(o)] += c[size_t(o)];
+    }
+    X x = g_.lrelu(g_.join2(conv(z, mel, 1, 3), d, 1), sl);
+    u32 off = 0;
+    int Cin = s_.up_init, Tc = Td;
+    for (int i = 0; i < 4; ++i) {
+      const int u = s_.up_rates[size_t(i)], C = Cin / 2, Tn = Tc * u;
+      const std::string p = "dec.upsample_conv_blocks." + std::to_string(i);
+      x = F0Graph::upsample_linear(g_, x, u, Synth::rg_linear_kernel(u));
+      x = conv(g_.join2(x, skip[3 - i], 1), raw(p + ".input_conv", C, Cin + Cin / 4, 7), 1, 3);
+      // x + noise * w (per channel) -> leaky_relu
+      auto adain = [&](const X& v, const std::string& name) {
+        X n = Graph::reshape(g_.slice(an, 3, off, U(C * Tn)), {1, U(C), 1, U(Tn)});
+        off += U(C * Tn);
+        const auto w = get(name);
+        if (w.size() != size_t(C)) throw std::runtime_error("unexpected shape: " + name);
+        X nw = g_.conv(n, g_.constant(w.data(), {U(C), 1, 1, 1}), nullptr, 1, 1, 0, 0, Act::None, 0.f, false, U(C));
+        return g_.lrelu(g_.add(v, nw), sl);
+      };
+      X sum;
+      for (int j = 0; j < 3; ++j) {
+        const std::string b = p + ".blocks." + std::to_string(j);
+        const int kk = kK[j];
+        X r = adain(x, b + ".0.weight");
+        for (int m = 0; m < 3; ++m) {
+          const int dd = kD[m];
+          X t = g_.lrelu(r, sl);
+          t = conv(t, raw(b + ".1.convs1." + std::to_string(m), C, C, kk), dd, (kk * dd - dd) / 2, Act::LRelu, sl);
+          t = conv(t, raw(b + ".1.convs2." + std::to_string(m), C, C, kk), 1, (kk - 1) / 2);
+          r = g_.add(t, r);
+        }
+        X o = adain(r, b + ".2.weight");
+        sum = j == 0 ? o : g_.add(sum, o);
+      }
+      x = g_.lrelu(g_.scale(sum, 1.0f / 3.0f), sl);
+      Cin = C;
+      Tc = Tn;
+    }
+    if (off != an.sz[3]) throw std::runtime_error("internal error (RefineGAN noise size)");
     if (has("dec.conv_post.bias")) throw std::runtime_error("conv_post with bias is not supported");
     return conv(x, raw("dec.conv_post", 1, Cin, 7, false), 1, 3, Act::Tanh, 0.f, false);
   }

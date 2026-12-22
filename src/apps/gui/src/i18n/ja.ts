@@ -102,6 +102,18 @@ export const ja: Dict = {
   upload: "アップロード",
   uploading: "アップロード中…",
   uploadLimit: "{mb} MB まで",
+  pthProperties: "プロパティ",
+  pthChange: "変更する",
+  pthChangeTitle: "プロパティの変更",
+  pthEmbedderLabel: "特徴抽出モデル (HuBERT)",
+  pthVocoderLabel: "ボコーダ",
+  pthFromFile: "ファイルの記載: {value}",
+  pthNotWritten: "記載なし",
+  pthChangeNote: "学習に使ったものと違う種類を選ぶと、正しく変換されません。",
+  pthEmbedder:
+    "このモデルは特徴抽出モデル {name} で学習されています。必要なファイル (約 360 MB) は、モデルを選んだときに取得します。",
+  pthUnsupported: "このファイルは登録できません ({reason})。",
+  pthUnreadable: "ファイルの内容をここでは読み取れませんでした。アップロード時にサーバが検査します。",
 
   editTitle: "モデルを編集",
   description: "説明",
@@ -118,6 +130,8 @@ export const ja: Dict = {
   sharedModels: "共用モデル (HuBERT / RMVPE)",
   sharedIntro:
     "変換には 2 つの共用モデルファイルが必要です。RVC 公式のリポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
+  sharedEmbedder:
+    "選択中のモデルは特徴抽出モデル {name} で学習されています。Applio のリポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
   sharedMissing: "未取得",
   sharedDownloading: "取得中",
   sharedVerifying: "照合中",

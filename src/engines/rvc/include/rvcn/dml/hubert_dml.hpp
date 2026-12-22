@@ -1,11 +1,12 @@
 // rvc-native: HuBERT base / ContentVec (12th layer, 768-D, no final_proj) as a dml::Graph (ir.hpp).
 // Same mathematical definition as hubert.hpp (HuBERT as used by the official RVC, post-norm encoder,
-// "group" feature-extractor norm); weights from the fairseq checkpoint through pth.hpp.  Clean-room.
+// "group" feature-extractor norm); weights through pth.hpp in either layout hubert.hpp describes.  Clean-room.
 //
 // Input : wave [1, 1, 1, samples] (16 kHz)          Output: [1, 768, 1, T]
 #pragma once
 #include <cmath>
 #include <string>
+#include "../hubert.hpp"
 #include "../nn.hpp"
 #include "ir.hpp"
 
@@ -18,9 +19,7 @@ class HubertGraph {
   X wave, out;
 
   HubertGraph(Graph& g, const pth::Checkpoint& ck, int n_samples) : samples(n_samples), g_(g) {
-    if (ck.at(ck.root).kind != pth::Kind::Dict) throw std::runtime_error("hubert: checkpoint root is not a dict");
-    w_ = Weights{&ck, ck.get(ck.root, "model")};
-    if (w_.dict < 0 || ck.at(w_.dict).kind != pth::Kind::Dict) throw std::runtime_error("hubert: 'model' missing");
+    w_ = hubert_weights(ck);
     static const int ks[7] = {10, 3, 3, 3, 3, 2, 2}, st[7] = {5, 2, 2, 2, 2, 2, 2};
     wave = g.input({1, 1, 1, U(samples)});
     X x = wave;

@@ -19,8 +19,8 @@ RVC v2 の声質変換を、PyTorch や ONNX Runtime を使わずに実行する
 
 | ファイル | 内容 |
 |---|---|
-| 声のモデル (`.pth`) | RVC **v2**。F0 あり / F0 なし、32 / 40 / 48 kHz (種類はファイルから読む)。v1 は読み込み時にエラーにする |
-| `hubert_base.pt` | fairseq 形式の HuBERT base (ContentVec)。12 層目の 768 次元の出力を使う |
+| 声のモデル (`.pth`) | RVC **v2**。F0 あり / F0 なし、32 / 40 / 48 kHz (種類はファイルから読む)。v1 は読み込み時にエラーにする。デコーダは公式の NSF-HiFiGAN のほか、Applio の RefineGAN (`.pth` の `vocoder` が `RefineGAN`。24 / 32 kHz、F0 あり) を読む (全バックエンド。GPU バックエンドでは、生成器の中で足す雑音を CPU で作って入力として渡す) |
+| HuBERT base の重み | 12 層目の 768 次元の出力を使う。fairseq 形式 (`hubert_base.pt` = ContentVec) と、transformers 形式 (`pytorch_model.bin`) を読む。ネットワークは HuBERT base で固定なので、同じ形で重みだけが違うもの (各言語の HuBERT base、SPIN) も使える。声のモデルが学習に使ったものを渡すこと (`rvcn_probe_model` が種類を返す) |
 | `rmvpe.pt` | RMVPE (F0 の推定)。F0 ありのモデルでだけ必要 |
 | 特徴 index (`.index`、任意) | faiss の IVF Flat 形式、768 次元 (RVC の学習が書く `added_*.index`)。faiss を使わずに読む。ほかの形式はエラーにする |
 

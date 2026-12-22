@@ -56,7 +56,7 @@ struct RefSingle : dml::SingleBackend {
       std::memcpy(out, o.data(), o.size() * 4);
     } else {
       const std::vector<float>& ph = eh.run(gather(1, in, 1));
-      std::vector<const float*> ci = gather(2, in, 4);
+      std::vector<const float*> ci = gather(2, in, p.g_c.runtime_inputs());  // 4, or 5 with the AdaIN noise of a RefineGAN model
       ci[size_t(p.c_phone)] = ph.data();
       ci[size_t(p.c_pemb)] = o.data();
       ci[size_t(p.c_har)] = o.data() + p.a_har;

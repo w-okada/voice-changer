@@ -328,6 +328,8 @@ struct Desired {
     model_settings: ModelSettings,
     /// 選択中のモデルの index の版 (index が無ければ None)。変わるとエンジンを作り直す。
     index_rev: Option<u64>,
+    /// 選択中のモデルの特徴抽出モデル。変わるとエンジンを作り直す。
+    embedder: String,
     global: GlobalSettings,
     route: Route,
     /// モデルの並び順 (保存する)。
@@ -801,6 +803,10 @@ pub struct ModelPatch {
     pub description: Option<String>,
     /// このモデルの設定の部分更新 (選択中のモデルなら動作中のエンジンにも反映される)。
     pub settings: Option<serde_json::Value>,
+    /// 特徴抽出モデルの種類を変える (選択中のモデルならエンジンを作り直す)。
+    pub embedder: Option<String>,
+    /// デコーダの種類。重みと合う種類だけを受ける (合わなければ 400)。
+    pub vocoder: Option<String>,
 }
 
 fn level_db(samples: &[f32]) -> f32 {
@@ -857,6 +863,10 @@ impl ServerCore {
         let index_rev = selected
             .as_ref()
             .and_then(|m| m.has_index.then_some(m.index_rev));
+        let embedder = selected
+            .as_ref()
+            .map_or("contentvec", |m| m.embedder_name())
+            .to_string();
         let model_settings = selected
             .map(|m| {
                 if m.settings.validate(Some(m.n_speakers)).is_ok() {
@@ -894,6 +904,7 @@ impl ServerCore {
             shared_models: SharedStatus {
                 hubert: placeholder.clone(),
                 rmvpe: placeholder,
+                embedders: Vec::new(),
             },
             monitor_device: None,
             monitor_warning: None,
@@ -923,6 +934,7 @@ impl ServerCore {
                 model,
                 model_settings,
                 index_rev,
+                embedder,
                 global,
                 route,
                 model_order,
@@ -951,10 +963,14 @@ impl ServerCore {
         });
         // 共用モデル: 状態が変わるたびに status に写す (不足していれば、ここから取得が始まる)
         let for_status = Arc::downgrade(&shared);
+        let mut shared_opts = shared.opts.shared.clone();
+        shared_opts
+            .embedder_dir
+            .get_or_insert_with(|| crate::shared::embedder_dir(&shared.opts.data_dir));
         let shared_models = SharedModels::new(
             shared.opts.hubert.clone(),
             shared.opts.rmvpe.clone(),
-            shared.opts.shared.clone(),
+            shared_opts,
             Box::new(move |sm: &SharedStatus| {
                 if let Some(shared) = for_status.upgrade() {
                     let mut st = shared.status.lock().unwrap();
@@ -974,12 +990,47 @@ impl ServerCore {
             .name("vc-convert".into())
             .spawn(move || Worker::new(worker).run())
             .map_err(|e| ServerCoreError::io("spawn conversion thread", e))?;
-        Ok(ServerCore {
+        let core = ServerCore {
             shared_models,
             shared,
             thread: Some(thread),
             saver: Some(saver),
-        })
+        };
+        // 選択中のモデルが ContentVec 以外の特徴抽出モデルを使うなら、ここで取得を頼む
+        let selected = core.shared.desired.lock().unwrap().model.clone();
+        if let Some(meta) = selected.and_then(|id| core.shared.store.get(&id).ok()) {
+            let _ = core.embedder_ready(&meta);
+        }
+        Ok(core)
+    }
+
+    /// このモデルが学習に使った特徴抽出モデルを使えるか。ContentVec 以外で、まだ無ければ取得を頼む
+    /// (自動取得が無効なら「必要」の印だけが付き、`POST /shared-models/download` で取得する)。
+    fn embedder_ready(&self, meta: &ModelMeta) -> ServerCoreResult<()> {
+        let name = meta.embedder_name();
+        if name == "contentvec" {
+            return Ok(());
+        }
+        if !self.shared_models.want_embedder(name) {
+            return Err(ServerCoreError::invalid(format!(
+                "this model was trained with a feature model this application does not have ({name})"
+            )));
+        }
+        match self.shared_models.status().embedder(name).map(|f| f.state) {
+            Some(SharedState::Ready) => Ok(()),
+            Some(SharedState::Downloading | SharedState::Verifying) => Err(ServerCoreError::new(
+                "conflict",
+                format!(
+                    "the feature model {name} used by this model is still being downloaded or verified"
+                ),
+            )),
+            _ => Err(ServerCoreError::new(
+                "conflict",
+                format!(
+                    "the feature model {name} used by this model is not available (see shared_models in the status)"
+                ),
+            )),
+        }
     }
 
     pub fn options(&self) -> &ServerCoreOptions {
@@ -1047,7 +1098,7 @@ impl ServerCore {
         self.flush();
         let meta = self.shared.store.get(id)?;
         let settings = if meta.settings.validate(Some(meta.n_speakers)).is_ok() {
-            meta.settings
+            meta.settings.clone()
         } else {
             ModelSettings::default()
         };
@@ -1064,8 +1115,11 @@ impl ServerCore {
             d.model = Some(meta.id.clone());
             d.model_settings = settings;
             d.index_rev = meta.has_index.then_some(meta.index_rev);
+            d.embedder = meta.embedder_name().to_string();
             Ok(())
         })?;
+        // ContentVec 以外の特徴抽出モデルを使うモデルなら、選んだ時点で取得を始める (結果は変換を始めるときに見る)
+        let _ = self.embedder_ready(&meta);
         Ok(())
     }
 
@@ -1542,6 +1596,32 @@ impl ServerCore {
             let (next, _) = settings::patched(&meta.settings, obj)?;
             next.validate(Some(meta.n_speakers))?;
         }
+        let embedder = match patch.embedder.as_deref() {
+            Some(e) => Some(rvcn::Embedder::from_name(e).ok_or_else(|| {
+                ServerCoreError::invalid(format!(
+                    "unknown feature model '{e}' ({})",
+                    rvcn::Embedder::ALL.map(|e| e.name()).join(", ")
+                ))
+            })?),
+            None => None,
+        };
+        if embedder.is_some() || patch.vocoder.is_some() {
+            let meta = self
+                .shared
+                .store
+                .set_properties(id, embedder, patch.vocoder.as_deref())?;
+            // 選択中のモデルなら、エンジンを作り直させる。ContentVec 以外なら取得も頼む
+            let selected = self.shared.desired.lock().unwrap().model.as_deref() == Some(id);
+            if selected {
+                let _ = self.change(|d| {
+                    if d.model.as_deref() == Some(id) {
+                        d.embedder = meta.embedder_name().to_string();
+                    }
+                    Ok(())
+                });
+                let _ = self.embedder_ready(&meta);
+            }
+        }
         if patch.name.is_some() || patch.description.is_some() {
             self.shared.store.update_info(
                 id,
@@ -1645,6 +1725,7 @@ impl ServerCore {
             if settings || models {
                 d.model = None;
                 d.index_rev = None;
+                d.embedder = "contentvec".into();
                 d.model_settings = ModelSettings::default();
             }
             Ok(())
@@ -1755,23 +1836,30 @@ impl ServerCore {
         // 共用モデルがそろうまでは始めない: HuBERT は必ず要る。RMVPE は F0 ありのモデルに要る。
         // 取得や照合の途中は、どのモデルでも断る (途中のファイルを読ませない)。
         let sm = self.shared_models.status();
-        let needs_rmvpe = {
+        let selected = {
             let d = self.shared.desired.lock().unwrap();
             d.model
                 .as_deref()
                 .and_then(|id| self.shared.store.get(id).ok())
-                .is_none_or(|m| m.has_f0)
         };
+        let needs_rmvpe = selected.as_ref().is_none_or(|m| m.has_f0);
+        // ContentVec 以外の特徴抽出モデルで学習されたモデルは、hubert_base.pt の代わりにそれを使う
+        let own_embedder = selected
+            .as_ref()
+            .is_some_and(|m| m.embedder_name() != "contentvec");
         if sm.busy() {
             return Err(ServerCoreError::new(
                 "conflict",
                 "the shared models (HuBERT / RMVPE) are still being downloaded or verified",
             ));
         }
-        if sm.hubert.state != SharedState::Ready
+        if let Some(meta) = selected.as_ref().filter(|_| own_embedder) {
+            self.embedder_ready(meta)?;
+        }
+        if (!own_embedder && sm.hubert.state != SharedState::Ready)
             || (needs_rmvpe && sm.rmvpe.state != SharedState::Ready)
         {
-            let which = if sm.hubert.state != SharedState::Ready {
+            let which = if !own_embedder && sm.hubert.state != SharedState::Ready {
                 "hubert_base.pt"
             } else {
                 "rmvpe.pt"
@@ -1879,6 +1967,8 @@ struct EngineKey {
     speaker: Option<u32>,
     /// エンジンに持たせる index の版 (持たせないなら None)。[`index_in_engine`] 参照。
     index: Option<u64>,
+    /// 特徴抽出モデルの種類 (モデルの編集で変わりうる)。
+    embedder: String,
 }
 
 impl EngineKey {
@@ -2561,6 +2651,7 @@ impl Worker {
             gpu: g.gpu_device,
             speaker: gpu.then_some(m.speaker_id),
             index: index_in_engine(&g.backend, d.index_rev, m.index_ratio),
+            embedder: d.embedder.clone(),
         }
     }
 
@@ -2586,11 +2677,36 @@ impl Worker {
             std::fs::create_dir_all(&cache)
                 .map_err(|e| ServerCoreError::io("create cache directory", e))?;
         }
+        // 特徴抽出モデル: 声のモデルが学習に使ったもの (ContentVec なら hubert_base.pt)
+        let hubert = match key.embedder.as_str() {
+            "contentvec" => o.hubert.clone(),
+            name => {
+                let ready = self
+                    .shared
+                    .status
+                    .lock()
+                    .unwrap()
+                    .shared_models
+                    .embedder(name)
+                    .is_some_and(|f| f.state == SharedState::Ready);
+                if !ready {
+                    return Err(ServerCoreError::new(
+                        "conflict",
+                        format!("the feature model {name} used by this model is not available"),
+                    ));
+                }
+                o.shared
+                    .embedder_dir
+                    .clone()
+                    .unwrap_or_else(|| crate::shared::embedder_dir(&o.data_dir))
+                    .join(format!("{name}.bin"))
+            }
+        };
         let config = rvcn::Config {
             backend: rvcn::Backend::from_name(&key.backend)
                 .ok_or_else(|| ServerCoreError::invalid("unknown backend"))?,
             synth,
-            hubert: o.hubert.clone(),
+            hubert,
             rmvpe: o.rmvpe.is_file().then(|| o.rmvpe.clone()),
             cache_dir: (key.backend != "cpu").then_some(cache),
             // レートは経路と接続で決まるので、作成後に sync_rates が設定する

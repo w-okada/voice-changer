@@ -8,7 +8,7 @@
 //! | `model_settings`| 各モデルの `meta.json` の `settings` を既定値に書き直す (何も消さない)                  |
 //! | `models`        | `models/<id>/` の `model.pth` / `model.index` / `icon` / `meta.json`、空になったフォルダ |
 //! | `cache`         | キャッシュ置き場の、命名規則に合うファイル (`cache.rs`) と `cache_index.json`           |
-//! | `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と、その `.sha256` / `.part`、`.download.lock` |
+//! | `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と `shared/embedders/` の特徴抽出モデル、その `.sha256` / `.part`、`.download.lock` |
 //! | `tls`           | `tls/` の `cert.pem` / `key.pem` / `info.txt`                                           |
 //! | `logs`          | ログ置き場の `vcclient-server.log` と古い世代 (`.log.1` …)                              |
 //!
@@ -370,6 +370,23 @@ fn plan(layout: &Layout, target: Target) -> Plan {
             // どちらも明示されているときは、取得のロックにも触らない
             if !wanted.is_empty() {
                 p.files.extend(own_file(&p.dir, ".download.lock"));
+            }
+            // ContentVec 以外の特徴抽出モデル (shared/embedders/。場所の明示はできないので、常に対象)。
+            // リンクになっているフォルダの中には入らない
+            let embedders = p.dir.join("embedders");
+            if fs::symlink_metadata(&embedders).is_ok_and(|m| m.is_dir()) {
+                for spec in crate::shared::embedder_specs() {
+                    let base = format!("{}.bin", spec.name);
+                    if let Some(f) = own_file(&embedders, &base) {
+                        p.items += 1;
+                        p.files.push(f);
+                    }
+                    for suffix in [".sha256", ".part"] {
+                        p.files
+                            .extend(own_file(&embedders, &format!("{base}{suffix}")));
+                    }
+                }
+                p.files.extend(own_file(&embedders, ".download.lock"));
             }
         }
         Target::GpuRuntime => {

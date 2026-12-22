@@ -1048,6 +1048,10 @@ async fn models_import_path(
 #[derive(Deserialize)]
 struct UploadQuery {
     name: Option<String>,
+    /// 特徴抽出モデルの種類を利用者が指定する (省略時はファイルの記載に従う)。
+    embedder: Option<String>,
+    /// 利用者が選んだデコーダの種類 (重みと合わなければ 400)。
+    vocoder: Option<String>,
 }
 
 /// .pth の中身を本文 (application/octet-stream) でそのまま送る。
@@ -1061,10 +1065,22 @@ async fn models_upload(
         .name
         .filter(|n| !n.trim().is_empty())
         .ok_or_else(|| bad("query parameter 'name' is required"))?;
+    let embedder = match q.embedder.as_deref().filter(|e| !e.is_empty()) {
+        Some(e) => Some(
+            server_core::rvcn::Embedder::from_name(e)
+                .ok_or_else(|| bad("query parameter 'embedder' is not a known feature model"))?,
+        ),
+        None => None,
+    };
     let temp = app.server_core.models().temp_path();
     receive_to_file(&headers, body, &temp, app.cfg.max_upload_bytes as u64).await?;
     let server_core = app.server_core.clone();
-    let meta = blocking(move || server_core.models().import_temp(&temp, &name)).await?;
+    let meta = blocking(move || {
+        server_core
+            .models()
+            .import_temp_as(&temp, &name, embedder, q.vocoder.as_deref())
+    })
+    .await?;
     Ok((StatusCode::CREATED, Json(json!({"model": meta}))))
 }
 

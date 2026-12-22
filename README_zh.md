@@ -28,7 +28,7 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 | 音高估计器 | RMVPE |
 | 索引 | faiss IVF Flat (RVC 输出的 `.index` 文件) |
 
-使用其他特征提取器 (例如日语 HuBERT) 训练的模型无法使用。
+用 Applio 训练、特征提取器选择中文、日语、韩语 HuBERT、SPIN 或 SPIN v2 的模型也可以使用 (所需文件约 360 MB,在选择这类模型时下载)。Applio 的 RefineGAN 模型 (24 kHz / 32 kHz) 也可以使用。
 
 ### 平台与后端
 

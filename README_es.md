@@ -28,7 +28,7 @@ v3 es una reescritura. No es compatible con los ajustes, los datos ni la API de 
 | Estimador de tono | RMVPE |
 | Índice | faiss IVF Flat (el archivo `.index` que genera RVC) |
 
-Los modelos entrenados con otro extractor de características, como un HuBERT japonés, no se pueden usar.
+También se pueden usar los modelos entrenados con Applio que usan como extractor de características el HuBERT chino, japonés o coreano, SPIN o SPIN v2 (el archivo que necesitan, de unos 360 MB, se descarga al seleccionar un modelo de este tipo). Los modelos RefineGAN de Applio (24 kHz / 32 kHz) también se pueden usar.
 
 ### Plataformas y backends
 

@@ -142,18 +142,38 @@ export class VcClient {
   models(): Promise<{ models: Model[]; selected: string | null }> {
     return this.request("GET", "models");
   }
-  async uploadModel(file: Blob, name: string, options?: UploadOptions): Promise<Model> {
-    const r = await this.upload<{ model: Model }>(
-      "POST",
-      `models/upload?name=${encodeURIComponent(name)}`,
-      file,
-      options,
-    );
+  /**
+   * `embedder`: 特徴抽出モデルの種類を利用者が指定する (null ならファイルの記載に従う)。
+   * `vocoder`: 利用者が選んだデコーダの種類 (重みと合わなければサーバが断る)。
+   */
+  async uploadModel(
+    file: Blob,
+    name: string,
+    options?: UploadOptions,
+    embedder?: string | null,
+    vocoder?: string | null,
+  ): Promise<Model> {
+    const query = [
+      `name=${encodeURIComponent(name)}`,
+      embedder ? `embedder=${encodeURIComponent(embedder)}` : "",
+      vocoder ? `vocoder=${encodeURIComponent(vocoder)}` : "",
+    ]
+      .filter(Boolean)
+      .join("&");
+    const r = await this.upload<{ model: Model }>("POST", `models/upload?${query}`, file, options);
     return r.model;
   }
   async patchModel(
     id: string,
-    patch: { name?: string; description?: string; settings?: Partial<Model["settings"]> },
+    patch: {
+      name?: string;
+      description?: string;
+      settings?: Partial<Model["settings"]>;
+      /** 特徴抽出モデルの種類を変える。 */
+      embedder?: string;
+      /** デコーダの種類。重みと合う種類だけが通る (合わなければ 400)。 */
+      vocoder?: string;
+    },
   ): Promise<Model> {
     return (await this.request<{ model: Model }>("PATCH", `models/${id}`, patch)).model;
   }

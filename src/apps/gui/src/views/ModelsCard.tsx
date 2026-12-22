@@ -1,4 +1,5 @@
 import { memo, useRef, useState } from "react";
+import { inspectPth, KNOWN_EMBEDDERS, KNOWN_VOCODERS, pthProblem, type PthInfo } from "../api/pth";
 import type { Model } from "../api/types";
 import { Dialog } from "../components/Dialog";
 import { Badges, Portrait } from "../components/Portrait";
@@ -95,6 +96,63 @@ function FileField(props: {
   );
 }
 
+/**
+ * プロパティの変更: 特徴抽出モデル (HuBERT) とボコーダの種類。選ぶとすぐ `onEmbedder` / `onVocoder` に渡す。
+ * `written` はファイルに書かれていた値 (null: 記載なし。項目自体が undefined なら行を出さない)。
+ */
+function PropertiesDialog(props: {
+  embedder: string;
+  vocoder: string;
+  written?: { embedder?: string | null; vocoder?: string | null };
+  onEmbedder: (name: string) => void;
+  onVocoder: (name: string) => void;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const w = props.written;
+  // 一覧に無い値 (古いモデルの "unknown" など) も、いまの値として出せるようにする
+  const list = (known: string[], value: string) => (known.includes(value) ? known : [...known, value]);
+  return (
+    <Dialog title={t("pthChangeTitle")} onClose={props.onClose}>
+      <label className="field">
+        <span>{t("pthEmbedderLabel")}</span>
+        <select
+          value={props.embedder}
+          onChange={(e) => props.onEmbedder(e.target.value)}
+          data-testid="props-embedder"
+        >
+          {list(KNOWN_EMBEDDERS, props.embedder).map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        {w && w.embedder !== undefined ? (
+          <span className="muted small">{t("pthFromFile", { value: w.embedder ?? t("pthNotWritten") })}</span>
+        ) : null}
+      </label>
+      <label className="field">
+        <span>{t("pthVocoderLabel")}</span>
+        <select
+          value={props.vocoder}
+          onChange={(e) => props.onVocoder(e.target.value)}
+          data-testid="props-vocoder"
+        >
+          {list(KNOWN_VOCODERS, props.vocoder).map((name) => (
+            <option key={name} value={name}>
+              {name}
+            </option>
+          ))}
+        </select>
+        {w && w.vocoder !== undefined ? (
+          <span className="muted small">{t("pthFromFile", { value: w.vocoder ?? t("pthNotWritten") })}</span>
+        ) : null}
+      </label>
+      <p className="muted small caution">{t("pthChangeNote")}</p>
+    </Dialog>
+  );
+}
+
 function UploadDialog(props: { onClose: () => void }) {
   const t = useT();
   const limit = useStore((s) => s.info?.max_upload_bytes ?? 0);
@@ -105,6 +163,32 @@ function UploadDialog(props: { onClose: () => void }) {
   const [sending, setSending] = useState(false);
   const [progress, setProgress] = useState<UploadProgress | null>(null);
   const abort = useRef<AbortController | null>(null);
+  // 選んだファイルの種類 (ブラウザの中で読む。"unreadable": 読めなかった)。登録できるかの最終的な検査はサーバが行う
+  const [detected, setDetected] = useState<PthInfo | "unreadable" | null>(null);
+  const picked = useRef<File | null>(null);
+  // 利用者が変えた特徴抽出モデルの種類 (null: ファイルの記載に従う)。ファイルを選び直すと戻る
+  const [embedder, setEmbedder] = useState<string | null>(null);
+  // 利用者が選んだボコーダ (null: ファイルのまま)。ボコーダは重みで決まるので、合わない種類はサーバが断る
+  const [vocoder, setVocoder] = useState<string | null>(null);
+  const [changing, setChanging] = useState(false);
+  const pick = (f: File | null) => {
+    setFile(f);
+    setDetected(null);
+    setEmbedder(null);
+    setVocoder(null);
+    picked.current = f;
+    if (!f) return;
+    if (!name) setName(f.name.replace(/\.pth$/i, ""));
+    void inspectPth(f).then((info) => {
+      // 読んでいる間に別のファイルが選ばれていたら捨てる
+      if (picked.current === f) setDetected(info ?? "unreadable");
+    });
+  };
+  const info = detected && detected !== "unreadable" ? detected : null;
+  // ファイルの記載 (無ければ ContentVec) と、実際に使う種類
+  const written = info?.embedder ?? null;
+  const effective = embedder ?? written ?? "contentvec";
+  const problem = info ? pthProblem({ ...info, embedder: effective }) : null;
   const submit = async () => {
     if (!file) return;
     setSending(true);
@@ -117,6 +201,8 @@ function UploadDialog(props: { onClose: () => void }) {
       icon,
       setProgress,
       abort.current.signal,
+      embedder,
+      vocoder,
     );
     setSending(false);
     setProgress(null);
@@ -131,16 +217,77 @@ function UploadDialog(props: { onClose: () => void }) {
     : "";
   const mb = (n: number) => (n / 1048576).toFixed(1);
   return (
-    <Dialog title={t("uploadTitle")} onClose={props.onClose}>
+    <Dialog
+      title={t("uploadTitle")}
+      onClose={() => {
+        // プロパティの変更を開いている間の Esc は、そちらだけを閉じる
+        if (!changing) props.onClose();
+      }}
+    >
       <FileField
         label={`${t("modelFile")} — ${t("uploadLimit", { mb: Math.round(limit / 1048576) })}`}
         accept=".pth"
         testId="upload-pth"
-        onFile={(f) => {
-          setFile(f);
-          if (f && !name) setName(f.name.replace(/\.pth$/i, ""));
-        }}
+        onFile={pick}
       />
+      {detected ? (
+        <div className="stack tight" data-testid="upload-detected">
+          <div className="row between">
+            <span>{t("pthProperties")}</span>
+            <button onClick={() => setChanging(true)} disabled={sending} data-testid="upload-change">
+              {t("pthChange")}
+            </button>
+          </div>
+          {info ? (
+            <div className="row" style={{ flexWrap: "wrap" }}>
+              <span className="pill">RVC {info.version ?? "?"}</span>
+              {info.sampleRate ? <span className="pill">{info.sampleRate / 1000}k</span> : null}
+              <span className="pill">{info.hasF0 ? t("f0") : t("noF0")}</span>
+              <span className="pill">{vocoder ?? info.vocoder ?? "HiFi-GAN"}</span>
+              <span className="pill" data-testid="upload-embedder">
+                {effective}
+              </span>
+              {info.nSpeakers !== null && info.nSpeakers > 1 ? (
+                <span className="pill">
+                  {t("speakerId")} {info.nSpeakers}
+                </span>
+              ) : null}
+            </div>
+          ) : (
+            <>
+              <p className="muted small">{t("pthUnreadable")}</p>
+              {embedder ? (
+                <div className="row">
+                  <span className="pill" data-testid="upload-embedder">
+                    {embedder}
+                  </span>
+                </div>
+              ) : null}
+            </>
+          )}
+          {problem ? (
+            <div className="notice error small" role="alert" data-testid="upload-problem">
+              {t("pthUnsupported", { reason: problem })}
+            </div>
+          ) : (
+            <>
+              {(info || embedder) && effective !== "contentvec" ? (
+                <p className="muted small">{t("pthEmbedder", { name: effective })}</p>
+              ) : null}
+            </>
+          )}
+        </div>
+      ) : null}
+      {changing ? (
+        <PropertiesDialog
+          embedder={effective}
+          vocoder={vocoder ?? info?.vocoder ?? "HiFi-GAN"}
+          written={{ embedder: written, vocoder: info ? info.vocoder : undefined }}
+          onEmbedder={(name) => setEmbedder(name === written ? null : name)}
+          onVocoder={(name) => setVocoder(name === (info?.vocoder ?? "HiFi-GAN") ? null : name)}
+          onClose={() => setChanging(false)}
+        />
+      ) : null}
       <label className="field">
         <span>{t("displayName")}</span>
         <input type="text" value={name} onChange={(e) => setName(e.target.value)} data-testid="upload-name" />
@@ -180,7 +327,7 @@ function UploadDialog(props: { onClose: () => void }) {
         )}
         <button
           className="primary"
-          disabled={!file || sending}
+          disabled={!file || sending || problem !== null}
           onClick={() => void submit()}
           data-testid="upload-submit"
         >
@@ -246,6 +393,7 @@ const EditRow = memo(function EditRow(props: {
   const index = useRef<HTMLInputElement>(null);
   const changed = name !== m.name || description !== m.description;
   const row = useRef<HTMLDivElement>(null);
+  const [changing, setChanging] = useState(false);
   return (
     <div
       className="edit-row"
@@ -335,8 +483,14 @@ const EditRow = memo(function EditRow(props: {
         />
       </div>
       <div className="stack tight">
-        <div className="row">
+        <div className="row" style={{ flexWrap: "wrap" }} data-testid={`props-${m.id}`}>
           <Badges model={m} />
+          {/* プロパティ (特徴抽出モデルとボコーダ) も同じ並びに出し、ここから変えられるようにする */}
+          <span className="pill">{m.embedder ?? "contentvec"}</span>
+          <span className="pill">{m.vocoder ?? "HiFi-GAN"}</span>
+          <button onClick={() => setChanging(true)} data-testid={`props-change-${m.id}`}>
+            {t("pthChange")}
+          </button>
           {props.selected ? <span className="pill">{t("selected")}</span> : null}
         </div>
         <label className="field">
@@ -360,6 +514,15 @@ const EditRow = memo(function EditRow(props: {
             ? `${t("index")}: ${t("indexInfo", { vectors: m.index_vectors, mb: (m.index_bytes / 1048576).toFixed(1) })}`
             : t("indexMissing")}
         </p>
+        {changing ? (
+          <PropertiesDialog
+            embedder={m.embedder ?? "contentvec"}
+            vocoder={m.vocoder ?? "HiFi-GAN"}
+            onEmbedder={(name) => void actions.editModel(m.id, { embedder: name })}
+            onVocoder={(name) => void actions.editModel(m.id, { vocoder: name })}
+            onClose={() => setChanging(false)}
+          />
+        ) : null}
         <div className="row">
           <button disabled={!changed} onClick={() => void actions.editModel(m.id, { name, description })}>
             {t("save")}

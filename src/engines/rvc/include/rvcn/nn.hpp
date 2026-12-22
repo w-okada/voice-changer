@@ -12,10 +12,14 @@ namespace rvcn {
 struct Weights {
   const pth::Checkpoint* ck = nullptr;
   int dict = -1;
+  // Optional translation of the names the model code asks for into the names stored in the file
+  // (the same weights saved by another library).
+  std::string (*rename)(const std::string&) = nullptr;
 
-  bool has(const std::string& name) const { return ck->get(dict, name) >= 0; }
+  int find(const std::string& name) const { return ck->get(dict, rename ? rename(name) : name); }
+  bool has(const std::string& name) const { return find(name) >= 0; }
   const pth::Tensor& tensor(const std::string& name) const {
-    const int h = ck->get(dict, name);
+    const int h = find(name);
     if (h < 0 || ck->at(h).kind != pth::Kind::Tensor) throw std::runtime_error("missing tensor: " + name);
     return ck->at(h).tensor;
   }

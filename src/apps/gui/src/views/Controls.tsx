@@ -127,9 +127,12 @@ export function MainControls() {
   const sharedBusy =
     sm !== undefined &&
     [sm.hubert, sm.rmvpe].some((f) => f.state === "downloading" || f.state === "verifying");
+  // ContentVec 以外の特徴抽出モデルで学習されたモデルは、hubert_base.pt の代わりにそれを使う
+  const embedder = model?.embedder && model.embedder !== "contentvec" ? model.embedder : null;
+  const features = embedder ? sm?.embedders?.find((e) => e.name === embedder) : sm?.hubert;
   const sharedReady =
     sm === undefined ||
-    (!sharedBusy && sm.hubert.state === "ready" && (model?.has_f0 === false || sm.rmvpe.state === "ready"));
+    (!sharedBusy && features?.state === "ready" && (model?.has_f0 === false || sm.rmvpe.state === "ready"));
   const state = status.state;
   const active = state === "running" || state === "loading";
   return (
@@ -139,6 +142,10 @@ export function MainControls() {
         <div className="row">
           <span className="pill">{settings.global.backend}</span>
           {status.engine ? <span className="pill">{status.engine.sample_rate / 1000}k</span> : null}
+          {embedder ? <span className="pill">{embedder}</span> : null}
+          {model?.vocoder && model.vocoder !== "HiFi-GAN" ? (
+            <span className="pill">{model.vocoder}</span>
+          ) : null}
         </div>
       </div>
       <div className="row">

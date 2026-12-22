@@ -78,10 +78,10 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 | メソッド / パス | 内容 |
 |---|---|
 | `GET /api/v1/models` | `{"models": [Model...], "selected": "<id>" or null}` (取り込み順) |
-| `POST /api/v1/models/upload?name=<表示名>` | 本文に `.pth` の中身をそのまま (`application/octet-stream`)。201 `{"model": Model}` |
+| `POST /api/v1/models/upload?name=<表示名>[&embedder=<種類>]` | 本文に `.pth` の中身をそのまま (`application/octet-stream`)。201 `{"model": Model}`。`embedder` を付けると、特徴抽出モデルの種類をファイルの記載より優先して決める (記載の無いファイルや、記載が合っていないファイル用。値は `Model.embedder` と同じ名前。知らない名前は 400)。`vocoder=<種類>` は利用者が選んだデコーダの種類で、ファイルの重みと合わなければ 400 (デコーダは重みで決まるので、別の種類としては扱えない) |
 | `POST /api/v1/models` | `{"path": "<サーバ側の絶対パス>", "name": "<表示名 (省略時はファイル名)>"}`。`--import-dir` で許可した場所の下だけ (未指定なら 403)。201 `{"model": Model}` |
 | `GET /api/v1/models/{id}` | `{"model": Model}` |
-| `PATCH /api/v1/models/{id}` | `{"name"?, "description"?, "settings"?: {ModelSettings の一部}}` → `{"model": Model}`。選択中でないモデルの設定もここで編集できる (選択中のモデルなら `PATCH /settings` と同じ扱いで、動作中のエンジンにも反映)。どれか 1 つでも不正なら何も変えない |
+| `PATCH /api/v1/models/{id}` | `{"name"?, "description"?, "settings"?: {ModelSettings の一部}, "embedder"?, "vocoder"?}` → `{"model": Model}`。選択中でないモデルの設定もここで編集できる (選択中のモデルなら `PATCH /settings` と同じ扱いで、動作中のエンジンにも反映)。どれか 1 つでも不正なら何も変えない |
 | `DELETE /api/v1/models/{id}` | `{"deleted": true, "status": Status}`。index とアイコンも消える。選択中なら選択を外して停止する |
 | `POST /api/v1/models/{id}/select` | 選択。**そのモデルに保存されている設定を読み込む**。動作中ならエンジンを作り直す。`{"selected", "settings": Settings, "settled", "status"}` |
 | `POST /api/v1/models/{id}/move` | 並べ替え: 本文 `{"before": "<id>" \| null}`。このモデルを `before` の直前へ動かす (null: 末尾へ)。応答は動かしたあとの一覧 `{"models": [...], "selected"}`。知らない ID は 404 |
@@ -92,11 +92,19 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 | `GET /api/v1/models/{id}/icon` | 画像そのもの (無ければ 404)。`Content-Type` は保存時に判定した種類、`X-Content-Type-Options: nosniff`、`ETag`、`Cache-Control: private, no-cache`。`If-None-Match` が合えば 304 |
 | `DELETE /api/v1/models/{id}/icon` | アイコンを消す (無ければ 404)。→ `{"model": Model}` |
 
-`Model` = `{"id", "name", "description", "sample_rate": 32000|40000|48000, "has_f0": bool, "n_speakers": N, "file_bytes", "created_unix",
+`Model` = `{"id", "name", "description", "sample_rate": 24000|32000|40000|48000, "has_f0": bool, "n_speakers": N, "embedder": "contentvec"|..., "vocoder": "HiFi-GAN"|"RefineGAN", "file_bytes", "created_unix",
 "has_index": bool, "index_bytes": N, "index_vectors": N, "index_lists": N, "index_memory_bytes": N, "index_rev": N, "has_icon": bool, "icon_type": "image/png"|"image/jpeg"|"image/webp"|null, "icon_rev": N,
 "settings": ModelSettings}`
 
-- `sample_rate` / `has_f0` / `n_speakers` は取り込み時に `.pth` から読む。対応していないファイル (v1 など) は取り込み時に 400 で、何も残らない。
+- `sample_rate` / `has_f0` / `n_speakers` / `embedder` / `vocoder` は取り込み時に `.pth` から読む。対応していないファイル (v1、
+  知らないボコーダや特徴抽出モデルなど) は取り込み時に 400 で、何も残らない。
+- `vocoder` はデコーダの種類。ファイルの重みから決める (`.pth` の `vocoder` の記載は、知らない名前を断るためにだけ見る)。
+  `"RefineGAN"` は Applio のデコーダ (24 kHz / 32 kHz。F0 ありのモデルだけ)。
+- `PATCH /api/v1/models/{id}` の本文に `"embedder": "<種類>"` を入れると、特徴抽出モデルの種類を変える (選択中のモデルなら
+  エンジンを作り直し、必要なら重みの取得を始める)。`"vocoder": "<種類>"` は重みと合う種類だけが通る (合わなければ 400)。
+- `embedder` は学習に使われた特徴抽出モデル (`.pth` の `embedder_model`。Applio が書く)。記載の無いモデルは `"contentvec"`。
+  ほかは `"chinese-hubert-base"` / `"japanese-hubert-base"` / `"korean-hubert-base"` / `"spin"` / `"spin-v2"`。
+  ContentVec 以外のものは、下の「共用モデル」の `embedders` のファイルを使って変換する。
 - `id` は表示名から作る英数字と `-` の文字列 (重複時は `-2`, `-3`, ...)。
 - **index**: 取り込み時にエンジンと同じ読み取り処理で検査する (ベクトル本体は読まない) — faiss の IVF Flat (種類 `IwFl`。RVC の学習が
   書き出す `added_*.index`)、次元 768、距離 L2、粗い量子化器が Flat、リスト表の合計がベクトル数と一致しファイルに収まること、空でないこと
@@ -262,6 +270,14 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 - `POST /api/v1/shared-models/download` → 不足しているものの取得を (もう一度) 試す。すぐ返る (応答は GET と同じ形)。
   `--no-auto-download` で起動していても、この要求では取得する (利用者が明示して頼んだ場合)。
 - 手で置く場合: `paths` の場所に置く。次の起動時 (または上の POST) に SHA-256 を照合し、合えば使う (取得はしない)。
+- **ContentVec 以外の特徴抽出モデル**: `status.shared_models.embedders` = `[{"name", "state", "bytes", "total", "error"}]`
+  (`name` は `Model.embedder` と同じ名前。5 種類が常に並ぶ)。HuBERT base と同じ形のネットワークで重みだけが違うもので、
+  `<data-dir>/shared/embedders/<name>.bin` に置く。**起動時には取得しない**。その特徴抽出モデルで学習されたモデルを選んだとき
+  (と、選ばれた状態で起動したとき) に取得を始める (`--no-auto-download` のときは `POST /shared-models/download` で取得する)。
+  取得元は Applio の Hugging Face リポジトリ `IAHispano/Applio` の、リビジョンを固定した URL (約 360 MB ずつ。SHA-256 を照合する)。
+  `sources` と `paths` には、HuBERT、RMVPE に続けてこの 5 つが入る。`--shared-models-url URL` を付けたときは `URL/embedders/<name>.bin`。
+  そのモデルでの `POST /start` は、対応するファイルが `ready` になるまで 409 `conflict` (hubert_base.pt は要らない)。
+  ほかのモデルの開始は、この取得の途中でも断らない。
 - 途中で切れたら `<名前>.part` を残して続きから取る (HTTP Range。最大 6 回、間隔 1〜16 秒。進んでいる間は数え直す)。
   空き容量が足りなければ始めない。同じ置き場を使う別のプロセスとはロックファイルで順番に取る。
 - **外部への通信はこの取得だけ**。送るのは通常の HTTPS の GET で、User-Agent は `vcclient/<版>`。利用者や機器の情報は送らない。
@@ -359,7 +375,7 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
 | `model_settings` | 各モデルの `meta.json` の `settings` を既定値に書き直す (モデル・index・アイコン・名前は残す) |
 | `models` | `models/<id>/` の `model.pth` / `model.index` / `icon` / `meta.json` と、空になったフォルダ。選択も外れる |
 | `cache` | GPU キャッシュ (命名規則に合うファイルと索引。使用中のものも、止めてから消す) |
-| `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と、その `.sha256` / `.part`、`.download.lock`。**消したあと、その場では取得し直さない** (次回の起動時か `POST /shared-models/download` で。約 370 MB)。`--hubert` / `--rmvpe` で場所を明示したファイルは対象外 |
+| `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と `shared/embedders/` の特徴抽出モデル、その `.sha256` / `.part`、`.download.lock`。**消したあと、その場では取得し直さない** (次回の起動時か `POST /shared-models/download` で。約 370 MB)。`--hubert` / `--rmvpe` で場所を明示したファイルは対象外 |
 | `gpu_runtime` | `runtime/tensorrt/` の GPU 用ライブラリ (`lib*.so*`)、許諾の文書、取り出しの印と、`tmp/gpu-runtime/` の取得途中の wheel。読み込み済みのライブラリは、サーバを終えるまで使われ続ける (次回の起動からは無い状態になる) |
 | `tls` | `tls/` の `cert.pem` / `key.pem` / `info.txt`。動作中の証明書は差し替えない (次回の起動時に作り直され、ブラウザの警告の許可をやり直すことになる) |
 | `logs` | ログ置き場の `vcclient-server.log` と古い世代 (`.log.1` …)。消したあと、新しいファイルに書き続ける |
@@ -408,7 +424,7 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
   "last_error": "<最後のエラー>" | null,
   "process_priority": "normal" | "high", "process_priority_warning": "<変えられなかった理由>" | null,
   "sleep_inhibited": bool, "sleep_inhibit_warning": "<抑止を取れなかった理由>" | null,
-  "shared_models": {"hubert": SharedFile, "rmvpe": SharedFile},
+  "shared_models": {"hubert": SharedFile, "rmvpe": SharedFile, "embedders": [{"name", ...SharedFile}]},
   "gpu_runtime": GpuRuntime | null,
   "monitor_device": "<開いているモニタ出力>" | null, "monitor_warning": "<モニタを開けなかった / 止まった理由>" | null,
   "input_exclusive": ExclusiveInfo | null, "output_exclusive": ExclusiveInfo | null

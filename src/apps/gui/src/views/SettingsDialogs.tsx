@@ -556,11 +556,19 @@ export function ServerInfoDialog(props: { onClose: () => void }) {
           <>
             <dt>{t("sharedModels")}</dt>
             <dd>
-              {files.sources.map((s, i) => (
-                <div key={s.name}>
-                  {s.file}: {status?.shared_models?.[s.name as "hubert" | "rmvpe"].state} — {files.paths[i]}
-                </div>
-              ))}
+              {files.sources.map((s, i) => {
+                // hubert / rmvpe のほかに、ContentVec 以外の特徴抽出モデルが並ぶ (状態は embedders の中)
+                const sm = status?.shared_models;
+                const state =
+                  s.name === "hubert" || s.name === "rmvpe"
+                    ? sm?.[s.name].state
+                    : sm?.embedders?.find((e) => e.name === s.name)?.state;
+                return (
+                  <div key={s.name}>
+                    {s.file}: {state ?? "—"} — {files.paths[i]}
+                  </div>
+                );
+              })}
               <div className="muted small">
                 {t("sharedSource")}: {files.repository} (revision {files.revision.slice(0, 12)},{" "}
                 {files.license})

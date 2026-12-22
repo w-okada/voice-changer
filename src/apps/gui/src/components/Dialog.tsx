@@ -11,7 +11,10 @@ export function Dialog(props: { title: string; onClose: () => void; wide?: boole
   onClose.current = props.onClose;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose.current();
+      if (e.key !== "Escape") return;
+      // ダイアログが重なっているときは、いちばん手前のものだけが閉じる
+      const all = document.querySelectorAll(".overlay");
+      if (all[all.length - 1]?.contains(panel.current)) onClose.current();
     };
     window.addEventListener("keydown", onKey);
     panel.current?.focus(); // 開いたときに 1 回だけ

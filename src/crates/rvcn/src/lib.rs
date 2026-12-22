@@ -7,7 +7,7 @@
 //!   (`out_sample_rate`、既定はモデルのレート) が返る。周波数変換・チャンクへの分割・SOLA・クロスフェードはエンジンの中。
 //!   CPU / TensorRT / DirectML / Metal で同じ API。
 //! - [`backends`]: この環境で使えるバックエンドの一覧 (使えない場合は理由つき)。
-//! - [`probe_model`]: 声のモデル (.pth) のサンプルレート・F0 の有無・話者数だけを読む (エンジンは作らない)。
+//! - [`probe_model`]: 声のモデル (.pth) のサンプルレート・F0 の有無・話者数・特徴抽出モデルの種類だけを読む (エンジンは作らない)。
 //! - [`probe_index`]: index ファイルの検査。
 //!
 //! `.pth` / `.pt` は自作ローダで読む (pickle のコードは実行しない)。
@@ -104,7 +104,8 @@ pub struct Config {
     pub backend: Backend,
     /// 声のモデル (.pth、RVC v2、F0 あり / なし、32 / 40 / 48 kHz)。
     pub synth: PathBuf,
-    /// fairseq の hubert_base.pt。
+    /// HuBERT base の重み: fairseq の hubert_base.pt (ContentVec)、または transformers の pytorch_model.bin。
+    /// 声のモデルが学習に使ったもの ([`ModelInfo::embedder`]) を渡す。
     pub hubert: PathBuf,
     /// rmvpe.pt。F0 なしのモデルでは不要。
     pub rmvpe: Option<PathBuf>,
@@ -431,12 +432,74 @@ pub fn backend_status(backend: Backend) -> BackendStatus {
     }
 }
 
+/// 声のモデルが学習に使った特徴抽出モデル (HuBERT base の重み)。ネットワークの形はどれも同じで、値だけが違う。
+/// 変換には、声のモデルが指しているものと同じ重みを `hubert` に渡す。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Embedder {
+    /// ContentVec (公式 RVC の hubert_base.pt)。.pth に記載が無いモデルもこれ。
+    ContentVec,
+    ChineseHubertBase,
+    JapaneseHubertBase,
+    KoreanHubertBase,
+    Spin,
+    SpinV2,
+}
+
+impl Embedder {
+    pub const ALL: [Embedder; 6] = [
+        Embedder::ContentVec,
+        Embedder::ChineseHubertBase,
+        Embedder::JapaneseHubertBase,
+        Embedder::KoreanHubertBase,
+        Embedder::Spin,
+        Embedder::SpinV2,
+    ];
+
+    /// .pth の `embedder_model` に書かれる名前 (Applio の表記)。
+    pub fn name(self) -> &'static str {
+        match self {
+            Embedder::ContentVec => "contentvec",
+            Embedder::ChineseHubertBase => "chinese-hubert-base",
+            Embedder::JapaneseHubertBase => "japanese-hubert-base",
+            Embedder::KoreanHubertBase => "korean-hubert-base",
+            Embedder::Spin => "spin",
+            Embedder::SpinV2 => "spin-v2",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Embedder> {
+        Embedder::ALL.into_iter().find(|e| e.name() == name)
+    }
+}
+
+/// 声のモデルのデコーダ (波形を作る部分)。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Vocoder {
+    /// 公式 RVC の NSF-HiFiGAN。.pth に記載が無いモデルもこれ。
+    HifiGan,
+    /// Applio の RefineGAN。
+    RefineGan,
+}
+
+impl Vocoder {
+    /// .pth の `vocoder` に書かれる名前 (Applio の表記)。
+    pub fn name(self) -> &'static str {
+        match self {
+            Vocoder::HifiGan => "HiFi-GAN",
+            Vocoder::RefineGan => "RefineGAN",
+        }
+    }
+}
+
 /// 声のモデルの基本情報。
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ModelInfo {
     pub sample_rate: u32,
     pub has_f0: bool,
     pub n_speakers: u32,
+    /// 学習に使われた特徴抽出モデル。このライブラリが知らない名前 (Applio の "custom" など) は `None`。
+    pub embedder: Option<Embedder>,
+    pub vocoder: Vocoder,
 }
 
 /// 声のモデル (.pth) の構成だけを読む。未対応のファイル (v1 など) は [`Error::Load`]。
@@ -449,6 +512,14 @@ pub fn probe_model(synth: &Path) -> Result<ModelInfo> {
         sample_rate: info.sample_rate.max(0) as u32,
         has_f0: info.has_f0 != 0,
         n_speakers: info.n_speakers.max(0) as u32,
+        embedder: usize::try_from(info.embedder)
+            .ok()
+            .and_then(|i| Embedder::ALL.get(i).copied()),
+        vocoder: if info.vocoder == 1 {
+            Vocoder::RefineGan
+        } else {
+            Vocoder::HifiGan
+        },
     })
 }
 

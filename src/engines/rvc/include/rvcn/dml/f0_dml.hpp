@@ -124,6 +124,48 @@ struct F0Graph {
     X har = g.conv2d(mix, g.constant(&lin_w, {1, 1, 1, 1}), &bb, 1, 1, 1, 0, 0, 0, 0, Act::Tanh);
     return Graph::reshape(har, {1, 1, 1, Td * Up});
   }
+
+  // nn.Upsample / F.interpolate (linear, align_corners = False) by an even factor u along the last axis:
+  // one replicated column at each end, then a transposed convolution with the triangular kernel `tri`
+  // (Synth::rg_linear_kernel), depthwise over the C channels.  x: [1, C, 1, T] -> [1, C, 1, T*u]
+  static X upsample_linear(Graph& g, const X& x, int u, const std::vector<float>& tri) {
+    const u32 C = x.sz[1], T = x.sz[3], K = U(2 * u);
+    std::vector<float> w(size_t(C) * K);
+    for (u32 c = 0; c < C; ++c) std::copy(tri.begin(), tri.end(), w.begin() + ptrdiff_t(size_t(c) * K));
+    X xp = g.join2(g.join2(g.slice(x, 3, 0, 1), x, 3), g.slice(x, 3, T - 1, 1), 3);
+    return g.conv(xp, g.constant(w.data(), {C, 1, 1, K}), nullptr, U(u), 1, U(3 * u / 2), U(3 * u / 2), Act::None, 0.f,
+                  true, C);
+  }
+
+  // Synth::rg_source (RefineGAN).  f: [1,1,1,Td] F0 of the decoded frames; noise: [1,1,Td,upp] standard normal;
+  // tri: Synth::rg_linear_kernel(upp); merge_w: dec.m_source.merge.0.weight  -> [1,1,1,Td*upp]
+  // The phase is the running sum of f0 / sr over the samples: the sum of the frames before (triangular GEMM over the
+  // frames, wrapped) plus the running sum inside the frame (GEMM with a upp x upp triangular matrix).
+  static X source_refine(Graph& g, const X& f, const X& noise, int sr, int upp, const std::vector<float>& tri,
+                         float merge_w) {
+    const u32 Td = f.sz[3], Up = U(upp), L = Td * Up;
+    X fi = upsample_linear(g, f, upp, tri);  // [1,1,1,L]
+    const std::vector<float> csr(L, float(sr));
+    X rad = Graph::reshape(g.div(fi, g.constant(csr.data(), {1, 1, 1, L})), {1, 1, Td, Up});  // cycles per sample
+    std::vector<float> Ls(size_t(Td) * Td), Lw(size_t(Up) * Up);
+    for (u32 i = 0; i < Td; ++i)
+      for (u32 j = 0; j < Td; ++j) Ls[size_t(i) * Td + j] = j < i ? 1.f : 0.f;
+    for (u32 i = 0; i < Up; ++i)
+      for (u32 j = 0; j < Up; ++j) Lw[size_t(i) * Up + j] = i <= j ? 1.f : 0.f;
+    X fsum = g.reduce_last(rad, false);                                          // [1,1,Td,1] cycles per frame
+    X cum = g.gemm(g.constant(Ls.data(), {1, 1, Td, Td}), fsum, false, false);   // cycles before each frame
+    X prev = g.sub(cum, g.floor(cum));
+    X within = g.gemm(rad, g.constant(Lw.data(), {1, 1, Up, Up}), false, false); // [1,1,Td,Up] running sum in the frame
+    X phase = g.add(within, Graph::strided(prev, {1, 1, Td, Up}, {0, 0, 1, 0}));
+    X sine = g.scale(g.sin(g.scale(phase, float(2.0 * M_PI))), 0.1f);
+    X uv = g.relu(g.sign(rad));
+    const float na_v = 0.003f, na_u = float(0.1 / 3.0);
+    X mix = g.add(g.mul(sine, uv), g.mul(noise, g.scale(uv, na_v - na_u, na_u)));
+    const float zero = 0.f;
+    X bb = g.constant(&zero, {1, 1, 1, 1});
+    X har = g.conv2d(mix, g.constant(&merge_w, {1, 1, 1, 1}), &bb, 1, 1, 1, 0, 0, 0, 0, Act::Tanh);
+    return Graph::reshape(har, {1, 1, 1, L});
+  }
 };
 
 }  // namespace rvcn::dml

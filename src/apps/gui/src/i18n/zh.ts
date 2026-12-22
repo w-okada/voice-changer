@@ -102,6 +102,17 @@ export const zh: Dict = {
   upload: "上传",
   uploading: "正在上传…",
   uploadLimit: "最大 {mb} MB",
+  pthProperties: "属性",
+  pthChange: "更改",
+  pthChangeTitle: "更改属性",
+  pthEmbedderLabel: "特征提取模型 (HuBERT)",
+  pthVocoderLabel: "声码器",
+  pthFromFile: "文件中的记载: {value}",
+  pthNotWritten: "未记载",
+  pthChangeNote: "如果选择的种类与训练时使用的不同,将无法正确转换。",
+  pthEmbedder: "此模型使用特征提取模型 {name} 训练。所需文件 (约 360 MB) 在选择该模型时下载。",
+  pthUnsupported: "无法注册此文件 ({reason})。",
+  pthUnreadable: "此处无法读取文件内容。上传时由服务器检查。",
 
   editTitle: "编辑模型",
   description: "说明",
@@ -118,6 +129,8 @@ export const zh: Dict = {
   sharedModels: "共用模型 (HuBERT / RMVPE)",
   sharedIntro:
     "语音转换需要两个共用模型文件。它们只需从 RVC 官方仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
+  sharedEmbedder:
+    "所选模型使用特征提取模型 {name} 训练。它只需从 Applio 仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
   sharedMissing: "未下载",
   sharedDownloading: "下载中",
   sharedVerifying: "校验中",

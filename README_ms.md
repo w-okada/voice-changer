@@ -28,7 +28,7 @@ v3 ialah versi yang ditulis semula. Ia tidak serasi dengan tetapan, data atau AP
 | Penganggar pic | RMVPE |
 | Indeks | faiss IVF Flat (fail `.index` yang dihasilkan oleh RVC) |
 
-Model yang dilatih dengan pengekstrak ciri lain, seperti HuBERT bahasa Jepun, tidak boleh digunakan.
+Model yang dilatih dengan Applio menggunakan HuBERT bahasa Cina, Jepun atau Korea, SPIN atau SPIN v2 sebagai pengekstrak ciri juga boleh digunakan (fail yang diperlukan, kira-kira 360 MB, dimuat turun apabila anda memilih model sedemikian). Model RefineGAN daripada Applio (24 kHz / 32 kHz) juga boleh digunakan.
 
 ### Platform dan backend
 

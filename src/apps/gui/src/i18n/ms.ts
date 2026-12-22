@@ -102,6 +102,19 @@ export const ms: Dict = {
   upload: "Muat naik",
   uploading: "Memuat naik…",
   uploadLimit: "Sehingga {mb} MB",
+  pthProperties: "Sifat",
+  pthChange: "Tukar",
+  pthChangeTitle: "Tukar sifat",
+  pthEmbedderLabel: "Model ciri (HuBERT)",
+  pthVocoderLabel: "Vocoder",
+  pthFromFile: "Tertulis dalam fail: {value}",
+  pthNotWritten: "tidak tertulis",
+  pthChangeNote:
+    "Jika anda memilih jenis yang berbeza daripada yang digunakan untuk melatih model, suara tidak akan ditukar dengan betul.",
+  pthEmbedder:
+    "Model ini dilatih dengan model ciri {name}. Failnya (kira-kira 360 MB) dimuat turun apabila anda memilih model ini.",
+  pthUnsupported: "Fail ini tidak boleh didaftarkan ({reason}).",
+  pthUnreadable: "Kandungan fail tidak dapat dibaca di sini. Pelayan akan memeriksanya semasa muat naik.",
 
   editTitle: "Sunting model",
   description: "Keterangan",
@@ -118,6 +131,8 @@ export const ms: Dict = {
   sharedModels: "Model kongsi (HuBERT / RMVPE)",
   sharedIntro:
     "Penukaran suara memerlukan dua fail model kongsi. Fail ini dimuat turun sekali sahaja daripada repositori rasmi RVC (lesen {license}) dan disahkan dengan SHA-256.",
+  sharedEmbedder:
+    "Model yang dipilih dilatih dengan model ciri {name}. Fail ini dimuat turun sekali sahaja daripada repositori Applio (lesen {license}) dan disahkan dengan SHA-256.",
   sharedMissing: "Belum dimuat turun",
   sharedDownloading: "Memuat turun",
   sharedVerifying: "Mengesahkan",

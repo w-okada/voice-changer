@@ -161,7 +161,7 @@ class Pipeline {
     pitch_ = static_cast<int32_t*>(ar_.raw(sizeof(int32_t) * size_t(f0_frames + T)));
     pitchf_ = ar_.floats(size_t(f0_frames + T));
     rnd_ = ar_.floats(size_t(synth_->rnd_frames()) * size_t(synth_->inter) + 8);
-    noise_ = ar_.floats(size_t(synth_->noise_samples()) + 8);
+    noise_ = ar_.floats(synth_->self_noise() ? 8 : size_t(synth_->noise_samples()) + 8);
     std::memset(pitch_, 0, sizeof(int32_t) * size_t(f0_frames + T));
     std::memset(pitchf_, 0, sizeof(float) * size_t(f0_frames + T));
     last_pitch_ = pitch_;  // models without F0 keep these all-zero buffers (verification dumps)
@@ -280,7 +280,7 @@ class Pipeline {
       fill_normal(rnd_, rnd_floats());
       rnd = rnd_;
     }
-    if (!noise && has_f0) {
+    if (!noise && has_f0 && !synth_->self_noise()) {
       fill_normal(noise_, noise_floats());
       noise = noise_;
     }

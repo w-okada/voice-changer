@@ -28,7 +28,7 @@ v3 ex integro rescripta est. Cum optionibus, datis et API editionis v2 priorumqu
 | Aestimator toni | RMVPE |
 | Index | faiss IVF Flat (fasciculus `.index` quem RVC scribit) |
 
-Exemplaria alio extractore proprietatum instituta, velut HuBERT Iaponico, adhiberi non possunt.
+Exemplaria in Applio instituta, quae extractore proprietatum HuBERT Sinico, Iaponico vel Coreano, SPIN vel SPIN v2 utuntur, etiam adhiberi possunt (fasciculus necessarius, circiter 360 MB, depromitur cum tale exemplar eligitur). Exemplaria RefineGAN ab Applio facta (24 kHz / 32 kHz) etiam adhiberi possunt.
 
 ### Systemata et machinae computandi
 

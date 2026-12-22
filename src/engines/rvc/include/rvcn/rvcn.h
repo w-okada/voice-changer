@@ -52,7 +52,7 @@ typedef struct rvcn_engine rvcn_engine;
 typedef struct rvcn_config {
   uint32_t struct_size;     /* = sizeof(rvcn_config); set by rvcn_config_init */
   const char* synth_path;   /* RVC v2 model (.pth): with or without F0, 32 / 40 / 48 kHz (read from the file) */
-  const char* hubert_path;  /* fairseq hubert_base.pt (ContentVec) */
+  const char* hubert_path;  /* HuBERT base: fairseq hubert_base.pt (ContentVec) or a transformers pytorch_model.bin */
   const char* rmvpe_path;   /* rmvpe.pt; used only by models with F0 (may be NULL otherwise) */
   int32_t window_samples;   /* 16 kHz samples per inference window (context + chunk [+ joint]) */
   int32_t block_samples;    /* new 16 kHz samples per call (multiple of 160) */
@@ -73,7 +73,7 @@ typedef struct rvcn_config {
 } rvcn_config;
 
 typedef struct rvcn_info {
-  int32_t sample_rate;      /* output sample rate of the model: 32000, 40000 or 48000 */
+  int32_t sample_rate;      /* output sample rate of the model: 32000, 40000 or 48000 (RefineGAN: also 24000) */
   int32_t out_samples;      /* samples written by each process call = (frames - skip_head_frames) * samples_per_frame */
   int32_t frames;           /* synthesizer frames (10 ms) per window */
   int32_t hubert_frames;
@@ -153,7 +153,7 @@ typedef struct rvcn_stream_config {
   uint32_t struct_size;    /* = sizeof(rvcn_stream_config); set by rvcn_stream_config_init */
   int32_t backend;         /* create.  RVCN_BACKEND_* */
   const char* synth_path;  /* create.  RVC v2 .pth (F0 / no F0, 32 / 40 / 48 kHz) */
-  const char* hubert_path; /* create.  fairseq hubert_base.pt */
+  const char* hubert_path; /* create.  HuBERT base file (see rvcn_config) */
   const char* rmvpe_path;  /* create.  rmvpe.pt; NULL allowed for models without F0 */
   const char* cache_dir;   /* create.  GPU backends: compiled plans / kernel caches are stored here (NULL: no cache) */
   int32_t in_sample_rate;  /* live (rvcn_stream_set_sample_rates).  Rate of the samples given to process;
@@ -195,7 +195,7 @@ typedef struct rvcn_stream_config {
 
 typedef struct rvcn_stream_info {
   int32_t backend;
-  int32_t model_sample_rate; /* rate of the voice model: 32000 / 40000 / 48000 */
+  int32_t model_sample_rate; /* rate of the voice model: 32000 / 40000 / 48000 (RefineGAN: also 24000) */
   int32_t in_sample_rate;    /* the rates in effect (never 0) */
   int32_t out_sample_rate;
   int32_t has_f0;
@@ -291,12 +291,26 @@ typedef struct rvcn_index_info {
 RVCN_API int rvcn_probe_index(const char* index_path, rvcn_index_info* info);
 
 /* Reads the configuration of a voice model without building anything (for model listings / import checks).
- * Fails with the same messages as rvcn_stream_create for unsupported files (v1, unknown layout, not an RVC model). */
+ * Fails with the same messages as rvcn_stream_create for unsupported files (v1, an unknown vocoder, unknown layout,
+ * not an RVC model). */
+/* The feature model (HuBERT base weights) a voice model was trained with.  The network is the same for all of them;
+ * the file given as hubert_path must be the one the voice model names.  Files that do not say are ContentVec. */
+#define RVCN_EMBEDDER_UNKNOWN (-1) /* a name this library does not know (e.g. Applio's "custom") */
+#define RVCN_EMBEDDER_CONTENTVEC 0
+#define RVCN_EMBEDDER_CHINESE_HUBERT_BASE 1
+#define RVCN_EMBEDDER_JAPANESE_HUBERT_BASE 2
+#define RVCN_EMBEDDER_KOREAN_HUBERT_BASE 3
+#define RVCN_EMBEDDER_SPIN 4
+#define RVCN_EMBEDDER_SPIN_V2 5
+/* The decoder of a voice model: the official NSF-HiFiGAN, or Applio's RefineGAN. */
+#define RVCN_VOCODER_HIFIGAN 0
+#define RVCN_VOCODER_REFINEGAN 1
 typedef struct rvcn_model_info {
-  int32_t sample_rate; /* 32000 / 40000 / 48000 */
+  int32_t sample_rate; /* 32000 / 40000 / 48000 (RefineGAN: also 24000) */
   int32_t has_f0;
   int32_t n_speakers;
-  int32_t reserved;
+  int32_t embedder; /* RVCN_EMBEDDER_* */
+  int32_t vocoder;  /* RVCN_VOCODER_* */
 } rvcn_model_info;
 RVCN_API int rvcn_probe_model(const char* synth_path, rvcn_model_info* info);
 

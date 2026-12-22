@@ -28,7 +28,7 @@ v3 ist eine Neuentwicklung. Es ist nicht kompatibel mit den Einstellungen, Daten
 | Tonhöhenschätzer | RMVPE |
 | Index | faiss IVF Flat (die von RVC geschriebene `.index`-Datei) |
 
-Modelle, die mit einem anderen Merkmalsextraktor trainiert wurden, etwa einem japanischen HuBERT, können nicht verwendet werden.
+Mit Applio trainierte Modelle, die als Merkmalsextraktor das chinesische, japanische oder koreanische HuBERT, SPIN oder SPIN v2 verwenden, können ebenfalls verwendet werden (die dafür nötige Datei, etwa 360 MB, wird heruntergeladen, sobald ein solches Modell ausgewählt wird). RefineGAN-Modelle von Applio (24 kHz / 32 kHz) können ebenfalls verwendet werden.
 
 ### Plattformen und Backends
 
