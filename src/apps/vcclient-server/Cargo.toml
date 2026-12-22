@@ -1,6 +1,6 @@
 [package]
 name = "vcclient-server"
-version = "3.0.1"
+version = "3.0.2"
 edition = "2024"
 publish = false
 description = "Voice changer server: server-core with a REST + WebSocket front (no GUI)"

@@ -1,6 +1,6 @@
 [package]
 name = "server-core"
-version = "3.0.1"
+version = "3.0.2"
 edition = "2024"
 publish = false
 description = "Server core of the voice changer (application layer on top of the rvcn core API): model store, settings, conversion thread, audio routes (device / stream port). No GUI, no network."

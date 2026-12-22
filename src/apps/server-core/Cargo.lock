@@ -1015,7 +1015,7 @@ checksum = "cf54715a573b99ac80df0bc206da022bcd442c974952c7b9720069370852e21f"
 
 [[package]]
 name = "rvcn"
-version = "3.0.1"
+version = "3.0.2"
 dependencies = [
  "cc",
 ]
@@ -1100,7 +1100,7 @@ dependencies = [
 
 [[package]]
 name = "server-core"
-version = "3.0.1"
+version = "3.0.2"
 dependencies = [
  "alsa",
  "cpal",

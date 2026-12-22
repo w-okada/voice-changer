@@ -23,7 +23,7 @@ on:
         type: boolean
         default: true
       release_tag:
-        description: リリースのタグ (例 v.3.0.1)。入れると、下書きのリリースを作って配布物を載せる。空なら作るだけ
+        description: リリースのタグ (例 v.3.0.2)。入れると、下書きのリリースを作って配布物を載せる。空なら作るだけ
         type: string
         default: ""
 
