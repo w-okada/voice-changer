@@ -455,7 +455,7 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
   "route": Route,
   "input_device": "<開いているデバイス>" | null, "output_device": ... ,
   "perf": {"blocks", "proc_ms_p50", "proc_ms_p99", "proc_ms_max", "proc_ms_last", "index_ms_last", "resample_ms_last", "deadline_misses",
-           "input_dropped_ms", "device_in_overruns", "device_out_underruns",
+           "input_dropped_ms", "device_in_overruns", "device_out_underruns", "device_out_overruns",
            "monitor_underruns", "monitor_overruns", "monitor_ms_last",
            "input_queue_ms", "output_queue_ms", "device_in_delay_ms", "device_out_delay_ms"},
   "input_level_db": -6.0, "output_level_db": -4.5,

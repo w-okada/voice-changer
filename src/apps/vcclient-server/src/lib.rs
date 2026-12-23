@@ -140,6 +140,16 @@ fn too_large(limit: u64) -> ApiError {
     )
 }
 
+/// 受け取りの途中のファイル。最後まで受け取れなければ消す (送り手が切断すると、処理は途中で drop される)。
+struct PartialUpload<'a>(Option<&'a std::path::Path>);
+impl Drop for PartialUpload<'_> {
+    fn drop(&mut self) {
+        if let Some(path) = self.0 {
+            let _ = std::fs::remove_file(path);
+        }
+    }
+}
+
 /// 本文を少しずつ受けて一時ファイルへ書く (大きなファイルをメモリに載せない)。上限を超えたら 413 で、ファイルは残さない。
 async fn receive_to_file(
     headers: &HeaderMap,
@@ -162,6 +172,8 @@ async fn receive_to_file(
             format!("write upload: {e}"),
         )
     };
+    // file より先に作る (drop は逆順なので、ファイルを閉じてから消える)
+    let mut partial = PartialUpload(Some(path));
     let mut file = tokio::fs::File::create(path).await.map_err(io)?;
     let result = async {
         let mut stream = body.into_data_stream();
@@ -182,8 +194,8 @@ async fn receive_to_file(
     }
     .await;
     drop(file);
-    if result.is_err() {
-        let _ = tokio::fs::remove_file(path).await;
+    if result.is_ok() {
+        partial.0 = None;
     }
     result
 }
@@ -280,10 +292,34 @@ fn host_only(value: &str) -> &str {
     })
 }
 
-fn same_token(a: &str, b: &str) -> bool {
+/// クエリの値の `%XX` を戻す (画面は encodeURIComponent で送る)。`+` はそのまま: encodeURIComponent は空白を %20 にし、
+/// トークンを手で書いた URL の `+` を空白に変えないため。
+fn percent_decode(value: &str) -> Vec<u8> {
+    let hex = |b: u8| (b as char).to_digit(16).map(|d| d as u8);
+    let bytes = value.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%'
+            && let (Some(h), Some(l)) = (
+                bytes.get(i + 1).copied().and_then(hex),
+                bytes.get(i + 2).copied().and_then(hex),
+            )
+        {
+            out.push(h << 4 | l);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    out
+}
+
+fn same_token(a: &[u8], b: &[u8]) -> bool {
     a.len() == b.len()
-        && a.bytes()
-            .zip(b.bytes())
+        && a.iter()
+            .zip(b.iter())
             .fold(0u8, |acc, (x, y)| acc | (x ^ y))
             == 0
 }
@@ -404,8 +440,10 @@ async fn guard(State(app): State<App>, request: Request, next: Next) -> Response
             .unwrap_or("")
             .split('&')
             .find_map(|kv| kv.strip_prefix("token="))
-            .unwrap_or("");
-        if !same_token(bearer, token) && !same_token(query, token) {
+            .map(percent_decode)
+            .unwrap_or_default();
+        if !same_token(bearer.as_bytes(), token.as_bytes()) && !same_token(&query, token.as_bytes())
+        {
             log_warn!(
                 "http",
                 "rejected (missing or wrong token) method={method} path={path} from={from}"
@@ -1263,7 +1301,9 @@ async fn route_put(State(app): State<App>, Query(wait): Query<WaitQuery>, body: 
     }
     let route: Route =
         serde_json::from_value(merged).map_err(|e| bad(format!("invalid route: {e}")))?;
-    app.server_core.set_route(route.clone())?;
+    // 経路の検査で、音声デバイスの構成を外部コマンドやファイルから読むことがある
+    let (server_core, next) = (app.server_core.clone(), route.clone());
+    blocking(move || server_core.set_route(next)).await?;
     settled_response(&app, &wait, json!({"route": route})).await
 }
 
@@ -1451,6 +1491,22 @@ fn decode_pcm(bytes: &[u8], format: Pcm, out: &mut Vec<f32>) -> bool {
     }
 }
 
+/// 状態通知の接続数。接続が成立しなかったとき (upgrade の失敗) も、途中で打ち切られたときも、必ず数を戻す。
+struct EventSlot(Arc<AtomicUsize>);
+impl EventSlot {
+    const MAX: usize = 16;
+    fn take(count: &Arc<AtomicUsize>) -> Option<EventSlot> {
+        // 先に作っておけば、上限を超えていたときも drop で戻る
+        let slot = EventSlot(count.clone());
+        (count.fetch_add(1, Ordering::AcqRel) < Self::MAX).then_some(slot)
+    }
+}
+impl Drop for EventSlot {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::AcqRel);
+    }
+}
+
 struct BusyGuard(Arc<AtomicBool>);
 impl Drop for BusyGuard {
     fn drop(&mut self) {
@@ -1602,35 +1658,40 @@ async fn audio_session(mut socket: WebSocket, app: App, _guard: BusyGuard) {
 // ------------------------------------------------------------------------------------------------- WebSocket: 状態通知
 
 async fn ws_events(State(app): State<App>, ws: WebSocketUpgrade) -> Response {
-    if app.event_clients.fetch_add(1, Ordering::AcqRel) >= 16 {
-        app.event_clients.fetch_sub(1, Ordering::AcqRel);
+    let Some(slot) = EventSlot::take(&app.event_clients) else {
         return ApiError(
             StatusCode::SERVICE_UNAVAILABLE,
             "conflict",
             "too many event clients".into(),
         )
         .into_response();
-    }
+    };
     ws.on_upgrade(move |socket| async move {
+        let _slot = slot;
         events_session(socket, &app).await;
-        app.event_clients.fetch_sub(1, Ordering::AcqRel);
     })
 }
 
 /// 状態が変わったら (最短 100 ms 間隔)、変わらなくても 1 秒ごとに、`{"type":"status", ...}` を送る。
 async fn events_session(mut socket: WebSocket, app: &App) {
     let mut tick = tokio::time::interval(Duration::from_millis(100));
+    // 受け手が遅くて送信で止まったあとに、遅れた分をまとめて送らない
+    tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     let mut last: Option<(u64, Option<server_core::PortStatus>, u64)> = None;
     let mut quiet = 0u32;
     loop {
         tokio::select! {
             _ = tick.tick() => {
-                let st = app.server_core.status();
-                let key = (st.revision, st.ws.clone(), st.models_rev);
+                let key = app.server_core.status_key();
                 quiet += 1;
                 if last.as_ref() != Some(&key) || quiet >= 10 {
                     quiet = 0;
                     last = Some(key);
+                    // 状態を作るときにファイルやライブラリを調べることがあるので、tokio のスレッドでは行わない
+                    let core = app.server_core.clone();
+                    let Ok(st) = tokio::task::spawn_blocking(move || core.status()).await else {
+                        return;
+                    };
                     let mut v = serde_json::to_value(&st).unwrap();
                     v["type"] = json!("status");
                     if socket.send(Message::Text(v.to_string())).await.is_err() {
@@ -1776,7 +1837,34 @@ pub async fn serve(
 
 #[cfg(test)]
 mod tests {
-    use super::own_lan_origin;
+    use super::{EventSlot, own_lan_origin, percent_decode};
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    #[test]
+    fn query_tokens_are_percent_decoded() {
+        assert_eq!(percent_decode("a%2Bb%2Fc%3D"), b"a+b/c=");
+        assert_eq!(percent_decode("a+b"), b"a+b");
+        // 壊れた並びはそのまま
+        assert_eq!(percent_decode("100%"), b"100%");
+        assert_eq!(percent_decode("%zz%4"), b"%zz%4");
+        assert_eq!(percent_decode("%E3%81%82"), "あ".as_bytes());
+    }
+
+    #[test]
+    fn event_slots_are_returned_when_dropped() {
+        let count = Arc::new(AtomicUsize::new(0));
+        let slots: Vec<_> = (0..EventSlot::MAX)
+            .map(|_| EventSlot::take(&count).unwrap())
+            .collect();
+        assert!(EventSlot::take(&count).is_none());
+        assert_eq!(count.load(Ordering::Relaxed), EventSlot::MAX);
+        drop(slots);
+        assert_eq!(count.load(Ordering::Relaxed), 0);
+        assert!(EventSlot::take(&count).is_some());
+    }
 
     #[test]
     fn lan_origin_is_accepted_only_for_ip_addresses_and_the_own_hostname() {

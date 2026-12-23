@@ -370,7 +370,13 @@ type SinkContext = AudioContext & { setSinkId?: (id: string) => Promise<void> };
 
 async function playbackContext(sinkId: string | null): Promise<AudioContext> {
   const ctx: SinkContext = new AudioContext({ latencyHint: "interactive" });
-  if (sinkId && sinkId !== "default" && ctx.setSinkId) await ctx.setSinkId(sinkId);
+  try {
+    if (sinkId && sinkId !== "default" && ctx.setSinkId) await ctx.setSinkId(sinkId);
+  } catch (e) {
+    // まだ呼び出し側の contexts に入っていないので、ここで閉じる (開いたまま残すと、デバイスを使い続ける)
+    void ctx.close();
+    throw e;
+  }
   return ctx;
 }
 
@@ -400,6 +406,14 @@ export class BrowserAudio {
 
   private async run(o: BrowserAudioOptions) {
     const module = URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" }));
+    try {
+      await this.open(o, module);
+    } finally {
+      URL.revokeObjectURL(module);
+    }
+  }
+
+  private async open(o: BrowserAudioOptions, module: string) {
     // ---- 取り込み
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: {
@@ -437,11 +451,12 @@ export class BrowserAudio {
       this.monitorGainNode.gain.value = o.monitorGain;
       monitorNode.connect(this.monitorGainNode).connect(mon.destination);
     }
-    URL.revokeObjectURL(module);
     // モニタのデバイスのレートが主の出力と違う場合は、主の出力のレートで受けた音をそのまま渡すと速さが変わるので、モニタは使わない
     if (monitorNode && this.contexts[2] && this.contexts[2].sampleRate !== play.sampleRate) {
       monitorNode.disconnect();
       monitorNode = null;
+      this.monitorGainNode = null;
+      void this.contexts.pop()?.close();
     }
 
     // ---- WebSocket
@@ -521,7 +536,8 @@ export class BrowserAudio {
           recent.push(now - first[1]);
           if (recent.length > 50) recent.shift();
         }
-        const samples = new Float32Array(buffer.slice(24, 24 + n * 4));
+        // 受け取ったバッファをそのまま使い、複製せずに再生側へ渡す (ヘッダの 24 バイトは 4 の倍数)
+        const samples = new Float32Array(buffer, 24, n);
         if (monitorNode) {
           const copy = samples.slice();
           monitorNode.port.postMessage({ samples: copy, dropped }, [copy.buffer]);
@@ -530,9 +546,19 @@ export class BrowserAudio {
         stats.frames++;
       };
     });
+    // マイクが抜かれた / 許可が取り消された: 黙って無音を送り続けずに、止めて知らせる
+    for (const track of this.stream.getAudioTracks()) {
+      track.onended = () => {
+        if (this.stopped) return;
+        this.stop();
+        o.onEnd("the microphone was disconnected or its permission was revoked");
+      };
+    }
+    // 回線が詰まったときに送信待ちをためない上限 (1 秒分)。ためると、メモリが増え続け、遅れも戻らない
+    const maxBuffered = capture.sampleRate * Float32Array.BYTES_PER_ELEMENT;
     captureNode.port.onmessage = (e) => {
       const data = e.data as Float32Array;
-      if (socket.readyState !== WebSocket.OPEN) return;
+      if (socket.readyState !== WebSocket.OPEN || socket.bufferedAmount > maxBuffered) return;
       socket.send(data.buffer);
       sentSamples += data.length;
       sent.push([sentSamples, performance.now()]);
