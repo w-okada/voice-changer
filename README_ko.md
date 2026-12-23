@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 AI를 사용하는 실시간 보이스 체인저입니다. Python이나 PyTorch 없이 자체 추론 엔진으로 동작하며,
 배포 파일은 10 MB 정도입니다. CPU만으로도 동작하고, GPU가 있으면 지연이 더 짧아집니다.
@@ -15,7 +15,7 @@ v3는 새로 작성한 버전입니다. v2 이전의 설정, 데이터, API와�
 - 다른 PC나 스마트폰의 브라우저에서 사용 (해당 브라우저의 마이크와 스피커로 변환)
 - REST 및 WebSocket API로 다른 애플리케이션에서 제어
 - 샘플 음성 모델을 화면에서 내려받기
-- 13개 언어, 라이트 / 다크 테마
+- 14개 언어, 라이트 / 다크 테마
 
 ### 지원하는 모델
 

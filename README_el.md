@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 Πρόγραμμα αλλαγής φωνής σε πραγματικό χρόνο με χρήση τεχνητής νοημοσύνης. Εκτελείται με δική του μηχανή συμπερασμού, χωρίς
 Python ή PyTorch, και κάθε πακέτο λήψης είναι περίπου 10 MB. Λειτουργεί και μόνο με CPU, ενώ με GPU η καθυστέρηση είναι μικρότερη.
@@ -16,7 +16,7 @@ Python ή PyTorch, και κάθε πακέτο λήψης είναι περίπ
   περιήγησης)
 - Έλεγχος από άλλες εφαρμογές μέσω API REST και WebSocket
 - Λήψη δειγμάτων μοντέλων φωνής από την οθόνη
-- 13 γλώσσες, φωτεινό και σκοτεινό θέμα
+- 14 γλώσσες, φωτεινό και σκοτεινό θέμα
 
 ### Υποστηριζόμενα μοντέλα
 

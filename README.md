@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 AI を用いたリアルタイムのボイスチェンジャーです。Python や PyTorch を使わない独自の推論エンジンで動き、
 配布物は 10 MB 前後です。CPU だけでも動き、GPU があればさらに短い遅延で変換できます。
@@ -15,7 +15,7 @@ v3 は作り直した版です。v2 までの設定、データ、API との互�
 - ほかの PC やスマートフォンのブラウザから使う (そのブラウザのマイクとスピーカーで変換)
 - REST と WebSocket の API でほかのアプリから操作する
 - サンプルのボイスモデルを画面から取得する
-- 13 言語の画面、ライト / ダークのテーマ
+- 14 言語の画面、ライト / ダークのテーマ
 
 ### 対応しているモデル
 

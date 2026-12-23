@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 使用 AI 的实时变声器。它运行在自研的推理引擎上，不需要 Python 或 PyTorch，
 每个下载包约 10 MB。仅用 CPU 即可运行，使用 GPU 时延迟更低。
@@ -15,7 +15,7 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 - 从另一台 PC 或手机的浏览器使用 (用该浏览器的麦克风和扬声器进行转换)
 - 通过 REST 和 WebSocket API 由其他应用程序控制
 - 在界面上下载示例语音模型
-- 13 种语言，浅色和深色主题
+- 14 种语言，浅色和深色主题
 
 ### 支持的模型
 

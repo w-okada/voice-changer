@@ -10,11 +10,15 @@ import { ko } from "./ko";
 import { la } from "./la";
 import { ms } from "./ms";
 import { ru } from "./ru";
+import { tr } from "./tr";
 import { zh } from "./zh";
 
 // 言語の一覧 (コードと、その言語での自称)。
 // どの辞書も en.ts と同じキー一式を持つ (型 `Dict` で、欠けと余りがコンパイル時に分かる)。
-const dictionaries = { ar, de, el, en, es, fr, it, ja, ko, la, ms, ru, zh } satisfies Record<string, Dict>;
+const dictionaries = { ar, de, el, en, es, fr, it, ja, ko, la, ms, ru, tr, zh } satisfies Record<
+  string,
+  Dict
+>;
 export type Lang = keyof typeof dictionaries;
 export const languages: { id: Lang; name: string }[] = [
   { id: "ar", name: "العربية" },
@@ -29,6 +33,7 @@ export const languages: { id: Lang; name: string }[] = [
   { id: "la", name: "Latina" },
   { id: "ms", name: "Bahasa Melayu" },
   { id: "ru", name: "Русский" },
+  { id: "tr", name: "Türkçe" },
   { id: "zh", name: "中文" },
 ];
 
