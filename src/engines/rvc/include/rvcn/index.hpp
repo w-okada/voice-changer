@@ -21,6 +21,8 @@
 //     any frame has a missing hit, the offline code gives the missing hits weight 0.  Here: weight 0 (per frame),
 //     and a frame without any hit keeps its original feature.
 //   - protect is also applied in the streaming pipeline (offline definition, on the frames that were searched).
+//     "Unvoiced" is decided from the RMVPE estimate itself (0 Hz).  The F0 the realtime synthesizer gets cannot be used:
+//     its unvoiced frames are filled in by interpolation, so consonants between vowels would never be protected.
 //
 // File format (faiss/impl/index_write.cpp, faiss is MIT; little endian):
 //   "IwFl" | d:i32 | ntotal:i64 | i64 | i64 | is_trained:u8 | metric:i32 | nlist:u64 | nprobe:u64
@@ -453,16 +455,36 @@ class IndexMixer {
     q_.assign(size_t(std::max(cap_, 1)) * FeatureIndex::D, 0.f);
     mix_.assign(q_.size(), 0.f);
     hits_.resize(size_t(std::max(cap_, 1)));
+    voiced_.assign(size_t(std::max(T_, 0)), 1);
     if (index) index->prepare(cap_);
   }
 
+  // Records which frames of this call are voiced.  f0_raw: the n RMVPE estimates (0 = unvoiced) before interpolation.
+  // shift > 0: rolling F0, the same bookkeeping as the F0 cache (move by `shift` frames, then the frames [3, n - 1) of the
+  // new estimate become the newest ones); shift == 0: the estimate covers the window, frame 0 first.
+  template <class F>
+  void set_voicing(const F* f0_raw, int n, int shift) {
+    const int T = int(voiced_.size());
+    if (shift <= 0) {
+      for (int t = 0; t < T && t < n; ++t) voiced_[size_t(t)] = f0_raw[t] > F(0);
+      return;
+    }
+    const int k = n - 4;
+    for (int t = 0; t < T; ++t) {  // ascending: reads are never behind writes
+      const int src = t - (T - k);
+      if (src >= 0) voiced_[size_t(t)] = f0_raw[3 + src] > F(0);
+      else voiced_[size_t(t)] = t + shift < T ? voiced_[size_t(t + shift)] : 1;
+    }
+  }
+  const std::vector<uint8_t>& voicing() const { return voiced_; }  // [T]
+
   // phone: [T][768] (channel_major = false) or [768][T] (true), modified in place.
-  // pitchf: T values (Hz, < 1 = unvoiced) or null (model without F0: no protect).
-  void apply(float* phone, bool channel_major, const float* pitchf, ThreadPool& pool) {
-    apply(phone, channel_major, pitchf, pool, 0, Th_);
+  // has_f0: false for models without F0 (no protect); otherwise set_voicing() has been called for this window.
+  void apply(float* phone, bool channel_major, bool has_f0, ThreadPool& pool) {
+    apply(phone, channel_major, has_f0, pool, 0, Th_);
   }
   // The same for phone frame t = HuBERT frame min((t + shift) / 2, Th - 1), shift 0 or 1.
-  void apply(float* phone, bool channel_major, const float* pitchf, ThreadPool& pool, int shift, int Th) {
+  void apply(float* phone, bool channel_major, bool has_f0, ThreadPool& pool, int shift, int Th) {
     ms_last = 0;
     queries_last = 0;
     if (!active() || T_ < 1) return;
@@ -493,13 +515,13 @@ class IndexMixer {
       for (int c = 0; c < D; c += 8)
         _mm256_storeu_ps(m + c, _mm256_add_ps(_mm256_mul_ps(_mm256_loadu_ps(m + c), vr), _mm256_mul_ps(vr1, _mm256_loadu_ps(q + c))));
     }
-    const bool prot = pitchf && protect < 0.5f;
+    const bool prot = has_f0 && protect < 0.5f;
     for (int t = std::max(2 * s0 - shift, 0); t < T_; ++t) {
       const int i = std::min((t + shift) / 2, Th - 1) - s0;
       if (i < 0 || i >= nq) continue;
       const float* m = mix_.data() + size_t(i) * D;
       const float* q = q_.data() + size_t(i) * D;
-      const float p = prot && pitchf[t] < 1.f ? protect : 1.f;
+      const float p = prot && !voiced_[size_t(t)] ? protect : 1.f;
       const float p1 = 1.f - p;
       if (channel_major) {
         if (p == 1.f)
@@ -527,6 +549,7 @@ class IndexMixer {
   int T_ = 0, Th_ = 0, skip_ = 0, s0_ = 0, nq_ = 0, cap_ = 0;
   std::vector<float> q_, mix_;
   std::vector<FeatureIndex::Hit> hits_;
+  std::vector<uint8_t> voiced_;  // [T]: 1 = voiced
 };
 
 }  // namespace rvcn

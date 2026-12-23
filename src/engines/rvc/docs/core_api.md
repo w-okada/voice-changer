@@ -460,6 +460,7 @@ F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の�
 | 軽量化モード 2 の逐次計算が、まとめて計算した場合と一致すること | `rvcn_causal_check --causal contentvec_causal.pt --wav in.wav` (`tools/rvcn_causal_check.cpp`) |
 | 周波数変換の特性 | `rvcn_resample --from HZ --to HZ` (`tools/rvcn_resample.cpp`) |
 | index ファイルの読み込みと検索 | `rvcn_index --index X.index` (`tools/rvcn_index.cpp`) |
+| protect が効くフレーム | `rvcn_voicing 一時ファイル` (モデル不要) |
 | 低レベル API (C からの呼び出し、エラーの返り方) | `rvcn_capi_test synth.pth hubert_base.pt [rmvpe.pt]` |
 | Rust ラッパー (決定性、任意長入力、周波数変換、エラー、index) | `src/crates/rvcn` で `RVCN_TEST_ASSETS=<モデルを置いたフォルダ> cargo test --release` (フォルダの中の配置は `tests/engine.rs` の先頭。指定が無ければモデルを使うテストは何もせずに通る) |
 | GPU バックエンド (Rust ラッパー経由) | 上に `RVCN_TEST_BACKEND=tensorrt\|directml\|metal` を足す (`directml` / `metal` は `--features` も)。TensorRT は `RVCN_BACKEND_DIR=<librvcn_trt.so のあるフォルダ>` も。プランの置き場は `RVCN_TEST_CACHE` |
