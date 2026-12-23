@@ -68,7 +68,7 @@ si sente la voce convertita (la latenza). La latenza è questo tempo più quanto
   lungo)
 - Trattenimento della coda dell'uscita, che non è definitiva finché non viene dissolta con il blocco successivo:
   lunghezza della dissolvenza incrociata più SOLA (60 ms per impostazione predefinita)
-- Ritardo della conversione della frequenza di campionamento (circa 3 ms con ingresso e uscita a 48 kHz)
+- Ritardo della conversione della frequenza di campionamento (circa 6 ms con ingresso e uscita a 48 kHz)
 - Buffer dei dispositivi audio e, attraverso una rete, tempo di trasmissione
 
 - La v1 è stata eseguita dagli eseguibili distribuiti su Windows e Mac, e dai sorgenti su Linux. Su Windows, il modello della v1 è stato

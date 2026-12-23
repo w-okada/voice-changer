@@ -20,9 +20,9 @@
 namespace rvcn {
 
 struct ResampleQuality {
-  int zeros = 32;         // zero crossings of the sinc on each side (at the lower of the two rates)
+  int zeros = 64;         // zero crossings of the sinc on each side (at the lower of the two rates)
   double beta = 10.0;     // Kaiser window parameter
-  double cutoff = 0.90;   // -6 dB point relative to the lower Nyquist frequency
+  double cutoff = 0.95;   // -6 dB point relative to the lower Nyquist frequency
 };
 
 class Resampler {

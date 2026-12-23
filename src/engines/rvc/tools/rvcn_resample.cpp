@@ -1,6 +1,6 @@
 // rvc-native: the sample-rate converter of the core API (include/rvcn/resample.hpp) on its own: characteristics,
 // measured tone quality, independence from the call pattern, speed, and file conversion.
-//   rvcn_resample --from HZ --to HZ [--zeros 32 --beta 10 --cutoff 0.90]
+//   rvcn_resample --from HZ --to HZ [--zeros 64 --beta 10 --cutoff 0.95]
 //     [--in in.f32 --out out.f32]   convert a raw float32 file (the output starts with the filter delay, as in the stream)
 //     [--brief]                     one summary line only
 // Frequencies are given relative to fn = min(from, to) / 2 (the Nyquist frequency of the lower rate).
