@@ -58,6 +58,13 @@ export const zh: Dict = {
   indexRatio: "索引比率",
   indexMissing: "此模型没有索引。",
   protect: "保护 (0.5 = 关闭)",
+  quality: "质量",
+  qualityFast: "低延迟",
+  qualityBalanced: "均衡",
+  qualityHigh: "高质量",
+  qualityCustom: "自定义",
+  qualityHelp:
+    "同时设置分块长度、上下文长度和拼接搜索范围。质量越高延迟越大 (均衡约增加 0.1 秒，高质量约增加 0.2 秒)，处理负载基本不变。拼接搜索范围对所有模型生效。",
   chunkLength: "分块长度 (秒)",
   contextLength: "上下文长度 (秒)",
   speakerId: "说话人",

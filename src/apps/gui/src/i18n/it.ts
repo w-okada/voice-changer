@@ -58,6 +58,13 @@ export const it: Dict = {
   indexRatio: "Rapporto dell'indice",
   indexMissing: "Questo modello non ha un indice.",
   protect: "Protezione (0.5 = disattivata)",
+  quality: "Qualità",
+  qualityFast: "Bassa latenza",
+  qualityBalanced: "Bilanciata",
+  qualityHigh: "Alta qualità",
+  qualityCustom: "Personalizzata",
+  qualityHelp:
+    "Imposta insieme la lunghezza del blocco, quella del contesto e l'intervallo di ricerca della giunzione. Una qualità maggiore aggiunge ritardo (circa 0,1 s con Bilanciata, 0,2 s con Alta qualità); il carico resta quasi uguale. L'intervallo di ricerca vale per tutti i modelli.",
   chunkLength: "Lunghezza del blocco (s)",
   contextLength: "Lunghezza del contesto (s)",
   speakerId: "Parlante",

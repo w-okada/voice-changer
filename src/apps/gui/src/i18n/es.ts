@@ -58,6 +58,13 @@ export const es: Dict = {
   indexRatio: "Proporción de índice",
   indexMissing: "Este modelo no tiene índice.",
   protect: "Protección (0.5 = desactivada)",
+  quality: "Calidad",
+  qualityFast: "Baja latencia",
+  qualityBalanced: "Equilibrado",
+  qualityHigh: "Alta calidad",
+  qualityCustom: "Personalizado",
+  qualityHelp:
+    "Ajusta a la vez la duración del fragmento, la del contexto y el rango de búsqueda de la unión. Más calidad añade retardo (unos 0,1 s en Equilibrado y 0,2 s en Alta calidad); la carga de proceso apenas cambia. El rango de búsqueda se aplica a todos los modelos.",
   chunkLength: "Duración del bloque (s)",
   contextLength: "Duración del contexto (s)",
   speakerId: "Hablante",

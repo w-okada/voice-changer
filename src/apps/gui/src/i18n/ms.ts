@@ -58,6 +58,13 @@ export const ms: Dict = {
   indexRatio: "Nisbah indeks",
   indexMissing: "Model ini tiada indeks.",
   protect: "Perlindungan (0.5 = mati)",
+  quality: "Kualiti",
+  qualityFast: "Lengah rendah",
+  qualityBalanced: "Seimbang",
+  qualityHigh: "Kualiti tinggi",
+  qualityCustom: "Tersuai",
+  qualityHelp:
+    "Menetapkan panjang cebisan, panjang konteks dan julat carian sambungan sekali gus. Kualiti lebih tinggi menambah lengah (kira-kira 0.1 s untuk Seimbang dan 0.2 s untuk Kualiti tinggi) manakala beban pemprosesan hampir sama. Julat carian digunakan untuk semua model.",
   chunkLength: "Panjang cebisan (s)",
   contextLength: "Panjang konteks (s)",
   speakerId: "Penutur",

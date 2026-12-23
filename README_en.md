@@ -132,6 +132,7 @@ No voice model is included. Prepare one in either way:
 | Pitch shift | Raises or lowers the voice in semitones |
 | Index ratio | How strongly the timbre moves toward the training data. 0 turns the search off |
 | Protect | How strongly unvoiced sounds (consonants, breath) are kept from the search. 0.5 turns it off |
+| Quality | Sets chunk length, context length and join search range together. Higher quality adds delay |
 | Chunk length | The length converted at a time. Shorter means less delay and more load |
 | Context length | How much preceding audio the conversion looks at. Longer is more stable and costs more |
 

@@ -547,6 +547,18 @@ export function GainsCard() {
   );
 }
 
+/**
+ * 品質のまとめ設定。文脈を長くするほど特徴と音高の推定が安定し、つなぎ目の探索幅を 1 周期より広くすると低い声 (100 Hz 以下) でも
+ * 波形がそろう。計算量は (文脈 + チャンク + つなぎ) ÷ チャンク に比例するので、文脈と一緒にチャンクも長くして、負荷ではなく遅延で払う。
+ */
+const QUALITY = {
+  qualityFast: { chunk_sec: 0.08, context_sec: 0.4, sola_sec: 0.01 },
+  qualityBalanced: { chunk_sec: 0.16, context_sec: 1, sola_sec: 0.02 },
+  qualityHigh: { chunk_sec: 0.3, context_sec: 2, sola_sec: 0.02 },
+} as const;
+type Quality = keyof typeof QUALITY;
+const QUALITIES = Object.keys(QUALITY) as Quality[];
+
 /** 選択中のモデルごとの設定。 */
 export function TuningCard() {
   const t = useT();
@@ -572,6 +584,14 @@ export function TuningCard() {
         ? t("appliedImmediate")
         : undefined;
   const flash = (key: string) => applied[key] !== undefined;
+  const quality = QUALITIES.find((q) => {
+    const p = QUALITY[q];
+    return (
+      p.chunk_sec === v.chunk_sec &&
+      p.context_sec === v.context_sec &&
+      p.sola_sec === settings?.global.sola_sec
+    );
+  });
   return (
     <details className="card" open>
       <summary>{t("tuning")}</summary>
@@ -616,6 +636,27 @@ export function TuningCard() {
             flash={flash("protect")}
             onChange={(x) => void actions.patch({ protect: x })}
           />
+          <FieldRow label={t("quality")} note={t("qualityHelp")}>
+            {(labelId) => (
+              <select
+                value={quality ?? ""}
+                disabled={off}
+                aria-labelledby={labelId}
+                onChange={(e) => {
+                  const q = QUALITIES.find((x) => x === e.target.value);
+                  if (q) void actions.patch({ ...QUALITY[q] });
+                }}
+                data-testid="quality"
+              >
+                {quality ? null : <option value="">{t("qualityCustom")}</option>}
+                {QUALITIES.map((q) => (
+                  <option key={q} value={q}>
+                    {t(q)}
+                  </option>
+                ))}
+              </select>
+            )}
+          </FieldRow>
           <Slider
             label={t("chunkLength")}
             value={v.chunk_sec}

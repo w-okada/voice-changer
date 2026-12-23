@@ -57,6 +57,13 @@ export const en = {
   indexRatio: "Index ratio",
   indexMissing: "This model has no index.",
   protect: "Protect (0.5 = off)",
+  quality: "Quality",
+  qualityFast: "Low delay",
+  qualityBalanced: "Balanced",
+  qualityHigh: "High quality",
+  qualityCustom: "Custom",
+  qualityHelp:
+    "Sets the chunk length, context length and join search range together. Higher quality adds delay (roughly 0.1 s for Balanced and 0.2 s for High quality) while the processing load stays about the same. The join search range applies to all models.",
   chunkLength: "Chunk length (s)",
   contextLength: "Context length (s)",
   speakerId: "Speaker",
