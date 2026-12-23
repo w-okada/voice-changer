@@ -73,6 +73,14 @@ else()
   target_link_libraries(rvcn_capi_test PRIVATE rvcn_static stdc++ m)
 endif()
 
+# skip_tail of the CPU synthesizer against the full-length decode (bit-identical samples)
+add_executable(rvcn_tail_check tools/rvcn_tail_check.cpp)
+target_link_libraries(rvcn_tail_check PRIVATE rvcn)
+
+# Incremental computation of the causal HuBERT (lite mode 2) against a single pass
+add_executable(rvcn_causal_check tools/rvcn_causal_check.cpp)
+target_link_libraries(rvcn_causal_check PRIVATE rvcn)
+
 # Core API (all backends) through the static library only
 add_executable(rvcn_stream_tool tools/rvcn_stream_tool.cpp)
 target_link_libraries(rvcn_stream_tool PRIVATE rvcn_static)

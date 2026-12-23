@@ -133,6 +133,8 @@ export const es: Dict = {
     "La conversión de voz necesita dos archivos de modelos compartidos. Se descargan una sola vez del repositorio oficial de RVC (licencia {license}) y se verifican con SHA-256.",
   sharedEmbedder:
     "El modelo seleccionado se entrenó con el modelo de características {name}. Se descarga una sola vez del repositorio de Applio (licencia {license}) y se verifica con SHA-256.",
+  sharedCausal:
+    "El modo ligero 2 usa su propio modelo de características. Se descarga una sola vez del repositorio de VCClient (licencia {license}) y se verifica con SHA-256.",
   sharedMissing: "No descargado",
   sharedDownloading: "Descargando",
   sharedVerifying: "Verificando",
@@ -343,6 +345,24 @@ export const es: Dict = {
   solaRange: "Rango de búsqueda de la unión (ms)",
   solaHelp:
     "Hasta dónde busca el motor la posición de unión más suave (SOLA). Añade el mismo retardo. 0 desactiva la búsqueda. Al cambiarlo se reconstruye el motor.",
+  liteMode: "Modo ligero",
+  liteModeOriginal: "Original",
+  liteMode1: "Modo ligero 1",
+  liteMode2: "Modo ligero 2",
+  liteModeHelp:
+    "Modo ligero 1: reduce la generación del audio retenido. El retardo no cambia, pero la conversión en CPU se vuelve más ligera.",
+  liteMode2Help:
+    "Modo ligero 2: además del modo 1, aligera la extracción de características. En GPU resulta contraproducente, por lo que se recurre al modo 1.",
+  liteMode2Pending:
+    "Hasta que el modelo de características del modo ligero 2 esté listo, funciona igual que el modo ligero 1.",
+  liteMode2FileMissing:
+    "El modo ligero 2 no está disponible: no se encuentra el archivo del HuBERT causal indicado con --causal-hubert.",
+  liteMode2Gpu:
+    "Con el backend {backend}, el modo ligero 2 funciona igual que el modo ligero 1 (es para el backend de CPU).",
+  liteMode2Model:
+    "Este modelo se entrenó con un modelo de características distinto de ContentVec, por lo que el modo ligero 2 funciona igual que el modo ligero 1.",
+  crossfadeHelpLite1:
+    "En los modos ligeros 1 y 2, la salida se retiene durante esta longitud (el retardo no cambia) y la unión en sí dura 10 ms.",
   support: "Apoyar",
   linkNewTab: "{name} (se abre en una pestaña nueva)",
   getSamples: "Obtener ejemplos",

@@ -133,6 +133,8 @@ export const tr: Dict = {
     "Ses dönüştürme için iki ortak model dosyası gerekir. Bunlar resmî RVC deposundan ({license} lisansı) bir kez indirilir ve SHA-256 ile doğrulanır.",
   sharedEmbedder:
     "Seçili model, {name} öznitelik modeliyle eğitilmiş. Bu dosya Applio deposundan ({license} lisansı) bir kez indirilir ve SHA-256 ile doğrulanır.",
+  sharedCausal:
+    "Hafif mod 2 kendi öznitelik modelini kullanır. Bu dosya VCClient deposundan ({license} lisansı) bir kez indirilir ve SHA-256 ile doğrulanır.",
   sharedMissing: "İndirilmedi",
   sharedDownloading: "İndiriliyor",
   sharedVerifying: "Doğrulanıyor",
@@ -336,6 +338,24 @@ export const tr: Dict = {
   solaRange: "Birleşim arama aralığı (ms)",
   solaHelp:
     "Motorun en pürüzsüz birleşim noktasını ne kadarlık bir aralıkta arayacağı (SOLA). Gecikme aynı miktarda artar. 0, aramayı kapatır. Değiştirmek motoru yeniden oluşturur.",
+  liteMode: "Hafif mod",
+  liteModeOriginal: "Orijinal",
+  liteMode1: "Hafif mod 1",
+  liteMode2: "Hafif mod 2",
+  liteModeHelp:
+    "Hafif mod 1: Bekletilen sesin üretimini azaltır. Gecikme değişmez, ancak CPU'da dönüştürmenin yükü azalır.",
+  liteMode2Help:
+    "Hafif mod 2: Hafif mod 1'e ek olarak öznitelik çıkarımını da hafifletir. GPU'da ters etki yaptığından orada hafif mod 1'e geri dönülür.",
+  liteMode2Pending:
+    "Hafif mod 2 için öznitelik modeli hazır olana kadar hafif mod 1 ile aynı şekilde çalışır.",
+  liteMode2FileMissing:
+    "Hafif mod 2 kullanılamıyor: --causal-hubert ile belirtilen nedensel HuBERT dosyası bulunamadı.",
+  liteMode2Gpu:
+    "{backend} arka ucunda hafif mod 2, hafif mod 1 ile aynı şekilde çalışır (hafif mod 2, CPU arka ucu içindir).",
+  liteMode2Model:
+    "Bu model ContentVec dışında bir öznitelik modeliyle eğitildiğinden hafif mod 2, hafif mod 1 ile aynı şekilde çalışır.",
+  crossfadeHelpLite1:
+    "Hafif mod 1 ve 2'de çıkış bu uzunluk kadar bekletilir (gecikme değişmez), birleştirmenin kendisi ise 10 ms sürer.",
   support: "Destek",
   linkNewTab: "{name} (yeni sekmede açılır)",
   getSamples: "Örnekleri al",

@@ -10,6 +10,9 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod origin;
+use origin::{Origin, serve, sha};
+
 /// この OS のビルドに入っていないバックエンド (「使えないバックエンドは断る」の確認用)。
 const UNAVAILABLE_BACKEND: &str = if cfg!(target_os = "macos") {
     "directml"
@@ -32,6 +35,7 @@ fn server_core(name: &str, assets: &PathBuf) -> ServerCore {
         data_dir: data,
         hubert: assets.join("downloads/hf/hubert_base.pt"),
         rmvpe: assets.join("downloads/hf/rmvpe.pt"),
+        causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
         device_period_ms: 10,
@@ -219,6 +223,31 @@ fn model_store_and_settings() {
         .unwrap();
     assert_eq!((s.global.threads, s.global.sola_ms()), (2, 0));
     assert!(changed.iter().all(|(_, e)| *e == Effect::Rebuild) && changed.len() == 2);
+    // 軽量化モード: 既定は original。決まった名前だけを受け付け、変えるとエンジンを作り直す
+    assert_eq!(s.global.lite_mode, "original");
+    assert!(
+        server_core
+            .patch_settings(&json!({"lite_mode": "lite9"}))
+            .is_err()
+    );
+    let (s, changed) = server_core
+        .patch_settings(&json!({"lite_mode": "lite1"}))
+        .unwrap();
+    assert_eq!(s.global.lite_mode, "lite1");
+    assert_eq!(changed, vec![("lite_mode".to_string(), Effect::Rebuild)]);
+    // 軽量化モード 2 は、因果的 HuBERT のファイルがまだ無くても選べる (自動取得が無効なので、ここでは取得しない)
+    let (s, _) = server_core
+        .patch_settings(&json!({"lite_mode": "lite2"}))
+        .unwrap();
+    assert_eq!(s.global.lite_mode, "lite2");
+    let sm = server_core.status().shared_models;
+    assert_eq!(
+        sm.causal_hubert("lite2").unwrap().state,
+        server_core::SharedState::Missing
+    );
+    server_core
+        .patch_settings(&json!({"lite_mode": "lite1"}))
+        .unwrap();
     // 選択すると、そのモデルに保存されている設定が読み込まれる
     server_core.select_model(&meta.id).unwrap();
     let s = server_core.settings();
@@ -423,6 +452,286 @@ fn model_store_and_settings() {
     assert_eq!(m.list().unwrap().len(), 1);
 }
 
+/// 因果的 HuBERT の場所を明示したとき、軽量化モード 2 を選べるのは、そのファイルがあるときだけ。保存されている設定が
+/// 軽量化モード 2 でも、明示した場所にファイルが無ければ軽量化モード 1 になる。場所を明示していなければ、いつでも選べる
+/// (選んだときに自動で取得する)。
+#[test]
+fn lite_mode_2_needs_the_causal_hubert_file() {
+    let (mode, flag) = ("lite2", "--causal-hubert");
+    let data = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("server_core-{mode}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    std::fs::create_dir_all(&data).unwrap();
+    let status = |o: &ServerCoreOptions| o.lite2_status();
+    let open = |causal_hubert: Option<PathBuf>| {
+        ServerCore::new(ServerCoreOptions {
+            data_dir: data.join("data"),
+            hubert: data.join("none/hubert_base.pt"),
+            rmvpe: data.join("none/rmvpe.pt"),
+            causal_hubert,
+            cache_dir: None,
+            device_rate: 48_000,
+            device_period_ms: 10,
+            thread_priority: Default::default(),
+            process_priority: Default::default(),
+            shared: server_core::SharedOptions {
+                auto_download: false,
+                hubert_explicit: true,
+                rmvpe_explicit: true,
+                ..Default::default()
+            },
+            all_audio_devices: false,
+        })
+        .unwrap()
+    };
+    // エンジンは作らないので、中身は何でもよい
+    let file = data.join("causal_hubert.pt");
+    {
+        let server_core = open(None);
+        // 場所を明示していない: 選べる。自動取得が無効なので、取得はしない
+        let st = status(server_core.options());
+        assert_eq!((st.available, st.reason, st.message), (true, None, None));
+        let (s, _) = server_core
+            .patch_settings(&json!({"lite_mode": mode}))
+            .unwrap();
+        assert_eq!(s.global.lite_mode, mode);
+        let sm = server_core.status().shared_models;
+        assert_eq!(
+            sm.causal_hubert(mode).unwrap().state,
+            server_core::SharedState::Missing
+        );
+        server_core
+            .patch_settings(&json!({"lite_mode": "original"}))
+            .unwrap();
+    }
+    {
+        // 場所は渡されたが、ファイルが無い
+        let server_core = open(Some(file.clone()));
+        let st = status(server_core.options());
+        assert_eq!((st.available, st.reason), (false, Some("file_not_found")));
+        assert!(st.message.unwrap().contains(flag));
+        let e = server_core
+            .patch_settings(&json!({"lite_mode": mode}))
+            .unwrap_err();
+        assert_eq!(e.code, "unsupported");
+        assert!(e.message.contains(flag), "{}", e.message);
+        assert_eq!(server_core.settings().global.lite_mode, "original");
+        // ファイルを置けば、起動し直さなくても選べる
+        std::fs::write(&file, b"x").unwrap();
+        let st = status(server_core.options());
+        assert_eq!((st.available, st.reason, st.message), (true, None, None));
+        let (s, changed) = server_core
+            .patch_settings(&json!({"lite_mode": mode}))
+            .unwrap();
+        assert_eq!(s.global.lite_mode, mode);
+        assert_eq!(changed, vec![("lite_mode".to_string(), Effect::Rebuild)]);
+    }
+    // ファイルがあれば、そのモードのまま復元される。選んだあとは、ほかの項目も変えられる
+    {
+        let server_core = open(Some(file.clone()));
+        assert_eq!(server_core.settings().global.lite_mode, mode);
+        server_core.patch_settings(&json!({"threads": 3})).unwrap();
+    }
+    // 場所を明示しないで起動したら、そのモードのまま (ファイルは、取得できるまで無い)
+    {
+        let server_core = open(None);
+        let g = server_core.settings().global;
+        assert_eq!((g.lite_mode.as_str(), g.threads), (mode, 3));
+    }
+    // 明示した場所にファイルが無ければ、軽量化モード 1 にする (ほかの設定はそのまま)
+    {
+        let server_core = open(Some(data.join("missing.pt")));
+        let g = server_core.settings().global;
+        assert_eq!((g.lite_mode.as_str(), g.threads), ("lite1", 3));
+    }
+    let _ = std::fs::remove_dir_all(&data);
+}
+
+/// 軽量化モード 2 で実際に変換する (RVCN_TEST_CAUSAL_HUBERT があるときだけ): 因果的 HuBERT で動く。
+#[test]
+fn lite_mode_2_runs_on_the_causal_hubert() {
+    let Some(a) = assets() else { return };
+    let Some(causal) = std::env::var_os("RVCN_TEST_CAUSAL_HUBERT").map(PathBuf::from) else {
+        return;
+    };
+    let mode = "lite2";
+    let data = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("server_core-{mode}-run-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let server_core = ServerCore::new(ServerCoreOptions {
+        data_dir: data,
+        hubert: a.join("downloads/hf/hubert_base.pt"),
+        rmvpe: a.join("downloads/hf/rmvpe.pt"),
+        causal_hubert: Some(causal),
+        cache_dir: None,
+        device_rate: 48_000,
+        device_period_ms: 10,
+        thread_priority: Default::default(),
+        process_priority: Default::default(),
+        shared: server_core::SharedOptions {
+            hubert_explicit: true,
+            rmvpe_explicit: true,
+            ..Default::default()
+        },
+        all_audio_devices: false,
+    })
+    .unwrap();
+    let m = server_core
+        .models()
+        .import_file(&a.join("models/rvc/test_voice_v2_40k.pth"), "m")
+        .unwrap();
+    server_core
+        .patch_settings(&json!({"backend": "cpu", "threads": 2, "lite_mode": "lite1"}))
+        .unwrap();
+    server_core
+        .set_route(Route {
+            input: InputKind::Ws,
+            output: OutputKind::Ws,
+            input_device: None,
+            output_device: None,
+            monitor_device: None,
+            ..Route::default()
+        })
+        .unwrap();
+    server_core.select_model(&m.id).unwrap();
+    server_core.start().unwrap();
+    assert!(server_core.wait_settled(Duration::from_secs(60)));
+    let st = server_core.status();
+    assert_eq!(st.state, State::Running, "{:?}", st.last_error);
+    let lite1 = st.engine.unwrap();
+    assert!(!lite1.causal_hubert);
+    // 軽量化モード 2 に変えるとエンジンを作り直す。遅延は軽量化モード 1 と同じ
+    server_core
+        .patch_settings(&json!({"lite_mode": mode}))
+        .unwrap();
+    assert!(server_core.wait_settled(Duration::from_secs(60)));
+    let st = server_core.status();
+    assert_eq!(st.state, State::Running, "{:?}", st.last_error);
+    let eng = st.engine.unwrap();
+    assert!(eng.causal_hubert);
+    assert_eq!(eng.latency_sec, lite1.latency_sec);
+    let port = server_core.port();
+    let (got, sink) = collector();
+    let id = port.attach(16_000, 40_000, sink).unwrap();
+    for chunk in tone(1280 * 4, 0.05).chunks(1280) {
+        assert!(port.push(id, chunk));
+    }
+    wait_blocks(&got, 4, 30);
+    let blocks = got.lock().unwrap();
+    assert!(
+        blocks
+            .iter()
+            .all(|b| !b.samples.is_empty() && b.samples.iter().all(|v| v.is_finite()))
+    );
+}
+
+/// 因果的 HuBERT がまだ無い間は軽量化モード 1 と同じ動作で変換し、取得が終わると因果的 HuBERT に切り替わる
+/// (RVCN_TEST_CAUSAL_HUBERT があるときだけ。取得元はテストの中のサーバ)。
+#[test]
+fn lite_mode_2_switches_over_when_the_causal_hubert_arrives() {
+    let Some(a) = assets() else { return };
+    let (mode, file) = ("lite2", "causal_hubert/contentvec_causal_2a.pt");
+    let Some(causal) = std::env::var_os("RVCN_TEST_CAUSAL_HUBERT").map(PathBuf::from) else {
+        return;
+    };
+    let body = std::fs::read(&causal).unwrap();
+    let origin = Arc::new(Origin::default());
+    *origin.files.lock().unwrap() = vec![(format!("/m/{file}"), body.clone())];
+    let addr = serve(origin.clone());
+    let data = PathBuf::from(env!("CARGO_TARGET_TMPDIR"))
+        .join(format!("server_core-{mode}-fetch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&data);
+    let server_core = ServerCore::new(ServerCoreOptions {
+        data_dir: data.clone(),
+        hubert: a.join("downloads/hf/hubert_base.pt"),
+        rmvpe: a.join("downloads/hf/rmvpe.pt"),
+        causal_hubert: None,
+        cache_dir: None,
+        device_rate: 48_000,
+        device_period_ms: 10,
+        thread_priority: Default::default(),
+        process_priority: Default::default(),
+        shared: server_core::SharedOptions {
+            // 自動取得は無効: 選んだだけでは取得せず、明示して求めたときに取得する
+            auto_download: false,
+            hubert_explicit: true,
+            rmvpe_explicit: true,
+            test_allow_http: true,
+            test_causal_hubert_specs: Some(vec![server_core::SharedSpec {
+                name: mode,
+                file,
+                url: format!("http://{addr}/m/{file}"),
+                bytes: body.len() as u64,
+                sha256: sha(&body),
+                license: "test",
+            }]),
+            ..Default::default()
+        },
+        all_audio_devices: false,
+    })
+    .unwrap();
+    let m = server_core
+        .models()
+        .import_file(&a.join("models/rvc/test_voice_v2_40k.pth"), "m")
+        .unwrap();
+    server_core
+        .patch_settings(&json!({"backend": "cpu", "threads": 2, "lite_mode": mode}))
+        .unwrap();
+    server_core
+        .set_route(Route {
+            input: InputKind::Ws,
+            output: OutputKind::Ws,
+            input_device: None,
+            output_device: None,
+            monitor_device: None,
+            ..Route::default()
+        })
+        .unwrap();
+    server_core.select_model(&m.id).unwrap();
+    // ファイルが無い: 開始は断られず、軽量化モード 1 と同じ動作で動く
+    server_core.start().unwrap();
+    assert!(server_core.wait_settled(Duration::from_secs(60)));
+    let st = server_core.status();
+    assert_eq!(st.state, State::Running, "{:?}", st.last_error);
+    assert!(!st.engine.unwrap().causal_hubert);
+    assert_eq!(server_core.settings().global.lite_mode, mode);
+    // 取得が終わると、因果的 HuBERT で作り直される
+    server_core.shared_models().request_download();
+    let t0 = Instant::now();
+    loop {
+        let st = server_core.status();
+        if st.state == State::Running && st.engine.as_ref().is_some_and(|e| e.causal_hubert) {
+            break;
+        }
+        assert!(
+            t0.elapsed() < Duration::from_secs(120),
+            "{:?} {:?}",
+            st.shared_models.causal_huberts,
+            st.last_error
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let port = server_core.port();
+    let (got, sink) = collector();
+    let id = port.attach(16_000, 40_000, sink).unwrap();
+    for chunk in tone(1280 * 4, 0.05).chunks(1280) {
+        assert!(port.push(id, chunk));
+    }
+    wait_blocks(&got, 4, 30);
+    assert!(
+        got.lock()
+            .unwrap()
+            .iter()
+            .all(|b| !b.samples.is_empty() && b.samples.iter().all(|v| v.is_finite()))
+    );
+    drop(server_core);
+    origin
+        .stop
+        .store(true, std::sync::atomic::Ordering::Release);
+    let _ = std::net::TcpStream::connect(addr);
+    let _ = std::fs::remove_dir_all(&data);
+}
+
 /// 再起動後に、最後に選択したモデル (とその設定)・全体設定・経路が復元される。変換は自動では始まらない。
 #[test]
 fn state_is_restored_after_restart() {
@@ -435,6 +744,7 @@ fn state_is_restored_after_restart() {
             data_dir: data.clone(),
             hubert: a.join("downloads/hf/hubert_base.pt"),
             rmvpe: a.join("downloads/hf/rmvpe.pt"),
+            causal_hubert: None,
             cache_dir: None,
             device_rate: 48_000,
             device_period_ms: 10,

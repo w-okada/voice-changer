@@ -16,6 +16,7 @@
 // Shapes are fixed at construction (frames, skip_head); all buffers are allocated once.
 // `infer()` performs no dynamic allocation.
 #pragma once
+#include <algorithm>
 #include <cmath>
 #include "conv.hpp"
 #include "core.hpp"
@@ -33,6 +34,10 @@ struct SynthOptions {
   // true : the decoder additionally computes exactly the left context that the tail depends on
   //        (shrinking per layer), so the tail equals the tail of a full-length decode.
   bool exact_tail = false;
+  // Frames at the end that serve as right context only: the audio is frames [skip_head, T - skip_tail).  The
+  // HiFi-GAN decoder then computes each layer only as far as those samples depend on it, and the samples are
+  // bit-identical to the same samples of a decode with skip_tail = 0.  RefineGAN computes everything.
+  int skip_tail = 0;
 };
 
 enum Prof {
@@ -87,6 +92,7 @@ class Synth {
     T = o.frames;
     head = o.skip_head;
     if (T < 1 || head < 0 || head >= T) throw std::runtime_error("invalid frames / skip_head");
+    if (o.skip_tail < 0 || o.skip_tail >= T - head) throw std::runtime_error("invalid skip_tail");
     if (refine) opt.exact_tail = false;  // RefineGAN: official semantics only
     dstart = head;
     if (opt.exact_tail && head > 0) {
@@ -99,6 +105,7 @@ class Synth {
     dec_head = dstart - flow_head;
     Tf = T - flow_head;
     Td = T - dstart;
+    plan_end();
     scratch_.resize(size_t(pool.threads()));
     for (auto& s : scratch_) s = ar_.floats(kScratchFloats);
     ex_.scratch = scratch_.data();
@@ -115,7 +122,7 @@ class Synth {
 
   Exec& exec() { return ex_; }
   size_t arena_bytes() const { return ar_.bytes(); }
-  int out_samples() const { return (T - head) * upp; }
+  int out_samples() const { return (T - head - opt.skip_tail) * upp; }
   // Standard-normal values one call consumes after the flow noise.  HiFi-GAN: the additive noise of the sine
   // source.  RefineGAN: the source noise followed by the noise of every AdaIN (see rg_decoder for the order).
   int noise_samples() const { return refine ? rg_noise_ : has_f0 ? Td * upp : 0; }
@@ -152,7 +159,7 @@ class Synth {
   // rnd    : [Tf][inter]    flow input noise (channels-last), Tf = T - max(skip_head-24, 0)
   // nsf_noise : [noise_samples()]  decoder noise (standard normal); HiFi-GAN: NSF additive noise for frames
   //             [dstart, T) (unused when !has_f0).  RefineGAN: may be null (the decoder then draws its own).
-  // audio  : [(T-skip_head)*upp]
+  // audio  : [(T-skip_head-skip_tail)*upp]
   // dbg_stats / dbg_z : optional dumps of [Tf][2*inter] (m_p, logs_p) and [Tf][inter] (z after flow)
   void infer(const float* phone, const int32_t* pitch, const float* pitchf, const float* rnd,
              const float* nsf_noise, float* audio, float* dbg_stats = nullptr, float* dbg_z = nullptr) {
@@ -443,6 +450,44 @@ class Synth {
     const int need = (head - z0) * upp;
     s_post_ = need;
     return v + (ctx ? 3 : 0) <= need;
+  }
+  // ======================= right-end planning (skip_tail) =======================
+  // One past the last row (relative to frame `dstart`) that each decoder op has to compute so that every requested
+  // sample is exact: the requested range plus the right receptive field of everything downstream.  These are the
+  // buffer lengths when skip_tail is 0.  Ends are rounded up to whole micro-kernel tiles (6 rows from the start
+  // row), so every computed row goes through the same arithmetic as in a full-length decode.
+  int e_pre_ = 0, e_up_[4] = {}, e_x_[4] = {}, e_in_[4][3][3] = {}, e_c1_[4][3][3] = {}, e_c2_[4][3][3] = {};
+  int e_mix_[4] = {}, e_post_ = 0;
+  static int tile_end(int start, int end, int len) {
+    const int e = start + (end - start + 5) / 6 * 6;
+    return e < len ? e : len;
+  }
+  void plan_end() {
+    int len[4], n = Td;
+    for (int i = 0; i < 4; ++i) len[i] = n *= up_rates[size_t(i)];
+    e_post_ = (Td - opt.skip_tail) * upp;
+    int need = std::min(len[3], e_post_ + post_k_ / 2);  // conv_post
+    for (int i = 3; i >= 0; --i) {
+      const int L = len[i], u = up_rates[size_t(i)];
+      e_mix_[i] = need;
+      int x = 0;
+      for (int j = 0; j < 3; ++j) {
+        int e = need;
+        for (int m = 2; m >= 0; --m) {
+          const int k = rb_k[size_t(j)], d = rb_d[size_t(j)][size_t(m)];
+          e_c2_[i][j][m] = tile_end(s_c2_[i][j][m], e, L);
+          e_c1_[i][j][m] = tile_end(s_c1_[i][j][m], std::min(L, e_c2_[i][j][m] + (k - 1) / 2), L);
+          e = std::min(L, e_c1_[i][j][m] + (k * d - d) / 2);
+          e_in_[i][j][m] = e;
+        }
+        x = e > x ? e : x;
+      }
+      e_x_[i] = tile_end(s_x_[i], x, L);
+      // n input rows of the transposed convolution give n * u output rows and read one input row further
+      e_up_[i] = tile_end(s_up_[i], (e_x_[i] + u - 1) / u, L / u);
+      need = std::min(L / u, e_up_[i] + 1);
+    }
+    e_pre_ = tile_end(s_pre_, need, Td);
   }
   // convolution restricted to output rows [start, T)
   void crun(const PackedConv& pc, const float* src, int src_C, float* dst, int dst_C, const float* add, int start,
@@ -871,15 +916,15 @@ class Synth {
     PST_ = Seq::make(ar_, Tcur, Cin, post_k_);
     for (int i = 0; i < 4; ++i) {
       const Stage& s = st_[i];
-      macs[P_UP0 + 5 * i] = s.up.macs_per_t * uint64_t(s.T / up_rates[size_t(i)] - s_up_[i]) +
-                            (has_f0 ? s.noise.macs_per_t * uint64_t(s.T - s_x_[i]) : 0);
+      macs[P_UP0 + 5 * i] = s.up.macs_per_t * uint64_t(e_up_[i] - s_up_[i]) +
+                            (has_f0 ? s.noise.macs_per_t * uint64_t(e_x_[i] - s_x_[i]) : 0);
       for (int j = 0; j < 3; ++j)
         for (int m = 0; m < 3; ++m)
-          macs[P_RB0_0 + 5 * i + j] += s.c1[j][m].macs_per_t * uint64_t(s.T - s_c1_[i][j][m]) +
-                                       s.c2[j][m].macs_per_t * uint64_t(s.T - s_c2_[i][j][m]);
+          macs[P_RB0_0 + 5 * i + j] += s.c1[j][m].macs_per_t * uint64_t(e_c1_[i][j][m] - s_c1_[i][j][m]) +
+                                       s.c2[j][m].macs_per_t * uint64_t(e_c2_[i][j][m] - s_c2_[i][j][m]);
     }
-    macs[P_PRE] = conv_pre_.macs_per_t * uint64_t(Td - s_pre_);
-    macs[P_POST] = uint64_t(post_k_) * Cin * uint64_t(Tcur - s_post_);
+    macs[P_PRE] = conv_pre_.macs_per_t * uint64_t(e_pre_ - s_pre_);
+    macs[P_POST] = uint64_t(post_k_) * Cin * uint64_t(e_post_ - s_post_);
   }
 
   void source(const float* f0, const float* noise) {
@@ -924,19 +969,20 @@ class Synth {
   }
 
   void resblocks(Stage& s, int i, double& t0) {
-    const size_t n = size_t(s.T) * s.C;
-    lrelu_copy(s.A0.p, s.X.p, n, 0.1f);
+    // every op stops at its planned end (the whole buffer unless skip_tail is set)
+    lrelu_copy(s.A0.p, s.X.p, size_t(e_x_[i]) * s.C, 0.1f);
     for (int j = 0; j < 3; ++j) {
       Seq& R = j == 0 ? s.S : s.R;
       for (int m = 0; m < 3; ++m) {
-        crun(s.c1[j][m], m == 0 ? s.A0.p : s.A.p, s.C, s.B.p, s.C, nullptr, s_c1_[i][j][m], s.T, Post::LRelu, 0.1f);
-        crun(s.c2[j][m], s.B.p, s.C, R.p, s.C, m == 0 ? s.X.p : R.p, s_c2_[i][j][m], s.T);
-        if (m < 2) lrelu_copy(s.A.p, R.p, n, 0.1f);
+        crun(s.c1[j][m], m == 0 ? s.A0.p : s.A.p, s.C, s.B.p, s.C, nullptr, s_c1_[i][j][m], e_c1_[i][j][m], Post::LRelu,
+             0.1f);
+        crun(s.c2[j][m], s.B.p, s.C, R.p, s.C, m == 0 ? s.X.p : R.p, s_c2_[i][j][m], e_c2_[i][j][m]);
+        if (m < 2) lrelu_copy(s.A.p, R.p, size_t(e_in_[i][j][m + 1]) * s.C, 0.1f);
       }
       if (j == 1) {  // S = r0 + r1 (r2 is added in the mix pass)
         float* S = s.S.p;
         const float* Rp = s.R.p;
-        par_range(int(n / 8), 4096, [&](int lo, int hi) {
+        par_range(e_mix_[i] * s.C / 8, 4096, [&](int lo, int hi) {
           for (int q = lo; q < hi; ++q)
             _mm256_store_ps(S + 8 * q, _mm256_add_ps(_mm256_load_ps(S + 8 * q), _mm256_load_ps(Rp + 8 * q)));
         });
@@ -953,17 +999,17 @@ class Synth {
     if (has_f0) source(f0, noise);
     t1 = now_ms(); prof[P_SRC] += t1 - t0; t0 = t1;
     for (int t = 0; t < Td; ++t) std::memcpy(ZD_.row(t), Z_.row(dec_head + t), sizeof(float) * size_t(inter));
-    crun(conv_pre_, ZD_.p, inter, st_[0].U.p, up_init, nullptr, s_pre_, Td, Post::LRelu, 0.1f);
+    crun(conv_pre_, ZD_.p, inter, st_[0].U.p, up_init, nullptr, s_pre_, e_pre_, Post::LRelu, 0.1f);
     t1 = now_ms(); prof[P_PRE] += t1 - t0; t0 = t1;
     for (int i = 0; i < 4; ++i) {
       Stage& s = st_[i];
       {
         const int qs = s_up_[i], u = up_rates[size_t(i)];
         ConvIO io;
-        io.src = s.U.row(qs); io.src_C = s.U.C; io.dst = s.X.row(qs * u); io.dst_C = s.C; io.T = s.U.T - qs;
+        io.src = s.U.row(qs); io.src_C = s.U.C; io.dst = s.X.row(qs * u); io.dst_C = s.C; io.T = e_up_[i] - qs;
         conv_run(ex_, s.up, io);
       }
-      if (has_f0) crun(s.noise, HAR_.p, 1, s.X.p, s.C, s.X.p, s_x_[i], s.T);
+      if (has_f0) crun(s.noise, HAR_.p, 1, s.X.p, s.C, s.X.p, s_x_[i], e_x_[i]);
       t1 = now_ms(); prof[P_UP0 + 5 * i] += t1 - t0; t0 = t1;
       resblocks(s, i, t0);
       // x = (r0 + r1 + r2) / 3 ; then leaky_relu for the next stage (0.1) or conv_post (0.01)
@@ -971,7 +1017,7 @@ class Synth {
       const float slope = i < 3 ? 0.1f : 0.01f;
       const float* a = s.S.p;
       const float* b = s.R.p;
-      par_range(int(size_t(s.T) * s.C / 8), 4096, [&](int lo, int hi) {
+      par_range(e_mix_[i] * s.C / 8, 4096, [&](int lo, int hi) {
         const __m256 three = _mm256_set1_ps(3.0f), sl = _mm256_set1_ps(slope);
         for (int q = lo; q < hi; ++q) {
           const __m256 v = _mm256_div_ps(_mm256_add_ps(_mm256_load_ps(a + 8 * q), _mm256_load_ps(b + 8 * q)), three);
@@ -981,10 +1027,10 @@ class Synth {
       t1 = now_ms(); prof[P_MIX0 + 5 * i] += t1 - t0; t0 = t1;
     }
     // conv_post (C -> 1, k=7, no bias) + tanh: a dot product over k*C contiguous floats
-    const int C = PST_.C, n = post_k_ * C, N = PST_.T;
+    const int C = PST_.C, n = post_k_ * C;
     const float* w = post_w_.data();
     const int off = s_post_;  // first requested output sample (relative to frame dstart)
-    par_range((N - off) / 8, 256, [&](int lo, int hi) {
+    par_range((e_post_ - off) / 8, 256, [&](int lo, int hi) {
       alignas(32) float tmp[8];
       for (int q = lo; q < hi; ++q) {
         for (int u = 0; u < 8; ++u) tmp[u] = dot(PST_.row(off + q * 8 + u - post_k_ / 2), w, n);
@@ -1368,7 +1414,7 @@ class Synth {
       prev = &s.X;
       lap(P_MIX0 + 5 * i);
     }
-    const int C = PST_.C, nw = post_k_ * C, N = PST_.T;
+    const int C = PST_.C, nw = post_k_ * C, N = PST_.T - opt.skip_tail * upp;  // skip_tail: computed, not written
     const float* w = post_w_.data();
     par_range(N / 8, 256, [&](int lo, int hi) {
       alignas(32) float tmp[8];

@@ -1,4 +1,4 @@
-# コア API 仕様 (rvc-native、ABI 5)
+# コア API 仕様 (rvc-native、ABI 7)
 
 ## 1. 用語
 
@@ -22,7 +22,7 @@
         │
  ═══════╪══════════════════════════════════ コア API ═══════════════
         │  rvcn::Engine (Rust)  /  将来: Python, TypeScript バインディング
-        │  rvcn_stream_*  (C、include/rvcn/rvcn.h、ABI 5)
+        │  rvcn_stream_*  (C、include/rvcn/rvcn.h、ABI 7)
  src/engines/rvc  src/rvcn_stream.cpp
         │   周波数変換 (入力側) → チャンクにためる → 推論窓 → [バックエンド] → SOLA + クロスフェード
         │   → 周波数変換 (出力側) → 出力の待ち行列
@@ -51,6 +51,9 @@
 - チャンクの境界は **16 kHz 側 (入力の周波数変換の後) で数える**。入力レートが 16 kHz でなくても、チャンクは常に
   16 kHz で `chunk_sec × 16000` サンプル。
 - 連続するチャンクの出力は継ぎ目なくつながる (SOLA + sin² クロスフェード。前のチャンクの末尾 `crossfade_sec` 分を持ち越す)。
+- モデルが作る音は窓の末尾 `chunk_sec + crossfade_sec + sola_sec` 分で、そのうち最後の `crossfade_sec + sola_sec` は出力せずに
+  保留し、次のチャンクの先頭とつなぐ。保留した部分は、モデルが右側の文脈を見るための待ちにもなっている。
+  保留した部分の使い方は `lite_mode` で選ぶ (4 節の「軽量化モード」)。
 
 ## 4. 設定項目 (`rvcn_stream_config` / `rvcn::Config`)
 
@@ -67,8 +70,10 @@
 | **`out_sample_rate`** | int | Hz | 0 (= モデルのレート) | 0、8000〜192000 | **即時** (同上) | `process` が返す音声のレート |
 | **`chunk_sec`** | double | 秒 | 0.08 | 0.01〜2 | 作り直し | 1 回の変換の長さ |
 | **`context_sec`** | double | 秒 | 0.4 | 0〜10 | 作り直し | チャンクの左に持つ文脈 (長いほど安定、重い) |
-| `crossfade_sec` | double | 秒 | 0.05 | 0.01〜0.5、`chunk_sec` 以下 | 作り直し | チャンクのつなぎ目のクロスフェード長 |
+| `crossfade_sec` | double | 秒 | 0.05 | 0.01〜0.5、`chunk_sec` 以下 | 作り直し | チャンクのつなぎ目のクロスフェード長。`lite_mode` が 1 / 2 のときは、つなぎのために保留する長さ (クロスフェードそのものは 0.01) |
 | `sola_sec` | double | 秒 | 0.01 | 0〜0.1 | 作り直し | つなぎ位置の探索幅 (0: 探索なし) |
+| `lite_mode` | int | — | ORIGINAL | `RVCN_LITE_MODE_ORIGINAL / 1 / 2` | 作り直し | 軽量化モード (下の「軽量化モード」) |
+| `causal_hubert_path` | 文字列 | — | NULL | 因果的 HuBERT の重み (`tools/make_causal_hubert.py` が書く形式) | 作り直し | `lite_mode` が 2 で、バックエンドが CPU のときに必須 (このとき `hubert_path` は読まない)。それ以外では使わない |
 | **`pitch_shift`** | float | 半音 | 0 | −48〜48 | **即時** (`set_pitch_shift`) | 音高の移動。F0 なしのモデルでは効果なし |
 | `speaker_id` | int | — | 0 | 0〜話者数−1 | CPU: **即時** (`set_speaker_id`) / GPU: 作り直し | 話者 ID (GPU ではグラフの定数。`info.speaker_needs_rebuild`) |
 | `index_path` | 文字列 | — | NULL | faiss IVF Flat、768 次元 | 作り直し | 特徴 index (RVC の学習が書く `added_*.index`) |
@@ -84,6 +89,51 @@
 
 太字は、アプリが利用者に見せることの多い項目 (`pitch_shift` 半音、`index_ratio`、`chunk_sec`、`context_sec`、入出力のサンプルレート)。
 長さの設定は秒だが、**処理時間の項目は ms** (`rvcn_times`、`index_ms`、`resample_ms`、`build_ms`)。
+
+### 軽量化モード (`lite_mode`)
+
+保留する末尾 (`crossfade_sec + sola_sec`) のうち、つなぎに使う音は先頭側だけで足りる。`lite_mode` は残りの扱いを選ぶ
+(モード 2 は、それに加えて HuBERT の計算のしかたを変える)。
+推論窓、保留する長さ、遅延 (`latency_sec`) はどのモードでも同じ。
+
+| 値 | Rust | 動作 |
+|---|---|---|
+| `RVCN_LITE_MODE_ORIGINAL` (0、既定) | `LiteMode::Original` | 保留した部分をすべて音として使う。クロスフェードは `crossfade_sec` の長さ |
+| `RVCN_LITE_MODE_1` (1) | `LiteMode::Lite1` | クロスフェードを 0.01 秒で行う。SOLA は設定どおり。`crossfade_sec` の残り (`crossfade_sec` − 0.01) は「余白」= モデルの右側の文脈としてだけ使い、音としては使わない |
+| `RVCN_LITE_MODE_2` (2) | `LiteMode::Lite2` | モード 1 に加えて、HuBERT を因果的 HuBERT (`causal_hubert_path`) に置き換え、チャンクごとに新しい分のフレームだけを計算する。CPU バックエンドだけ (GPU バックエンドはモード 1 で動く) |
+
+- 既定の設定 (`crossfade_sec` 0.05、`sola_sec` 0.01) のモード 1 は、クロスフェード 10 ms + SOLA 10 ms + 余白 40 ms。
+  `crossfade_sec` が 0.01 なら余白が無く、ORIGINAL と同じ動作 (CPU ではビット一致)。
+- 実際にかけるクロスフェードの長さは `info.join_crossfade_sec` に出る。
+- **計算の削減 (CPU バックエンド、HiFi-GAN デコーダ)**: 余白の音は要らないので、デコーダの各層を「必要な出力 + その層より後ろの
+  右側の受容野」までしか計算しない (`SynthOptions::skip_tail`)。使う部分 (`chunk_sec` + 0.01 + `sola_sec`) の音は、省かずに全部計算した
+  場合と**ビット一致**する (雑音の並びと消費の順も同じ。`rvcn_tail_check` で確かめられる)。HuBERT、RMVPE、TextEncoder、Flow は
+  余白の分も計算する (右側の文脈として必要)。
+- **RefineGAN のモデル、GPU バックエンド (TensorRT / DirectML / Metal)**: つなぎ方は同じ (短いクロスフェード + 余白) だが、
+  計算は減らない (末尾まで計算して、余白を使わずに捨てる)。
+- **モード 2**: 通常の HuBERT は推論窓 (`context_sec` + `chunk_sec` + 保留する末尾) を毎回すべて計算し、
+  窓の中の位置や窓の右端までの距離によって同じ時刻の特徴が変わる。因果的 HuBERT は、ContentVec と同じ形のネットワークを
+  過去だけを見るように制約して (自己注意は自分より前の 150 フレーム = 3 秒まで、位置の畳み込みは過去側のタップだけ)、
+  ContentVec の出力を教師に蒸留したもの。フレームの特徴はそれより後の音によらないので、一度計算したら変わらない。
+  - 各チャンクでは、新しく届いた音で完成したフレームだけを計算し (`chunk_sec` 0.08 なら 4 フレーム)、窓の残りのフレームは
+    前に計算した特徴をそのまま使う。持ち越すのは、畳み込みの特徴抽出部の入力の端数、位置の畳み込みの過去の入力、
+    各層の過去 150 フレーム分のキーとバリュー。結果は、同じ音をまとめて一度に計算した場合と丸めの範囲で一致する
+    (`rvcn_causal_check`)。
+  - フレーム (20 ms) はストリームの先頭から数えた位置に固定される。`chunk_sec` が 0.02 の倍数でないときも、同じ時刻の
+    特徴はどのチャンクでも同じ。index の検索、F0、synth は、この特徴を受け取って今までどおり動く。
+  - 特徴抽出部の最初の正規化 (チャネルごとに時間方向の平均と分散で割る) は、通常の HuBERT では窓全体の統計を使う。
+    因果的 HuBERT では、そのフレームまでの直近およそ 4 秒の統計を使う。値がすべて 0 の区間は統計に入れない。また、分散が
+    「直近の分散の最大値 (30 秒で半分に減衰) の半分」より小さくならないようにしている: 話していない間に小さな雑音を声の
+    大きさまで持ち上げないため、また話し始めを過大に扱わないため。
+  - `reset` / `set_sample_rates` は、持ち越した状態と統計も消す。`flush` で足す無音は、ほかの入力と同じく特徴の履歴に入る。
+    作成 / `reset` の直後は、統計がたまるまでの 1〜2 秒、特徴の精度が下がることがある。
+  - 特徴は ContentVec の近似で、同じものにはならない (蒸留に使った音声は英語と日本語)。通常の HuBERT のモードとは変換結果の
+    音が変わる。**ContentVec で学習された声のモデル用** (ほかの特徴抽出モデルで学習されたモデルには使えない。エンジンは
+    声のモデルの種類との整合を確かめないので、呼び出し側が `rvcn_probe_model` の `embedder` で判断する)。
+  - 重みは同梱も自動取得もしない。無ければ `rvcn_stream_create` は `RVCN_ERR_ARG`。
+  - **GPU バックエンド (TensorRT / DirectML / Metal) には因果的 HuBERT が無く、モード 1 で動く** (`causal_hubert_path` は
+    読まない。`info.causal_hubert` は 0)。
+- 番号は今後のモードのために空けてある (知らない値は `RVCN_ERR_ARG`)。
 
 ### 即時反映と作り直し
 
@@ -144,7 +194,7 @@
 | `rvcn_backend_name(id)` / `rvcn_backend_status(id, reason, n)` | `rvcn::backends()` / `backend_status()` | バックエンドがこの環境で使えるか (使えない理由つき) |
 | `rvcn_probe_model(path, &mi)` | `rvcn::probe_model(path)` | 声のモデルのレート / F0 の有無 / 話者数だけを読む |
 | `rvcn_probe_index(path, &ii)` | `rvcn::probe_index(path)` | index ファイルの検査 (ベクトルは読まない) |
-| `rvcn_abi_version()` | `rvcn::abi_version()` | 5 |
+| `rvcn_abi_version()` | `rvcn::abi_version()` | 7 |
 | `rvcn_last_error(NULL)` | `rvcn::Error` | 直前に失敗した呼び出しのメッセージ (スレッドローカル) |
 
 ### `rvcn_stream_info` (`rvcn::Info`)
@@ -158,7 +208,9 @@
 | `window_samples` | 推論窓の長さ (16 kHz のサンプル数) |
 | `chunk_in_samples` | 1 チャンク分の入力サンプル数 (入力レート、切り上げ。レートが 100 の倍数なら端数なし) |
 | `chunk_out_samples` | 1 チャンク分の出力サンプル数 (出力レート、切り上げ) |
-| `chunk_sec`、`context_sec`、`crossfade_sec`、`sola_sec` | 設定された値 |
+| `chunk_sec`、`context_sec`、`crossfade_sec`、`sola_sec`、`lite_mode` | 設定された値 |
+| `join_crossfade_sec` | 実際にかけるクロスフェードの長さ (`crossfade_sec`。`lite_mode` が 1 / 2 なら 0.01) |
+| `causal_hubert` | 1: 特徴を因果的 HuBERT で計算している (`lite_mode` が 2 で、バックエンドが CPU)。それ以外は 0 |
 | `latency_sec` | エンジンが加える遅延 = `crossfade_sec + sola_sec + resample_delay_in_sec + resample_delay_out_sec` (9 節) |
 | `resample_delay_in_sec`、`resample_delay_out_sec` | 入力側 / 出力側の周波数変換の群遅延 (変換なしなら 0) |
 | `build_ms` | 作成にかかった時間 |
@@ -268,7 +320,8 @@ int rvcn_stream_process(rvcn_stream* s, const float* in, int32_t n_in,
 ## 8. 状態の消去 (`reset`)
 
 `rvcn_stream_reset` は過去の音声に依存するものをすべて消す: ためた入力、未渡しの出力、両側の周波数変換の履歴、推論窓、
-F0 の履歴、クロスフェードの持ち越し、`rvcn_stream_position` の数。設定 (`pitch_shift` など) と index は残る。
+F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の因果的 HuBERT が持ち越す状態と統計、`rvcn_stream_position` の数。
+設定 (`pitch_shift` など) と index は残る。
 **乱数 (雑音) の列は巻き戻さない** (作成直後と同じ出力を再現したいときは作り直す)。入力元を切り替えたときに呼ぶ。
 
 ## 9. 遅延の内訳
@@ -279,7 +332,7 @@ F0 の履歴、クロスフェードの持ち越し、`rvcn_stream_position` の
 |---|---|---|
 | チャンクがたまるのを待つ時間 | 0〜`chunk_sec` (チャンクの先頭の音ほど長く待つ) | 0〜80 ms |
 | 変換の処理時間 | バックエンドと設定による (`rvcn_times.total_ms`) | 数 ms〜数十 ms |
-| クロスフェード + SOLA | `crossfade_sec + sola_sec` (SOLA が選んだずれの分だけ短くなることがある) | 60 ms |
+| クロスフェード + SOLA (保留する末尾) | `crossfade_sec + sola_sec` (SOLA が選んだずれの分だけ短くなることがある)。`lite_mode` によらない | 60 ms |
 | 入力側の周波数変換 | `resample_delay_in_sec` | 2.0 ms |
 | 出力側の周波数変換 | `resample_delay_out_sec` | 0.8 ms |
 | (API の外) デバイスのバッファ、ネットワーク | アプリ層による | — |
@@ -324,6 +377,7 @@ F0 の履歴、クロスフェードの持ち越し、`rvcn_stream_position` の
 | index あり | 同じ構成のまま検索 | 同じ 4 グラフのまま、HuBERT の出力を CPU に戻して検索 (少し遅い) | HuBERT / synth を別グラフにして間で CPU 検索 (ratio 0 でも少し遅い) | F0 あり: 構成そのまま。F0 なし: 2 グラフ |
 | 出力の再現性 | 同じ種 + 同じ入力でビット一致。分け方によらずビット一致 | CPU とは数値が少し違う。分け方によらずビット一致 (fp32) | CPU とは少し違う。分け方 (チャンク / 素数長) で CPU との SNR が同じ | 同左 |
 | `threads` | 全段 | 無視 | 無視 | RMVPE (F0 あり) |
+| 軽量化モード 2 | 因果的 HuBERT (CPU で逐次計算) | モード 1 で動く | モード 1 で動く | モード 1 で動く |
 | `cache_dir` | 使わない | プラン (HuBERT と RMVPE は長さごとに 1 つで声のモデル間で共通、synth は声のモデルごとに 1 つ)。鍵はファイルの中身の指紋 + 長さ + 設定 (4 節) | — | — |
 
 - 周波数変換・チャンクへの分割・SOLA・クロスフェード・待ち行列は**全バックエンド共通の 1 か所** (`src/rvcn_stream.cpp`、CPU で実行)
@@ -360,7 +414,9 @@ F0 の履歴、クロスフェードの持ち越し、`rvcn_stream_position` の
 | コア API の動作 (全バックエンド) | `rvcn_stream_tool --backend cpu\|tensorrt\|directml\|metal --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav` (`tools/rvcn_stream_tool.cpp`。C API だけを使う。`--in-rate` / `--out-rate`、`--index`、`--flush` など。引数の一覧はソースの先頭) |
 | 分け方によらないこと | `rvcn_stream_tool --split chunk / all / prime / random / N --out x.f32` の出力を比べる (CPU ではビット一致) |
 | バックエンド間の差 | CPU の出力を `--out ref.f32` で書き、GPU バックエンドで `--ref ref.f32` を付けて SNR を見る |
-| 1 チャンクの処理時間 | `rvcn_stream_tool --iters N --warmup W [--period-ms P]` |
+| 1 チャンクの処理時間 | `rvcn_stream_tool --iters N --warmup W [--period-ms P]` (`--lite-mode 1` で軽量化モード 1、`--lite-mode 2 --causal-hubert X.pt` で軽量化モード 2) |
+| 軽量化モード 1 の計算の削減が出力を変えないこと (CPU、HiFi-GAN) | `rvcn_tail_check --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav` (`tools/rvcn_tail_check.cpp`。末尾を省いた計算と、全部計算した場合の同じ区間がビット一致すること) |
+| 軽量化モード 2 の逐次計算が、まとめて計算した場合と一致すること | `rvcn_causal_check --causal contentvec_causal.pt --wav in.wav` (`tools/rvcn_causal_check.cpp`) |
 | 周波数変換の特性 | `rvcn_resample --from HZ --to HZ` (`tools/rvcn_resample.cpp`) |
 | index ファイルの読み込みと検索 | `rvcn_index --index X.index` (`tools/rvcn_index.cpp`) |
 | 低レベル API (C からの呼び出し、エラーの返り方) | `rvcn_capi_test synth.pth hubert_base.pt [rmvpe.pt]` |

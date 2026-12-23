@@ -305,6 +305,7 @@ fn start_is_refused_until_the_shared_models_are_ready() {
         data_dir: t.dir.join("data"),
         hubert: t.dir.join("data/shared/hubert_base.pt"),
         rmvpe: t.dir.join("data/shared/rmvpe.pt"),
+        causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
         device_period_ms: 10,
@@ -421,4 +422,174 @@ fn embedders_are_fetched_only_when_a_model_needs_them() {
     settle(&m);
     assert_eq!(state(&m), SharedState::Ready);
     assert_eq!(std::fs::read(&path).unwrap(), body);
+}
+
+/// 因果的 HuBERT: 軽量化モード 2 が選ばれるまで取得しない。選ばれたら取得して照合する。場所を明示した
+/// ファイルは取得も照合もしない。中身が違えば捨てて、理由を出す。
+#[test]
+fn causal_hubert_is_fetched_only_when_lite_mode_2_is_selected() {
+    let t = setup("causal");
+    let a = dummy(6, 120_000);
+    let origin_path = "/m/causal_hubert/contentvec_causal_2a.pt";
+    let spec = SharedSpec {
+        name: "lite2",
+        file: "causal_hubert/contentvec_causal_2a.pt",
+        url: format!("http://{}{origin_path}", t.addr),
+        bytes: a.len() as u64,
+        sha256: sha(&a),
+        license: "test",
+    };
+    let dir = t.dir.join("shared/causal_hubert");
+    let options = |spec: &SharedSpec| SharedOptions {
+        causal_hubert_dir: Some(dir.clone()),
+        test_causal_hubert_specs: Some(vec![spec.clone()]),
+        ..t.options()
+    };
+    let state = |m: &SharedModels| m.status().causal_hubert("lite2").unwrap().state;
+    let requests = || t.origin.requests.lock().unwrap().len();
+    let path = dir.join("contentvec_causal_2a.pt");
+
+    // 取得元に無い: 理由を出す
+    let m = t.models(options(&spec));
+    let s = settle(&m);
+    assert_eq!(s.hubert.state, SharedState::Ready, "{s:?}");
+    // 起動しただけでは取りに行かない
+    assert_eq!(state(&m), SharedState::Missing);
+    assert_eq!(requests(), 2);
+    assert!(!m.want_causal_hubert("lite1"));
+    assert_eq!(m.causal_hubert_path("lite2"), Some(path.clone()));
+    assert!(m.want_causal_hubert("lite2"));
+    let s = settle(&m);
+    assert_eq!(
+        s.causal_hubert("lite2").unwrap().state,
+        SharedState::Error,
+        "{s:?}"
+    );
+    drop(m);
+
+    // 中身が違う (SHA-256 が合わない): 捨てて、理由を出す
+    t.origin
+        .files
+        .lock()
+        .unwrap()
+        .push((origin_path.into(), a.clone()));
+    let wrong = SharedSpec {
+        sha256: sha(b"something else"),
+        ..spec.clone()
+    };
+    let m = t.models(options(&wrong));
+    assert!(m.want_causal_hubert("lite2"));
+    let s = settle(&m);
+    let f = s.causal_hubert("lite2").unwrap();
+    assert_eq!(f.state, SharedState::Error, "{f:?}");
+    assert!(f.error.as_deref().unwrap().contains("SHA-256"), "{f:?}");
+    assert!(!path.exists());
+    drop(m);
+
+    // 選ばれたら取得して照合する
+    let m = t.models(options(&spec));
+    settle(&m);
+    assert_eq!(state(&m), SharedState::Missing);
+    let before = requests();
+    assert!(m.want_causal_hubert("lite2"));
+    settle(&m);
+    assert_eq!(state(&m), SharedState::Ready);
+    assert_eq!(std::fs::read(&path).unwrap(), a);
+    assert_eq!(requests(), before + 1);
+    assert!(!m.status().busy());
+    drop(m);
+
+    // 次の起動: 照合済みの印があるので、頼まれなくても ready。取りに行かない
+    let m = t.models(options(&spec));
+    assert_eq!(state(&m), SharedState::Ready);
+    settle(&m);
+    assert_eq!(requests(), before + 1);
+    drop(m);
+
+    // 場所を明示したファイルは、取得も照合もしない (あれば ready、無ければ missing)
+    let own = t.dir.join("own.pt");
+    std::fs::write(&own, b"not the published file").unwrap();
+    for (explicit, want) in [
+        (own.clone(), SharedState::Ready),
+        (t.dir.join("none.pt"), SharedState::Missing),
+    ] {
+        let m = t.models(SharedOptions {
+            causal_hubert_explicit: Some(explicit.clone()),
+            ..options(&spec)
+        });
+        assert!(m.want_causal_hubert("lite2"));
+        settle(&m);
+        assert_eq!(state(&m), want);
+        assert_eq!(m.causal_hubert_path("lite2"), Some(explicit));
+        assert_eq!(requests(), before + 1);
+    }
+}
+
+/// サーバ: 軽量化モード 2 を選ぶと、因果的 HuBERT の取得が始まる。GPU バックエンドでは取得しない。
+#[test]
+fn selecting_lite_mode_2_starts_the_download() {
+    let t = setup("causal-core");
+    let a = dummy(8, 100_000);
+    t.origin
+        .files
+        .lock()
+        .unwrap()
+        .push(("/m/causal_hubert/contentvec_causal_2a.pt".into(), a.clone()));
+    let core = ServerCore::new(ServerCoreOptions {
+        data_dir: t.dir.join("data"),
+        hubert: t.dir.join("data/shared/hubert_base.pt"),
+        rmvpe: t.dir.join("data/shared/rmvpe.pt"),
+        causal_hubert: None,
+        cache_dir: None,
+        device_rate: 48_000,
+        device_period_ms: 10,
+        thread_priority: Default::default(),
+        process_priority: Default::default(),
+        shared: SharedOptions {
+            test_causal_hubert_specs: Some(vec![SharedSpec {
+                name: "lite2",
+                file: "causal_hubert/contentvec_causal_2a.pt",
+                url: format!("http://{}/m/causal_hubert/contentvec_causal_2a.pt", t.addr),
+                bytes: a.len() as u64,
+                sha256: sha(&a),
+                license: "test",
+            }]),
+            ..t.options()
+        },
+        all_audio_devices: false,
+    })
+    .unwrap();
+    let state = || {
+        core.status()
+            .shared_models
+            .causal_hubert("lite2")
+            .unwrap()
+            .state
+    };
+    let wait = |want: SharedState| {
+        let t0 = Instant::now();
+        while state() != want || !core.shared_models().is_idle() {
+            assert!(
+                t0.elapsed() < Duration::from_secs(20),
+                "{:?}",
+                core.status().shared_models
+            );
+            std::thread::sleep(Duration::from_millis(10));
+        }
+    };
+    wait(SharedState::Missing);
+    let path = t
+        .dir
+        .join("data/shared/causal_hubert/contentvec_causal_2a.pt");
+    // 軽量化モード 1 では取得しない
+    core.patch_settings(&serde_json::json!({"backend": "cpu", "lite_mode": "lite1"}))
+        .unwrap();
+    wait(SharedState::Missing);
+    assert!(!path.exists());
+    // 軽量化モード 2 を選ぶと取得する
+    core.patch_settings(&serde_json::json!({"lite_mode": "lite2"}))
+        .unwrap();
+    wait(SharedState::Ready);
+    assert_eq!(std::fs::read(&path).unwrap(), a);
+    assert_eq!(core.settings().global.lite_mode, "lite2");
 }

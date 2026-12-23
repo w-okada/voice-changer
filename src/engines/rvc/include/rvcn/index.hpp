@@ -427,7 +427,8 @@ class FeatureIndex {
 };
 
 // Index mix + protect on the synthesizer input ("phone": T frames of 768 values at 100 frames/s, frame t = HuBERT
-// frame min(t / 2, Th - 1)).  ratio and protect may change between calls.
+// frame min((t + shift) / 2, Th - 1); shift is 0 except for the causal HuBERT, whose frames lie on a fixed grid of
+// the stream).  ratio and protect may change between calls.
 class IndexMixer {
  public:
   std::shared_ptr<FeatureIndex> index;
@@ -439,39 +440,49 @@ class IndexMixer {
   bool active() const { return index && ratio > 0.f; }
 
   // T: phone frames, Th: HuBERT frames, skip_head: first synthesizer frame that reaches the output.
-  void prepare(int T, int Th, int skip_head) {
+  // extra: queries to leave room for beyond those of shift 0 (apply() with a shift may need one more).
+  void prepare(int T, int Th, int skip_head, int extra = 0) {
     T_ = T;
     Th_ = Th;
+    skip_ = skip_head;
     s0_ = skip_head / 2;
     nq_ = 0;
     for (int s = s0_; s < Th_ && 2 * s < T_; ++s) ++nq_;
     if (2 * s0_ >= T_ || nq_ == 0) nq_ = 0;
-    q_.assign(size_t(std::max(nq_, 1)) * FeatureIndex::D, 0.f);
+    cap_ = nq_ + extra;
+    q_.assign(size_t(std::max(cap_, 1)) * FeatureIndex::D, 0.f);
     mix_.assign(q_.size(), 0.f);
-    hits_.resize(size_t(std::max(nq_, 1)));
-    if (index) index->prepare(nq_);
+    hits_.resize(size_t(std::max(cap_, 1)));
+    if (index) index->prepare(cap_);
   }
 
   // phone: [T][768] (channel_major = false) or [768][T] (true), modified in place.
   // pitchf: T values (Hz, < 1 = unvoiced) or null (model without F0: no protect).
   void apply(float* phone, bool channel_major, const float* pitchf, ThreadPool& pool) {
+    apply(phone, channel_major, pitchf, pool, 0, Th_);
+  }
+  // The same for phone frame t = HuBERT frame min((t + shift) / 2, Th - 1), shift 0 or 1.
+  void apply(float* phone, bool channel_major, const float* pitchf, ThreadPool& pool, int shift, int Th) {
     ms_last = 0;
     queries_last = 0;
-    if (!active() || nq_ == 0) return;
+    if (!active() || T_ < 1) return;
+    const int s0 = (skip_ + shift) / 2;
+    const int nq = std::min(std::min((T_ - 1 + shift) / 2, Th - 1) - s0 + 1, cap_);
+    if (nq < 1) return;
     const double t0 = now_ms();
     const int D = FeatureIndex::D;
     const size_t T = size_t(T_);
-    for (int i = 0; i < nq_; ++i) {
-      const size_t t = size_t(2 * (s0_ + i));
+    for (int i = 0; i < nq; ++i) {
+      const size_t t = size_t(std::max(2 * (s0 + i) - shift, 0));
       float* q = q_.data() + size_t(i) * D;
       if (channel_major)
         for (int c = 0; c < D; ++c) q[c] = phone[size_t(c) * T + t];
       else
         std::memcpy(q, phone + t * D, sizeof(float) * D);
     }
-    index->search(q_.data(), nq_, pool, hits_.data());
+    index->search(q_.data(), nq, pool, hits_.data());
     const float r = ratio, r1 = float(1.0 - double(ratio));
-    for (int i = 0; i < nq_; ++i) {
+    for (int i = 0; i < nq; ++i) {
       const float* q = q_.data() + size_t(i) * D;
       float* m = mix_.data() + size_t(i) * D;
       if (!FeatureIndex::weighted(hits_[size_t(i)], m)) {
@@ -483,9 +494,9 @@ class IndexMixer {
         _mm256_storeu_ps(m + c, _mm256_add_ps(_mm256_mul_ps(_mm256_loadu_ps(m + c), vr), _mm256_mul_ps(vr1, _mm256_loadu_ps(q + c))));
     }
     const bool prot = pitchf && protect < 0.5f;
-    for (int t = 2 * s0_; t < T_; ++t) {
-      const int i = std::min(t / 2, Th_ - 1) - s0_;
-      if (i < 0 || i >= nq_) continue;
+    for (int t = std::max(2 * s0 - shift, 0); t < T_; ++t) {
+      const int i = std::min((t + shift) / 2, Th - 1) - s0;
+      if (i < 0 || i >= nq) continue;
       const float* m = mix_.data() + size_t(i) * D;
       const float* q = q_.data() + size_t(i) * D;
       const float p = prot && pitchf[t] < 1.f ? protect : 1.f;
@@ -503,7 +514,7 @@ class IndexMixer {
           for (int c = 0; c < D; ++c) o[c] = m[c] * p + q[c] * p1;
       }
     }
-    queries_last = nq_;
+    queries_last = nq;
     ms_last = now_ms() - t0;
   }
 
@@ -513,7 +524,7 @@ class IndexMixer {
   int first_frame() const { return s0_; }
 
  private:
-  int T_ = 0, Th_ = 0, s0_ = 0, nq_ = 0;
+  int T_ = 0, Th_ = 0, skip_ = 0, s0_ = 0, nq_ = 0, cap_ = 0;
   std::vector<float> q_, mix_;
   std::vector<FeatureIndex::Hit> hits_;
 };

@@ -132,6 +132,8 @@ export const ja: Dict = {
     "変換には 2 つの共用モデルファイルが必要です。RVC 公式のリポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
   sharedEmbedder:
     "選択中のモデルは特徴抽出モデル {name} で学習されています。Applio のリポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
+  sharedCausal:
+    "軽量化モード 2 は専用の特徴抽出モデルを使います。VCClient のリポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
   sharedMissing: "未取得",
   sharedDownloading: "取得中",
   sharedVerifying: "照合中",
@@ -330,6 +332,24 @@ export const ja: Dict = {
   solaRange: "つなぎ目の探索幅 (ms)",
   solaHelp:
     "つなぎ目が最もなめらかになる位置を探す幅 (SOLA)。そのぶん遅延が増えます。0 で探しません。変えるとエンジンを作り直します。",
+  liteMode: "軽量化モード",
+  liteModeOriginal: "オリジナル",
+  liteMode1: "軽量化モード 1",
+  liteMode2: "軽量化モード 2",
+  liteModeHelp:
+    "軽量化モード 1: 保留音声の生成を削減します。遅延は変わりませんが、CPU での変換が軽くなります。",
+  liteMode2Help:
+    "軽量化モード 2: 軽量化モード 1 に加え、特徴量抽出を軽量化します。GPU では逆効果のため、モード 1 にフォールバックします。",
+  liteMode2Pending:
+    "軽量化モード 2 の特徴抽出モデルを用意できるまでは、軽量化モード 1 と同じ動作になります。",
+  liteMode2FileMissing:
+    "軽量化モード 2 は使えません: --causal-hubert で指定した因果的 HuBERT のファイルが見つかりません。",
+  liteMode2Gpu:
+    "{backend} バックエンドでは、軽量化モード 2 は軽量化モード 1 と同じ動作になります (軽量化モード 2 は CPU バックエンド専用です)。",
+  liteMode2Model:
+    "このモデルは ContentVec 以外の特徴抽出モデルで学習されているため、軽量化モード 2 は軽量化モード 1 と同じ動作になります。",
+  crossfadeHelpLite1:
+    "軽量化モード 1 / 2 では、この長さだけ出力を保留し (遅延は変わりません)、つなぎは 10 ms で行います。",
   support: "支援する",
   linkNewTab: "{name} (新しいタブで開きます)",
   getSamples: "サンプルを取得",

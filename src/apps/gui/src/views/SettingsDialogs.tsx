@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BackendName, GpuRuntimeInfo, Precision } from "../api/types";
+import type { BackendName, GpuRuntimeInfo, LiteMode, Precision } from "../api/types";
 import { Dialog } from "../components/Dialog";
 import { Rows, Slider } from "../components/Slider";
 import { DeviceErrorNotice, DeviceSelect, ExclusiveCheck, useMonitorBlocked } from "./Controls";
@@ -250,6 +250,22 @@ export function AdvancedDialog(props: { onClose: () => void }) {
   const hint = !hintDismissed && g.backend !== info.recommended_backend;
   // この配布物に入っていないバックエンドは出さない (いま選ばれているものだけは、あれば出す)
   const shownBackends = info.backends.filter((b) => b.packaged !== false || b.name === g.backend);
+  // 軽量化モード 2: 因果的 HuBERT は選んだときにサーバが取得する。選べないのは、サーバの起動時に場所を明示した
+  // ファイルが無いときだけ。古いサーバ (info.lite2 が無い) では選択肢を出さない
+  const lite2 = info.lite2;
+  const lite2Selected = g.lite_mode === "lite2";
+  // 選んでいても、GPU バックエンド、因果的 HuBERT を用意できるまでの間、ContentVec 以外のモデルでは、軽量化モード 1 と
+  // 同じ動作になる
+  const lite2File = status?.shared_models?.causal_huberts?.find((f) => f.name === "lite2");
+  const lite2Note = !lite2Selected
+    ? null
+    : g.backend !== "cpu"
+      ? t("liteMode2Gpu", { backend: g.backend })
+      : status?.state === "running" && status.engine?.causal_hubert === false
+        ? t(lite2File && lite2File.state !== "ready" ? "liteMode2Pending" : "liteMode2Model")
+        : lite2File && lite2File.state !== "ready"
+          ? t("liteMode2Pending")
+          : null;
   return (
     <Dialog title={t("advancedSettings")} onClose={props.onClose}>
       {hint ? (
@@ -300,6 +316,36 @@ export function AdvancedDialog(props: { onClose: () => void }) {
           ))}
         </select>
       </label>
+      {g.lite_mode !== undefined ? (
+        <label className="field">
+          <span>{t("liteMode")}</span>
+          <select
+            value={g.lite_mode}
+            data-testid="lite-mode"
+            onChange={(e) => void actions.patch({ lite_mode: e.target.value as LiteMode })}
+          >
+            <option value="original">{t("liteModeOriginal")}</option>
+            <option value="lite1">{t("liteMode1")}</option>
+            {lite2 || lite2Selected ? (
+              <option value="lite2" disabled={!lite2?.available}>
+                {t("liteMode2")}
+              </option>
+            ) : null}
+          </select>
+          <span className="muted small">{t("liteModeHelp")}</span>
+          {lite2 || lite2Selected ? <span className="muted small">{t("liteMode2Help")}</span> : null}
+          {lite2 && !lite2.available ? (
+            <span className="muted small" data-testid="lite2-reason">
+              {t("liteMode2FileMissing")}
+            </span>
+          ) : null}
+          {lite2Note ? (
+            <span className="notice small" data-testid="lite2-note">
+              {lite2Note}
+            </span>
+          ) : null}
+        </label>
+      ) : null}
       <Rows>
         <Slider
           label={t("threads")}
@@ -311,7 +357,11 @@ export function AdvancedDialog(props: { onClose: () => void }) {
         />
         <Slider
           label={t("crossfadeLength")}
-          note={t("crossfadeHelp")}
+          note={
+            g.lite_mode !== "original"
+              ? `${t("crossfadeHelp")} ${t("crossfadeHelpLite1")}`
+              : t("crossfadeHelp")
+          }
           value={Math.round(g.crossfade_sec * 1000)}
           min={10}
           max={Math.max(200, Math.round(g.crossfade_sec * 1000))}
@@ -557,12 +607,16 @@ export function ServerInfoDialog(props: { onClose: () => void }) {
             <dt>{t("sharedModels")}</dt>
             <dd>
               {files.sources.map((s, i) => {
-                // hubert / rmvpe のほかに、ContentVec 以外の特徴抽出モデルが並ぶ (状態は embedders の中)
+                // hubert / rmvpe のほかに、ContentVec 以外の特徴抽出モデル (状態は embedders の中) と、因果的 HuBERT
+                // (causal_huberts の中) が並ぶ
                 const sm = status?.shared_models;
                 const state =
                   s.name === "hubert" || s.name === "rmvpe"
                     ? sm?.[s.name].state
-                    : sm?.embedders?.find((e) => e.name === s.name)?.state;
+                    : (
+                        sm?.embedders?.find((e) => e.name === s.name) ??
+                        sm?.causal_huberts?.find((e) => e.name === s.name)
+                      )?.state;
                 return (
                   <div key={s.name}>
                     {s.file}: {state ?? "—"} — {files.paths[i]}

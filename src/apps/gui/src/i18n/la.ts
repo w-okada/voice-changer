@@ -132,6 +132,8 @@ export const la: Dict = {
     "Conversio vocis duos fasciculos exemplarium communium requirit. Semel ex repositorio officiali RVC (licentia {license}) depromuntur et per SHA-256 comprobantur.",
   sharedEmbedder:
     "Exemplar electum exemplari notarum {name} institutum est. Semel ex repositorio Applio (licentia {license}) depromitur et per SHA-256 comprobatur.",
+  sharedCausal:
+    "Modus levis 2 proprio exemplari notarum utitur. Semel ex repositorio VCClient (licentia {license}) depromitur et per SHA-256 comprobatur.",
   sharedMissing: "Nondum depromptum",
   sharedDownloading: "Depromitur",
   sharedVerifying: "Comprobatur",
@@ -336,6 +338,23 @@ export const la: Dict = {
   solaRange: "Spatium iuncturae quaerendae (ms)",
   solaHelp:
     "Quam late machina iuncturam lenissimam quaerat (SOLA). Tantundem morae addit. 0 quaestionem tollit. Mutata machinam reficit.",
+  liteMode: "Modus levis",
+  liteModeOriginal: "Pristinus",
+  liteMode1: "Modus levis 1",
+  liteMode2: "Modus levis 2",
+  liteModeHelp:
+    "Modus levis 1: generationem soni retenti minuit. Mora non mutatur, sed conversio in CPU levior fit.",
+  liteMode2Help:
+    "Modus levis 2: praeter modum 1, extractionem notarum leviorem reddit. In GPU contrarium efficit, itaque ad modum 1 reditur.",
+  liteMode2Pending: "Donec exemplar notarum modi levis 2 paratum sit, idem facit ac modus levis 1.",
+  liteMode2FileMissing:
+    "Modus levis 2 non praesto est: fasciculus HuBERT causalis per --causal-hubert datus non invenitur.",
+  liteMode2Gpu:
+    "Cum machina computandi {backend} modus levis 2 idem facit ac modus levis 1 (machinae computandi CPU destinatur).",
+  liteMode2Model:
+    "Hoc exemplar alio exemplari notarum quam ContentVec institutum est; itaque modus levis 2 idem facit ac modus levis 1.",
+  crossfadeHelpLite1:
+    "In modis levibus 1 et 2 exitus per hanc longitudinem retinetur (mora non mutatur), iunctura ipsa 10 ms fit.",
   support: "Adiuvare",
   linkNewTab: "{name} (in nova scheda aperitur)",
   getSamples: "Specimina arcessere",

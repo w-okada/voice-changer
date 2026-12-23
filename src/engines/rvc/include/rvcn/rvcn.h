@@ -38,7 +38,7 @@ extern "C" {
 /* ABI version of this header; rvcn_abi_version() returns the one the library was built with.  It is raised by 1 with
  * every change after which existing callers no longer work as they are (see docs/core_api.md).  A binding compares
  * the two and refuses a library with a different version. */
-#define RVCN_ABI_VERSION 5
+#define RVCN_ABI_VERSION 7
 
 /* RVCN_ERR_UNSUPPORTED: the backend is not part of this build / cannot be loaded on this machine, or the operation
  * needs the stream to be created again (e.g. speaker change on a GPU backend). */
@@ -144,6 +144,20 @@ enum { RVCN_BACKEND_CPU = 0, RVCN_BACKEND_TENSORRT = 1, RVCN_BACKEND_DIRECTML = 
  *            DirectML not offered by the form in use: runs fp32 */
 enum { RVCN_PRECISION_DEFAULT = 0, RVCN_PRECISION_FP32 = 1, RVCN_PRECISION_FP16 = 2 };
 enum { RVCN_MIN_SAMPLE_RATE = 8000, RVCN_MAX_SAMPLE_RATE = 192000 };
+/* rvcn_stream_config.lite_mode: how the tail held back for the join (crossfade_sec + sola_sec) is used.
+ * ORIGINAL: all of it is audio: the crossfade is crossfade_sec long.
+ * 1       : the crossfade is 0.01 s; the rest of crossfade_sec is right context for the model only and is never
+ *           output.  The delay (latency_sec) is the same as ORIGINAL.  The CPU backend skips the part of the HiFi-GAN
+ *           decoder that only that unused audio needs (the audio that is used is bit-identical to computing all of
+ *           it); RefineGAN models and GPU backends compute everything and drop it.  With crossfade_sec = 0.01 this
+ *           is ORIGINAL.
+ * 2       : 1, and on the CPU backend HuBERT is replaced by a causal model (rvcn_stream_config.causal_hubert_path):
+ *           its features depend on past audio only, so each chunk computes just the frames the new audio completes
+ *           and reuses the earlier ones.  The features are not those of hubert_path: the causal model is distilled
+ *           from ContentVec on English and Japanese speech, and follows it less closely than the regular windowed HuBERT does.
+ *           Only for voice models trained with ContentVec.  GPU backends have no causal model and run mode 1
+ *           (rvcn_stream_info.causal_hubert tells which one runs). */
+enum { RVCN_LITE_MODE_ORIGINAL = 0, RVCN_LITE_MODE_1 = 1, RVCN_LITE_MODE_2 = 2 };
 
 typedef struct rvcn_stream rvcn_stream;
 
@@ -162,7 +176,8 @@ typedef struct rvcn_stream_config {
                               0 = the rate of the model (no conversion).  8000..192000. */
   double chunk_sec;        /* create.  Length of one conversion step; default 0.08.  0.01..2 */
   double context_sec;      /* create.  Audio kept to the left of the chunk as context for the model; default 0.4.  0..10 */
-  double crossfade_sec;    /* create.  Crossfade between consecutive chunks; default 0.05.  0.01..0.5, <= chunk_sec */
+  double crossfade_sec;    /* create.  Crossfade between consecutive chunks; default 0.05.  0.01..0.5, <= chunk_sec.
+                              With lite_mode 1 / 2: the length held back for the join; the crossfade itself is 0.01 */
   double sola_sec;         /* create.  Search range for the best join position (SOLA); default 0.01.  0..0.1, 0 = off */
   float pitch_shift;       /* live (rvcn_stream_set_pitch_shift).  Semitones, -48..48; no effect on models without F0 */
   int32_t speaker_id;      /* live on the CPU backend (rvcn_stream_set_speaker_id); create on GPU backends
@@ -191,6 +206,10 @@ typedef struct rvcn_stream_config {
   int32_t spin_us;         /* create.  pool workers busy-wait this long after a job before sleeping (<0: default) */
   uint64_t seed;           /* create.  noise seed (0: default); the same seed and input give the same output on the
                               CPU backend */
+  int32_t lite_mode;       /* create.  RVCN_LITE_MODE_* (default ORIGINAL) */
+  const char* causal_hubert_path; /* create.  Causal HuBERT file (made by tools/make_causal_hubert.py); required by
+                              lite_mode 2 on the CPU backend, which then does not read hubert_path (it must
+                              still be given).  Not used otherwise (may be NULL). */
 } rvcn_stream_config;
 
 typedef struct rvcn_stream_info {
@@ -218,6 +237,9 @@ typedef struct rvcn_stream_info {
   int64_t index_lists;
   int64_t index_bytes;       /* memory held by the index */
   double index_load_ms;      /* part of build_ms */
+  int32_t lite_mode;         /* as configured */
+  double join_crossfade_sec; /* length of the crossfade actually applied (crossfade_sec unless lite_mode shortens it) */
+  int32_t causal_hubert;     /* 1: the features come from the causal HuBERT (lite_mode 2 on the CPU backend) */
 } rvcn_stream_info;
 
 /* Sample counters since creation / the last reset.  Input counters are at in_sample_rate, output counters at

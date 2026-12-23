@@ -57,8 +57,12 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 ### `GET /api/v1/info`
 `{"name", "version", "api": "v1", "os": "linux"|"windows"|"macos", "arch": "x86_64"|"aarch64", "default_backend": "cpu"|"metal",
 "recommended_backend": "...", "priority": {"process": "normal"|"high", "process_mode": "auto"|"normal"|"high", "conversion_thread": "..."}, "backends": [{"name": "cpu"|"tensorrt"|"directml"|"metal", "available": bool, "packaged": bool (この配布物に入っているか。false は画面の選択肢に出さない), "reason": "使えない理由"}],
-"device_rate": 48000, "shared_models": {"hubert": bool, "rmvpe": bool}, "max_upload_bytes": N, "max_index_bytes": N, "max_icon_bytes": N,
+"device_rate": 48000, "shared_models": {"hubert": bool, "rmvpe": bool}, "lite2": {"available": bool, "reason": "file_not_found"|null, "message": "..."|null}, "max_upload_bytes": N, "max_index_bytes": N, "max_icon_bytes": N,
 "path_import": bool, "capabilities": {"index": bool, "protect": bool, "icon": true, "exclusive_mode": bool}, "defaults": {"model": ModelSettings, "global": GlobalSettings}}`
+
+`lite2` は、軽量化モード 2 (`lite_mode` = `"lite2"`) を選べるか。因果的 HuBERT は選んだときに自動で
+取得するので、選べないのは、場所を明示した (`--causal-hubert`) のにファイルが無いときだけ
+(`reason` は `"file_not_found"`、`message` はその説明文 (英語))。取得の状態は `status.shared_models.causal_huberts`。
 
 `default_backend` は設定の初期値 (macOS は `metal`、ほかは `cpu`)。macOS では `cpu` の `packaged` が false で、画面の選択肢には出ない (API からは指定できる)。`recommended_backend` は、その計算機で使えるものの中から
 サーバが勧める値 (Windows: `directml`、macOS: `metal`、Linux: `tensorrt`、使えなければ `cpu`)。UI は初回にこれを設定するとよい。
@@ -173,10 +177,11 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 | `backend` | "cpu" | `info.backends` で `available` のもの | rebuild |
 | `precision` | "default" | "default" / "fp32" / "fp16" | rebuild |
 | `f0_mode` | "rolling" | "rolling" / "full" | rebuild |
-| `threads` | 4 | 1〜64 (CPU バックエンド) | rebuild |
+| `threads` | 4 | 1〜64 (CPU バックエンド。GPU バックエンドでは Metal の RMVPE だけが使う) | rebuild |
 | `cpu_affinity` | [] | スレッドを固定する論理 CPU の並び (空: 固定しない) | rebuild |
 | `gpu_device` | null | GPU の番号 | rebuild |
-| `crossfade_sec` | 0.05 | 0.01〜0.50 (`chunk_sec` より長ければ `chunk_sec` に丸める) | rebuild |
+| `lite_mode` | "original" | "original" / "lite1" / "lite2" (軽量化モード。下記) | rebuild |
+| `crossfade_sec` | 0.05 | 0.01〜0.50 (`chunk_sec` より長ければ `chunk_sec` に丸める)。`lite_mode` が "lite1" / "lite2" のときは、つなぎのために出力を保留する長さ | rebuild |
 | `sola_sec` | 0.01 | 0〜0.10 | rebuild |
 | `input_gain_db`, `output_gain_db` | 0 | −60〜24 | immediate |
 | `monitor_gain_db` | 0 | −60〜24。モニタ出力の音量 (出力ゲインとは独立) | immediate |
@@ -184,6 +189,29 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 | `passthrough` | false | 変換せず素通し | immediate |
 | `prevent_sleep` | true | 変換が動いている間 (開始〜停止)、システムのアイドルスリープを抑止する | immediate |
 | `gpu_cache_max_gb` | 4.0 | GPU バックエンドのキャッシュ (TensorRT のプランなど) の上限 (GB、0〜1024)。超えたら、使用中でないものを最後に使った時刻の古い順に消す。0 は使用中のものだけ残す | immediate |
+
+**軽量化モード (`lite_mode`)**: エンジンは、チャンクをなめらかにつなぐために、変換した音の末尾 `crossfade_sec + sola_sec` を
+出力せずに保留する (この長さがエンジンの遅延になる)。保留した部分は、モデルが右側の文脈を見るための待ちにもなっている。
+
+- `"original"`: 保留した部分をすべて音として使い、`crossfade_sec` の長さでクロスフェードする。
+- `"lite1"` (軽量化モード 1): クロスフェードを 10 ms で行い、`crossfade_sec` の残り (`crossfade_sec` − 10 ms) は右側の文脈としてだけ使う
+  (音としては使わない)。保留する長さは変わらないので、**遅延は `"original"` と同じ**。CPU バックエンドでは、使わない音のためだけの
+  計算 (HiFi-GAN デコーダの一部) を省くので、変換が軽くなる (使う部分の音は、省かずに計算した場合と同じ)。RefineGAN のモデルと
+  GPU バックエンドでは、つなぎ方は同じになるが計算は減らない。`crossfade_sec` が 0.01 のときは `"original"` と同じ動作。
+- `"lite2"` (軽量化モード 2): 軽量化モード 1 に加えて、HuBERT を因果的 HuBERT に置き換える。因果的 HuBERT の特徴は
+  過去の音だけで決まるので、チャンクごとに新しい分だけを計算し、前のチャンクで計算した分は使い回す (HuBERT の計算が軽くなる)。遅延は変わらない。
+  - 因果的 HuBERT のファイルが要る。選んだときに自動で取得する (下の「共用モデル (HuBERT / RMVPE) の自動取得」)。
+    **取得できるまでは、軽量化モード 1 と同じ動作で動く** (`PATCH` も `POST /start` も断らない)。取得が終わると、動作中でも
+    エンジンを作り直して因果的 HuBERT に切り替える。取得に失敗したときは `status.shared_models.causal_huberts` に理由が出て、
+    軽量化モード 1 と同じ動作のまま動く。
+  - `--causal-hubert PATH` で場所を明示したときは、そのファイルを使う (取得しない)。その場所にファイルが無ければ選べない
+    (`PATCH` は 422 `unsupported`。`GET /api/v1/info` の `lite2` で分かる)。`"lite2"` で保存されている設定は、その状態で起動すると
+    `"lite1"` になる (ログに警告を出す)。
+  - CPU バックエンド専用。GPU バックエンド (TensorRT / DirectML / Metal) では、軽量化モード 1 と同じ動作。
+  - ContentVec で学習された声のモデルだけ。ほかの特徴抽出モデル (中国語・日本語・韓国語の HuBERT、SPIN、SPIN v2) のモデルでは
+    軽量化モード 1 と同じ動作。
+  - 因果的 HuBERT は、ContentVec から英語と日本語の音声で蒸留したモデル。特徴は通常の HuBERT のものとは少し違うので、音が変わる。
+  - 実際に因果的 HuBERT で動いているかは `status.engine.causal_hubert` で分かる。
 
 **再起動後**: 最後に選択したモデル (とその設定)・全体設定・経路が復元される。変換は自動では始まらない (`state` は `stopped`。開始状態は保存しない)。
 
@@ -278,6 +306,17 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
   `sources` と `paths` には、HuBERT、RMVPE に続けてこの 5 つが入る。`--shared-models-url URL` を付けたときは `URL/embedders/<name>.bin`。
   そのモデルでの `POST /start` は、対応するファイルが `ready` になるまで 409 `conflict` (hubert_base.pt は要らない)。
   ほかのモデルの開始は、この取得の途中でも断らない。
+- **因果的 HuBERT** (軽量化モード 2 の特徴抽出モデル): `status.shared_models.causal_huberts` =
+  `[{"name", "state", "bytes", "total", "error"}]` (`name` は `"lite2"`)。
+  `<data-dir>/shared/causal_hubert/contentvec_causal_2a.pt` (約 184 MB) に置く。
+  **起動時には取得しない**。CPU バックエンドで、ContentVec のモデル (またはモデル未選択) のまま、軽量化モード 2 を選んだとき
+  (と、選ばれた状態で起動したとき) に取得を始める (`--no-auto-download` のときは `POST /shared-models/download` で
+  取得する)。GPU バックエンドでは使わないので取得しない。
+  取得元は VCClient のモデルの Hugging Face リポジトリ `wok000/vcclient_model` の、リビジョンを固定した URL
+  (`v3/causal_hubert/`。ライセンス表記 MIT。SHA-256 を照合する)。`sources` と `paths` には、特徴抽出モデルに続けてこれが入る。
+  `--shared-models-url URL` を付けたときは `URL/causal_hubert/<ファイル名>`。
+  **`POST /start` は断らない**: `ready` になるまでは軽量化モード 1 と同じ動作で動き、`ready` になるとエンジンを作り直す。
+  `--causal-hubert` で場所を明示したファイルは、取得も照合もしない (あれば `ready`、無ければ `missing`)。
 - 途中で切れたら `<名前>.part` を残して続きから取る (HTTP Range。最大 6 回、間隔 1〜16 秒。進んでいる間は数え直す)。
   空き容量が足りなければ始めない。同じ置き場を使う別のプロセスとはロックファイルで順番に取る。
 - **外部への通信はこの取得だけ**。送るのは通常の HTTPS の GET で、User-Agent は `vcclient/<版>`。利用者や機器の情報は送らない。
@@ -375,7 +414,7 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
 | `model_settings` | 各モデルの `meta.json` の `settings` を既定値に書き直す (モデル・index・アイコン・名前は残す) |
 | `models` | `models/<id>/` の `model.pth` / `model.index` / `icon` / `meta.json` と、空になったフォルダ。選択も外れる |
 | `cache` | GPU キャッシュ (命名規則に合うファイルと索引。使用中のものも、止めてから消す) |
-| `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と `shared/embedders/` の特徴抽出モデル、その `.sha256` / `.part`、`.download.lock`。**消したあと、その場では取得し直さない** (次回の起動時か `POST /shared-models/download` で。約 370 MB)。`--hubert` / `--rmvpe` で場所を明示したファイルは対象外 |
+| `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt`、`shared/embedders/` の特徴抽出モデル、`shared/causal_hubert/` の因果的 HuBERT と、その `.sha256` / `.part`、`.download.lock`。**消したあと、その場では取得し直さない** (次回の起動時か `POST /shared-models/download` で。約 370 MB)。`--hubert` / `--rmvpe` で場所を明示したファイルは対象外 |
 | `gpu_runtime` | `runtime/tensorrt/` の GPU 用ライブラリ (`lib*.so*`)、許諾の文書、取り出しの印と、`tmp/gpu-runtime/` の取得途中の wheel。読み込み済みのライブラリは、サーバを終えるまで使われ続ける (次回の起動からは無い状態になる) |
 | `tls` | `tls/` の `cert.pem` / `key.pem` / `info.txt`。動作中の証明書は差し替えない (次回の起動時に作り直され、ブラウザの警告の許可をやり直すことになる) |
 | `logs` | ログ置き場の `vcclient-server.log` と古い世代 (`.log.1` …)。消したあと、新しいファイルに書き続ける |
@@ -411,7 +450,7 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
   "revision": 123,
   "model": "<id>" | null,
   "engine": {"model", "backend", "description", "sample_rate", "in_sample_rate", "out_sample_rate", "has_f0", "n_speakers",
-             "build_ms", "latency_sec", "resample_delay_sec", "chunk_sec",
+             "build_ms", "latency_sec", "resample_delay_sec", "chunk_sec", "causal_hubert",
              "index": {"vectors", "lists", "memory_bytes", "load_ms", "queries_per_block"} | null} | null,
   "route": Route,
   "input_device": "<開いているデバイス>" | null, "output_device": ... ,
@@ -424,7 +463,8 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
   "last_error": "<最後のエラー>" | null,
   "process_priority": "normal" | "high", "process_priority_warning": "<変えられなかった理由>" | null,
   "sleep_inhibited": bool, "sleep_inhibit_warning": "<抑止を取れなかった理由>" | null,
-  "shared_models": {"hubert": SharedFile, "rmvpe": SharedFile, "embedders": [{"name", ...SharedFile}]},
+  "shared_models": {"hubert": SharedFile, "rmvpe": SharedFile, "embedders": [{"name", ...SharedFile}],
+                    "causal_huberts": [{"name", ...SharedFile}]},
   "gpu_runtime": GpuRuntime | null,
   "monitor_device": "<開いているモニタ出力>" | null, "monitor_warning": "<モニタを開けなかった / 止まった理由>" | null,
   "input_exclusive": ExclusiveInfo | null, "output_exclusive": ExclusiveInfo | null
@@ -464,6 +504,7 @@ Linux = logind の抑止ロック (`idle`、`block`。`systemd-inhibit` を子�
 (経路がデバイスならデバイスのレート、ws ならクライアントのレート。周波数変換はエンジン = コア API の中)。
 `engine.latency_sec` はエンジンが加える遅延 (秒) = クロスフェード + SOLA + 周波数変換の遅延 (`resample_delay_sec`。入力側 + 出力側。
 48 kHz 入出力・40 kHz モデルで 0.0028)。`perf.resample_ms_last` は直近ブロックでの周波数変換の時間 (`proc_ms` に含まれる)。
+`engine.causal_hubert` は、特徴を因果的 HuBERT で計算しているか (`lite_mode` が `"lite2"` で、バックエンドが CPU、ContentVec のモデル、かつ因果的 HuBERT のファイルが使える状態のときだけ true)。
 `engine.index` はこのエンジンが読み込んでいる index (読み込んでいなければ null。モデルに index があっても、GPU バックエンドで `index_ratio` が
 0 の間は読み込まない): `memory_bytes` は保持しているメモリ、`load_ms` は読み込み時間 (`build_ms` に含まれる)、`queries_per_block` は 1 ブロックの
 検索数。`perf.index_ms_last` は直近ブロックでの検索 + 混合の時間 (`proc_ms` に含まれる。検索しなかったブロックは 0)。

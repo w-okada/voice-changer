@@ -26,6 +26,14 @@ export interface ModelSettings {
   protect: number;
 }
 
+export type LiteMode = "original" | "lite1" | "lite2";
+/** 軽量化モード 2 を選べるか。選べないのは、サーバの起動時に場所を明示した因果的 HuBERT のファイルが無いときだけ。 */
+export type LiteModeStatus = {
+  available: boolean;
+  reason: "file_not_found" | null;
+  message: string | null;
+};
+
 export interface GlobalSettings {
   backend: BackendName;
   precision: Precision;
@@ -33,6 +41,8 @@ export interface GlobalSettings {
   threads: number;
   cpu_affinity: number[];
   gpu_device: number | null;
+  /** 軽量化モード。古いサーバには無い (無ければ "original" として扱う)。 */
+  lite_mode?: LiteMode;
   crossfade_sec: number;
   sola_sec: number;
   input_gain_db: number;
@@ -119,6 +129,8 @@ export interface EngineStatus {
   latency_sec: number;
   resample_delay_sec: number;
   chunk_sec: number;
+  /** 特徴を因果的 HuBERT で計算しているか (軽量化モード 2 + CPU バックエンド + ContentVec のモデル)。古いサーバには無い。 */
+  causal_hubert?: boolean;
   index: {
     vectors: number;
     lists: number;
@@ -176,13 +188,15 @@ export interface SharedModelsStatus {
   rmvpe: SharedFile;
   /** ContentVec 以外の特徴抽出モデル (使う声のモデルがあるときにだけ取得する)。古いサーバには無い。 */
   embedders?: (SharedFile & { name: string })[];
+  /** 因果的 HuBERT (軽量化モード 2 が選ばれたときにだけ取得する)。name は軽量化モードの名前。古いサーバには無い。 */
+  causal_huberts?: (SharedFile & { name: string })[];
 }
 
 /** 共用モデルの置き場と取得元 (`GET /shared-models`、`info.shared_model_files`)。 */
 export interface SharedModelFiles {
   status: SharedModelsStatus;
   auto_download: boolean;
-  /** 実際に使う場所 (`sources` と同じ順: hubert、rmvpe、特徴抽出モデル)。手で置く場合はここに置く。 */
+  /** 実際に使う場所 (`sources` と同じ順: hubert、rmvpe、特徴抽出モデル、因果的 HuBERT)。手で置く場合はここに置く。 */
   paths: string[];
   sources: { name: string; file: string; url: string; bytes: number; sha256: string; license: string }[];
   repository: string;
@@ -292,6 +306,8 @@ export interface Info {
   shared_model_files: SharedModelFiles;
   device_rate: number;
   shared_models: { hubert: boolean; rmvpe: boolean };
+  /** 軽量化モード 2 を選べるか (選べないのは、場所を明示した因果的 HuBERT のファイルが無いときだけ) と、選べない理由。古いサーバには無い。 */
+  lite2?: LiteModeStatus;
   max_upload_bytes: number;
   max_index_bytes: number;
   max_icon_bytes: number;

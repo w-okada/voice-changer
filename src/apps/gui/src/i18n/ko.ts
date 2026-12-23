@@ -132,6 +132,8 @@ export const ko: Dict = {
     "음성 변환에는 공용 모델 파일 2개가 필요합니다. RVC 공식 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
   sharedEmbedder:
     "선택한 모델은 특징 추출 모델 {name}(으)로 학습되었습니다. Applio 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
+  sharedCausal:
+    "경량 모드 2는 전용 특징 추출 모델을 사용합니다. VCClient 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
   sharedMissing: "내려받지 않음",
   sharedDownloading: "다운로드 중",
   sharedVerifying: "검증 중",
@@ -330,6 +332,23 @@ export const ko: Dict = {
   solaRange: "이음매 탐색 범위 (ms)",
   solaHelp:
     "가장 매끄러운 이음 위치를 찾는 범위(SOLA)입니다. 그만큼 지연이 늘어납니다. 0이면 찾지 않습니다. 변경하면 엔진을 다시 만듭니다.",
+  liteMode: "경량 모드",
+  liteModeOriginal: "원본",
+  liteMode1: "경량 모드 1",
+  liteMode2: "경량 모드 2",
+  liteModeHelp:
+    "경량 모드 1: 보류 음성의 생성을 줄입니다. 지연은 변하지 않지만 CPU에서의 변환이 가벼워집니다.",
+  liteMode2Help:
+    "경량 모드 2: 경량 모드 1에 더해 특징 추출을 가볍게 합니다. GPU에서는 역효과이므로 모드 1로 대체됩니다.",
+  liteMode2Pending: "경량 모드 2의 특징 추출 모델이 준비될 때까지는 경량 모드 1과 같게 동작합니다.",
+  liteMode2FileMissing:
+    "경량 모드 2를 쓸 수 없습니다: --causal-hubert로 지정한 인과적 HuBERT 파일을 찾을 수 없습니다.",
+  liteMode2Gpu:
+    "{backend} 백엔드에서는 경량 모드 2가 경량 모드 1과 같게 동작합니다 (경량 모드 2는 CPU 백엔드 전용입니다).",
+  liteMode2Model:
+    "이 모델은 ContentVec이 아닌 특징 추출 모델로 학습되었으므로, 경량 모드 2가 경량 모드 1과 같게 동작합니다.",
+  crossfadeHelpLite1:
+    "경량 모드 1 / 2에서는 이 길이만큼 출력을 보류하고 (지연은 변하지 않습니다) 이음은 10 ms로 합니다.",
   support: "후원하기",
   linkNewTab: "{name} (새 탭에서 열림)",
   getSamples: "샘플 받기",

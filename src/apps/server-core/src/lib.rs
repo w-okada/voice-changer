@@ -31,8 +31,8 @@ pub mod shared;
 pub mod wasapi_exclusive;
 
 pub use crate::service::{
-    BuildStatus, EngineIndexStatus, EngineStatus, InputKind, ModelPatch, OutputKind, PerfStatus,
-    Route, ServerCore, ServerCoreOptions, State, Status,
+    BuildStatus, EngineIndexStatus, EngineStatus, InputKind, Lite2Status, ModelPatch, OutputKind,
+    PerfStatus, Route, ServerCore, ServerCoreOptions, State, Status,
 };
 pub use error::{ServerCoreError, ServerCoreResult};
 pub use gpu_runtime::{GpuRuntimeState, GpuRuntimeStatus};

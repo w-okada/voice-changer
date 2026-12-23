@@ -2,8 +2,9 @@
 //!
 //! - 起動時に取得するのは [`hubert_spec`] と [`rmvpe_spec`] の 2 つだけ (RVC 公式の Hugging Face リポジトリ。リビジョン固定)。
 //! - ContentVec 以外の特徴抽出モデル ([`embedder_specs`]) は、それで学習された声のモデルを使うときにだけ取得する。
-//!   URL・サイズ・SHA-256 を定数で持ち、**取得後に必ず SHA-256 を照合する** (取得元を差し替えても照合する。外す手段は無い)。
-//! - `--hubert` / `--rmvpe` で場所を明示したファイルは、そのまま使う (取得も照合もしない)。
+//! - 因果的 HuBERT ([`causal_hubert_specs`]) は、軽量化モード 2 が選ばれたときにだけ取得する。
+//! - どれも URL・サイズ・SHA-256 を定数で持ち、**取得後に必ず SHA-256 を照合する** (取得元を差し替えても照合する。外す手段は無い)。
+//! - `--hubert` / `--rmvpe` / `--causal-hubert` で場所を明示したファイルは、そのまま使う (取得も照合もしない)。
 //! - 一時ファイル (`<名前>.part`) に書き、切れたら HTTP Range で続きから取る。照合が通ってから rename する。
 //! - HTTPS のみ。リダイレクトは自分でたどり、行き先も HTTPS だけを受ける。証明書は OS の証明書ストアで検証する
 //!   (企業のプロキシが差し替える証明書も、OS に登録されていれば通る)。プロキシは環境変数 (HTTPS_PROXY など) に従う。
@@ -131,6 +132,34 @@ pub fn embedder_dir(data_dir: &Path) -> PathBuf {
     data_dir.join("shared").join("embedders")
 }
 
+/// 因果的 HuBERT (軽量化モード 2 の特徴抽出モデル) の配布元: VCClient のモデルの Hugging Face リポジトリ (リビジョン固定)。
+/// ContentVec から蒸留したもので、ライセンスは ContentVec と同じ MIT。
+pub const CAUSAL_HUBERT_REPOSITORY: &str = "https://huggingface.co/wok000/vcclient_model";
+pub const CAUSAL_HUBERT_REVISION: &str = "4564dfbfe38435c42802b5bfe87ee71b80ac18a1";
+
+/// 因果的 HuBERT。`name` は、それを使う軽量化モードの名前 (`lite_mode` の値)。
+pub fn causal_hubert_specs() -> Vec<SharedSpec> {
+    let spec = |name, file, bytes, sha256: &str| SharedSpec {
+        name,
+        file,
+        url: format!("{CAUSAL_HUBERT_REPOSITORY}/resolve/{CAUSAL_HUBERT_REVISION}/v3/{file}"),
+        bytes,
+        sha256: sha256.into(),
+        license: "MIT",
+    };
+    vec![spec(
+        "lite2",
+        "causal_hubert/contentvec_causal_2a.pt",
+        184_167_150,
+        "2826e9baee37108e9ef7b96b5e2966d38e325c8caab2c31d04f0bbc531733663",
+    )]
+}
+
+/// 因果的 HuBERT の置き場 (`<data-dir>/shared/causal_hubert`)。
+pub fn causal_hubert_dir(data_dir: &Path) -> PathBuf {
+    data_dir.join("shared").join("causal_hubert")
+}
+
 /// 共用モデルの扱いの指定。
 #[derive(Clone, Debug, Default)]
 pub struct SharedOptions {
@@ -145,6 +174,11 @@ pub struct SharedOptions {
     /// ContentVec 以外の特徴抽出モデルの置き場 (`<ここ>/<名前>.bin`)。None なら扱わない。
     /// 取得元を差し替えているときは `<base_url>/embedders/<名前>.bin` を取りに行く。
     pub embedder_dir: Option<PathBuf>,
+    /// 因果的 HuBERT の置き場 (`<ここ>/contentvec_causal_2a.pt`)。None なら扱わない。
+    /// 取得元を差し替えているときは `<base_url>/causal_hubert/<ファイル名>` を取りに行く。
+    pub causal_hubert_dir: Option<PathBuf>,
+    /// 場所を明示した因果的 HuBERT (`--causal-hubert`)。明示したファイルは取得も照合もしない。
+    pub causal_hubert_explicit: Option<PathBuf>,
     /// サンプルモデルの取得元の差し替え (`<url>/<配布元でのパス>`)。SHA-256 は同じものを照合する。
     pub sample_base_url: Option<String>,
     /// GPU 用ライブラリ (NVIDIA の wheel) の取得元の差し替え (`<url>/<wheel のファイル名>`)。SHA-256 は同じものを照合する。
@@ -161,6 +195,9 @@ pub struct SharedOptions {
     /// テスト用: ContentVec 以外の特徴抽出モデルの定義を差し替える。
     #[doc(hidden)]
     pub test_embedder_specs: Option<Vec<SharedSpec>>,
+    /// テスト用: 因果的 HuBERT の定義を差し替える。
+    #[doc(hidden)]
+    pub test_causal_hubert_specs: Option<Vec<SharedSpec>>,
     /// テスト用: http:// の取得元を許す (テスト内のローカルサーバ)。通常は HTTPS だけ。
     #[doc(hidden)]
     pub test_allow_http: bool,
@@ -203,18 +240,37 @@ pub struct EmbedderStatus {
     pub file: SharedFileStatus,
 }
 
+/// 因果的 HuBERT の 1 つ分。
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct CausalHubertStatus {
+    /// それを使う軽量化モードの名前 ("lite2")。
+    pub name: &'static str,
+    #[serde(flatten)]
+    pub file: SharedFileStatus,
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct SharedStatus {
     pub hubert: SharedFileStatus,
     pub rmvpe: SharedFileStatus,
     /// ContentVec 以外の特徴抽出モデル (使う声のモデルがあるときにだけ取得する)。
     pub embedders: Vec<EmbedderStatus>,
+    /// 因果的 HuBERT (それを使う軽量化モードが選ばれたときにだけ取得する)。
+    pub causal_huberts: Vec<CausalHubertStatus>,
 }
 
 impl SharedStatus {
     /// ContentVec 以外の特徴抽出モデルの状態 (知らない名前は None)。
     pub fn embedder(&self, name: &str) -> Option<&SharedFileStatus> {
         self.embedders
+            .iter()
+            .find(|e| e.name == name)
+            .map(|e| &e.file)
+    }
+
+    /// 因果的 HuBERT の状態 (`name` は軽量化モードの名前。知らない名前は None)。
+    pub fn causal_hubert(&self, name: &str) -> Option<&SharedFileStatus> {
+        self.causal_huberts
             .iter()
             .find(|e| e.name == name)
             .map(|e| &e.file)
@@ -232,12 +288,14 @@ struct Item {
     spec: SharedSpec,
     path: PathBuf,
     explicit: bool,
-    /// 頼まれたときにだけ取得する (ContentVec 以外の特徴抽出モデル)。
+    /// 頼まれたときにだけ取得する (ContentVec 以外の特徴抽出モデル、因果的 HuBERT)。
     optional: bool,
 }
 
 struct Inner {
     items: Vec<Item>,
+    /// items のうち、ContentVec 以外の特徴抽出モデルの数 (items[2..] の先頭に並ぶ。そのあとが因果的 HuBERT)。
+    embedders: usize,
     /// 項目ごと: 取得を頼まれたか (optional な項目だけが見る)。
     wanted: Vec<AtomicBool>,
     opts: SharedOptions,
@@ -352,6 +410,26 @@ impl SharedModels {
                 });
             }
         }
+        let embedders = items.len() - 2;
+        if let Some(dir) = &opts.causal_hubert_dir {
+            let specs = opts
+                .test_causal_hubert_specs
+                .clone()
+                .unwrap_or_else(causal_hubert_specs);
+            for mut spec in specs {
+                if let Some(base) = &opts.base_url {
+                    spec.url = format!("{}/{}", base.trim_end_matches('/'), spec.file);
+                }
+                let explicit = opts.causal_hubert_explicit.clone();
+                let name = Path::new(spec.file).file_name().unwrap_or_default();
+                items.push(Item {
+                    path: explicit.clone().unwrap_or_else(|| dir.join(name)),
+                    spec,
+                    explicit: explicit.is_some(),
+                    optional: true,
+                });
+            }
+        }
         // 起動時の状態: 明示したファイルは「あるか無いか」だけ。既定の場所のファイルは、照合済みの印があれば ready
         let initial = |item: &Item| {
             let size = std::fs::metadata(&item.path).map(|m| m.len()).unwrap_or(0);
@@ -370,9 +448,16 @@ impl SharedModels {
         let status = SharedStatus {
             hubert: initial(&items[0]),
             rmvpe: initial(&items[1]),
-            embedders: items[2..]
+            embedders: items[2..2 + embedders]
                 .iter()
                 .map(|i| EmbedderStatus {
+                    name: i.spec.name,
+                    file: initial(i),
+                })
+                .collect(),
+            causal_huberts: items[2 + embedders..]
+                .iter()
+                .map(|i| CausalHubertStatus {
                     name: i.spec.name,
                     file: initial(i),
                 })
@@ -387,6 +472,7 @@ impl SharedModels {
         let inner = Arc::new(Inner {
             wanted: items.iter().map(|_| AtomicBool::new(false)).collect(),
             items,
+            embedders,
             status: Mutex::new(status),
             notify,
             stop: AtomicBool::new(false),
@@ -469,17 +555,32 @@ impl SharedModels {
     /// 自動取得が有効なら取得を始める。無効なら「必要」という印だけ付け、`request_download` で取得する。
     /// 知らない名前なら false。
     pub fn want_embedder(&self, name: &str) -> bool {
-        let Some(index) = self
-            .inner
-            .items
-            .iter()
-            .position(|i| i.optional && i.spec.name == name)
-        else {
+        self.want(self.embedder_index(name))
+    }
+
+    /// 因果的 HuBERT を使えるようにする (それを使う軽量化モードが選ばれたときに呼ぶ。`name` は軽量化モードの名前)。
+    /// 扱いは [`want_embedder`](Self::want_embedder) と同じ。場所を明示したファイルには何もしない。
+    pub fn want_causal_hubert(&self, name: &str) -> bool {
+        self.want(self.causal_hubert_index(name))
+    }
+
+    fn embedder_index(&self, name: &str) -> Option<usize> {
+        let n = self.inner.embedders;
+        (2..2 + n).find(|&i| self.inner.items[i].spec.name == name)
+    }
+
+    fn causal_hubert_index(&self, name: &str) -> Option<usize> {
+        let first = 2 + self.inner.embedders;
+        (first..self.inner.items.len()).find(|&i| self.inner.items[i].spec.name == name)
+    }
+
+    fn want(&self, index: Option<usize>) -> bool {
+        let Some(index) = index else {
             return false;
         };
         let first = !self.inner.wanted[index].swap(true, Ordering::AcqRel);
         let ready = self.inner.status.lock().unwrap().file(index).state == SharedState::Ready;
-        if first && !ready {
+        if first && !ready && !self.inner.items[index].explicit {
             *self.inner.kick.lock().unwrap() = true;
             self.inner.kick_cv.notify_all();
         }
@@ -488,11 +589,14 @@ impl SharedModels {
 
     /// ContentVec 以外の特徴抽出モデルの置き場 (知らない名前は None)。
     pub fn embedder_path(&self, name: &str) -> Option<PathBuf> {
-        self.inner
-            .items
-            .iter()
-            .find(|i| i.optional && i.spec.name == name)
-            .map(|i| i.path.clone())
+        self.embedder_index(name)
+            .map(|i| self.inner.items[i].path.clone())
+    }
+
+    /// 因果的 HuBERT の置き場 (`name` は軽量化モードの名前。知らない名前は None)。
+    pub fn causal_hubert_path(&self, name: &str) -> Option<PathBuf> {
+        self.causal_hubert_index(name)
+            .map(|i| self.inner.items[i].path.clone())
     }
 
     /// 不足しているものの取得を (もう一度) 試す。自動取得が無効でも、利用者が明示して呼んだときは取得する。
@@ -525,10 +629,12 @@ impl Inner {
     fn set(&self, index: usize, f: impl FnOnce(&mut SharedFileStatus)) {
         let snapshot = {
             let mut s = self.status.lock().unwrap();
+            let embedders = s.embedders.len();
             f(match index {
                 0 => &mut s.hubert,
                 1 => &mut s.rmvpe,
-                n => &mut s.embedders[n - 2].file,
+                n if n - 2 < embedders => &mut s.embedders[n - 2].file,
+                n => &mut s.causal_huberts[n - 2 - embedders].file,
             });
             s.clone()
         };
@@ -925,7 +1031,8 @@ impl SharedStatus {
         match index {
             0 => &self.hubert,
             1 => &self.rmvpe,
-            n => &self.embedders[n - 2].file,
+            n if n - 2 < self.embedders.len() => &self.embedders[n - 2].file,
+            n => &self.causal_huberts[n - 2 - self.embedders.len()].file,
         }
     }
 }

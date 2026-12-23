@@ -21,6 +21,7 @@ RVC v2 の声質変換を、PyTorch や ONNX Runtime を使わずに実行する
 |---|---|
 | 声のモデル (`.pth`) | RVC **v2**。F0 あり / F0 なし、32 / 40 / 48 kHz (種類はファイルから読む)。v1 は読み込み時にエラーにする。デコーダは公式の NSF-HiFiGAN のほか、Applio の RefineGAN (`.pth` の `vocoder` が `RefineGAN`。24 / 32 kHz、F0 あり) を読む (全バックエンド。GPU バックエンドでは、生成器の中で足す雑音を CPU で作って入力として渡す) |
 | HuBERT base の重み | 12 層目の 768 次元の出力を使う。fairseq 形式 (`hubert_base.pt` = ContentVec) と、transformers 形式 (`pytorch_model.bin`) を読む。ネットワークは HuBERT base で固定なので、同じ形で重みだけが違うもの (各言語の HuBERT base、SPIN) も使える。声のモデルが学習に使ったものを渡すこと (`rvcn_probe_model` が種類を返す) |
+| 因果的 HuBERT の重み (任意) | 軽量化モード 2 でだけ使う。ContentVec を、過去の音だけを見る形に蒸留したもの (蒸留に使った音声は英語と日本語)。`tools/make_causal_hubert.py` が書く形式 (PyTorch の state dict、fp16) を読む。ContentVec で学習された声のモデル用 |
 | `rmvpe.pt` | RMVPE (F0 の推定)。F0 ありのモデルでだけ必要 |
 | 特徴 index (`.index`、任意) | faiss の IVF Flat 形式、768 次元 (RVC の学習が書く `added_*.index`)。faiss を使わずに読む。ほかの形式はエラーにする |
 
@@ -31,7 +32,7 @@ RVC v2 の声質変換を、PyTorch や ONNX Runtime を使わずに実行する
 | 場所 | 内容 |
 |---|---|
 | `include/rvcn/rvcn.h` | **公開 API** (C)。前半が窓単位の低レベル API、後半がコア API (`rvcn_stream_*`) |
-| `include/rvcn/*.hpp` | エンジン本体 (ヘッダ主体)。`pth.hpp` チェックポイントの読み込み、`hubert.hpp` / `rmvpe.hpp` / `model.hpp` 各段、`index.hpp` index 検索、`pipeline.hpp` CPU のパイプライン、`resample.hpp` 周波数変換、`core.hpp` / `nn.hpp` / `conv.hpp` / `simd.hpp` 共通の部品、`file_id.hpp` モデルファイルの指紋 |
+| `include/rvcn/*.hpp` | エンジン本体 (ヘッダ主体)。`pth.hpp` チェックポイントの読み込み、`hubert.hpp` / `causal_hubert.hpp` (軽量化モード 2 の因果的 HuBERT) / `rmvpe.hpp` / `model.hpp` 各段、`index.hpp` index 検索、`pipeline.hpp` CPU のパイプライン、`resample.hpp` 周波数変換、`core.hpp` / `nn.hpp` / `conv.hpp` / `simd.hpp` 共通の部品、`file_id.hpp` モデルファイルの指紋 |
 | `include/rvcn/backend_iface.h` | C API とバックエンドの間の内部インタフェース (公開 API ではない) |
 | `include/rvcn/dml/` | GPU バックエンド共通のグラフ記述 (`ir.hpp`)、各段をグラフとして組む部分 (`hubert_dml.hpp` など)、グラフを CPU で評価する参照実装 (`ref_exec.hpp`)、DirectML での実行 (`dml_backend.hpp`、`dml_single.hpp`) |
 | `include/rvcn/trt/`、`include/rvcn/metal/` | 同じグラフを TensorRT / Metal (MPSGraph) で実行する部分 |
@@ -46,8 +47,17 @@ RVC v2 の声質変換を、PyTorch や ONNX Runtime を使わずに実行する
 周波数変換・チャンクへの分割・SOLA・クロスフェードを中に含む。仕様は [`docs/core_api.md`](docs/core_api.md)
 (設定項目、`process` の意味論、遅延、スレッド規則、エラー、ABI の互換方針、最小の例)。
 
-- ABI の番号は `RVCN_ABI_VERSION` (現在 5)。
+- ABI の番号は `RVCN_ABI_VERSION` (現在 7)。
 - Rust からは `src/crates/rvcn` (`rvcn::Engine`) が同じ形で包んでいる。
+- **軽量化モード** (`rvcn_stream_config.lite_mode`。既定は `RVCN_LITE_MODE_ORIGINAL`): モード 1 (`RVCN_LITE_MODE_1`) は、つなぎのために
+  保留する末尾 (`crossfade_sec + sola_sec`) のうち 10 ms だけをクロスフェードに使い、`crossfade_sec` の残りを右側の文脈としてだけ使う。
+  このとき `crossfade_sec` は保留する長さを意味し、遅延は変わらない。CPU バックエンドは、使わない音のためだけの計算
+  (HiFi-GAN デコーダの一部) を省く。RefineGAN のモデルと GPU バックエンドは計算を省かない。
+  モード 2 (`RVCN_LITE_MODE_2`) は、モード 1 に加えて、HuBERT を因果的 HuBERT
+  (`rvcn_stream_config.causal_hubert_path`) に置き換える。特徴が過去の音だけで決まるので、チャンクごとに新しく届いた分の
+  フレームだけを計算し、残りは前に計算したものを使う。特徴は通常の HuBERT と同じものにはならない (英語と日本語の音声で蒸留した近似)。
+  ContentVec で学習された声のモデル用。CPU バックエンドだけで、GPU バックエンド (TensorRT / DirectML / Metal) はモード 1 で
+  動く。詳細は `docs/core_api.md` の 4 節。
 - 低レベル API (`rvcn_create` / `rvcn_process_window` など) は CPU だけの窓単位の入口で、SOLA もクロスフェードもかけない
   モデルの出力をそのまま返す。
 
@@ -102,7 +112,7 @@ cmake --build build -j
 ```
 
 - できるもの: `librvcn.a`、`librvcn.so` (macOS は `librvcn.dylib`。公開するシンボルは `rvcn_*` だけ)、確認ツール
-  (`rvcn_stream_tool`、`rvcn_capi_test`、`rvcn_pth`、`rvcn_index`、`rvcn_resample`、`rvcn_graph_check`、`rvcn_graph_check2`)。
+  (`rvcn_stream_tool`、`rvcn_capi_test`、`rvcn_pth`、`rvcn_index`、`rvcn_resample`、`rvcn_tail_check`、`rvcn_graph_check`、`rvcn_graph_check2`)。
 - `-DRVCN_ARCH_FLAGS="-march=native"` のように命令セットを変えられる。
 - Linux の `librvcn.so` は libstdc++ / libgcc を静的に含む。
 - CMake でできる `librvcn` に入るのは CPU バックエンドだけ (TensorRT は下。DirectML / Metal は Rust の crate からビルドする)。
@@ -171,6 +181,9 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 | `rvcn_pth` | チェックポイントの中身 (設定、テンソルの一覧と要約値) を表示する | `rvcn_pth X.pth [--tensors] [--opaque]` |
 | `rvcn_index` | index ファイルの読み込みと検索の確認、検索の時間 | `rvcn_index --index X.index`<br>`rvcn_index --index X.index --queries q.f32 --out DIR` |
 | `rvcn_resample` | 周波数変換だけを動かす (特性、呼び出しの分け方によらないこと、速さ、ファイルの変換) | `rvcn_resample --from 48000 --to 16000 [--in in.f32 --out out.f32]` |
+| `rvcn_tail_check` | 軽量化モード 1 の計算の削減 (CPU の synth が末尾の計算を省く `skip_tail`) を、全部計算した場合と比べる (HiFi-GAN ではビット一致)。synth の時間も出す | `rvcn_tail_check --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav [--skip-tail 4]` |
+| `rvcn_causal_check` | 軽量化モード 2 の因果的 HuBERT の逐次計算を、一度に計算した場合と比べる (丸めの範囲で一致。`reset` の後のやり直しはビット一致)。ブロックごとの時間も出す | `rvcn_causal_check --causal contentvec_causal.pt --wav in.wav [--block 1280] [--out feats.f32]` |
+| `make_causal_hubert.py` | 因果的 HuBERT の重みを、エンジンが読む形式に書き出す (PyTorch が要る。CMake のターゲットではない) | `python tools/make_causal_hubert.py --base pytorch_model.bin --causal causal.pt --out contentvec_causal.pt` |
 | `rvcn_graph_check` | GPU バックエンド用に組んだ synth のグラフを、CPU の参照実装で評価して CPU エンジンと比べる (GPU は要らない) | `rvcn_graph_check --model X.pth` |
 | `rvcn_graph_check2` | 同じく HuBERT / RMVPE のグラフとパイプライン全体 (遅い) | `rvcn_graph_check2 --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav` |
 | `rvcn_trt_optest` | TensorRT バックエンドの演算ごとの確認 (小さなグラフを CPU の参照実装と比べる)。`tools/build_trt.sh` でビルドする | `source tools/trt_env.sh; build-trt/rvcn_trt_optest [--fp16]` |
@@ -197,4 +210,4 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 - **DirectML**: `DirectML.dll` は Windows に付属のものを実行時に読み込む。同梱しない。
 - **TensorRT-RTX / CUDA**: NVIDIA の SDK。このリポジトリには含まない。`librvcn_trt.so` と一緒にランタイムライブラリを
   配る場合は、それぞれの SDK のライセンスの再配布条件に従う。
-- **モデルのファイル** (`hubert_base.pt`、`rmvpe.pt`、声のモデル): 同梱しない。それぞれの配布元の条件に従う。
+- **モデルのファイル** (`hubert_base.pt`、`rmvpe.pt`、因果的 HuBERT の重み、声のモデル): 同梱しない。それぞれの配布元の条件に従う。

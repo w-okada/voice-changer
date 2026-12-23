@@ -49,6 +49,7 @@ target/release/vcclient-server \
 |---|---|
 | `--data-dir DIR` | モデルと状態の置き場 |
 | `--hubert PATH` / `--rmvpe PATH` | 共用モデルの場所。既定は `<data-dir>/shared/hubert_base.pt` / `rmvpe.pt` (無ければ自動で取得する)。場所を明示したファイルは取得も照合もしない |
+| `--causal-hubert PATH` | 因果的 HuBERT のファイル (軽量化モード 2 が使う。下の「軽量化モード 2」)。既定は `<data-dir>/shared/causal_hubert/` の下 (軽量化モード 2 を選んだときに自動で取得する)。場所を明示したファイルは取得も照合もしない |
 | `--no-auto-download` | 共用モデルが無くても自動で取得しない (外部への通信をしない) |
 | `--shared-models-url URL` / `--sample-models-url URL` | 共用モデル / サンプルモデルの取得元の差し替え (HTTPS のみ。SHA-256 は照合する) |
 | `--gpu-runtime-url URL` | (Linux) GPU 用ライブラリ (NVIDIA の wheel) の取得元の差し替え (`URL/<wheel のファイル名>`。HTTPS のみ。SHA-256 は照合する) |
@@ -84,6 +85,8 @@ target/release/vcclient-server \
   tmp/                      受信中のアップロード
   shared/hubert_base.pt, rmvpe.pt     共用モデル (--hubert / --rmvpe を渡さない場合)
   shared/embedders/<名前>.bin         ContentVec 以外の特徴抽出モデル (それで学習されたモデルを選んだときに取得する)
+  shared/causal_hubert/contentvec_causal_2a.pt
+                                      因果的 HuBERT (軽量化モード 2 を選んだときに取得する。--causal-hubert を渡さない場合)
   cache/                    GPU バックエンドの構築キャッシュ
   runtime/tensorrt/         (Linux) 利用者の指示で取得した NVIDIA のライブラリと、その許諾の文書
   tls/cert.pem, key.pem, info.txt     自己署名の証明書 (--https で、証明書の指定が無いとき)
@@ -105,6 +108,24 @@ HuBERT (`hubert_base.pt`) と RMVPE (`rmvpe.pt`) は全モデル共用。`--hube
 Applio で、ContentVec 以外の特徴抽出モデル (中国語・日本語・韓国語の HuBERT、SPIN、SPIN v2) を選んで学習したモデルは、
 そのモデルを選んだときに、対応する重み (約 360 MB) を `<data-dir>/shared/embedders/` へ取得して使う。
 取得元、進み具合の見え方、手で置く場合は `docs/api.md` の「共用モデル (HuBERT / RMVPE) の自動取得」。
+
+### 軽量化モード 2 (因果的 HuBERT)
+
+全体設定の `lite_mode` を `"lite2"` (画面では「詳細設定 → 軽量化モード → 軽量化モード 2」) にすると、軽量化モード 1 の動作に加えて、
+HuBERT を因果的 HuBERT に置き換え、チャンクごとに新しい分だけを計算する (遅延は変わらない)。
+
+- 因果的 HuBERT のファイル (約 184 MB) は、軽量化モード 2 を選んだときに `<data-dir>/shared/causal_hubert/` へ
+  自動で取得する (`--no-auto-download` のときは、画面のボタンか `POST /shared-models/download` で取得する)。
+  取得できるまでは、軽量化モード 1 と同じ動作で動き、取得が終わると因果的 HuBERT に切り替わる。
+  取得元、進み具合の見え方、手で置く場合は `docs/api.md` の「共用モデル (HuBERT / RMVPE) の自動取得」。
+- 手元のファイルを使うなら、`--causal-hubert PATH` で渡す。場所を明示したファイルは取得も照合もせず、データの初期化の
+  対象にもならない。明示した場所にファイルが無ければ、軽量化モード 2 は選べない (`lite2` で保存されている設定は、起動時に
+  `lite1` になる)。
+- CPU バックエンド専用。GPU バックエンド (TensorRT / DirectML / Metal) では、軽量化モード 1 と同じ動作になる。
+- ContentVec で学習された声のモデルだけ。ほかの特徴抽出モデルのモデルでは軽量化モード 1 と同じ動作。
+- 因果的 HuBERT は、ContentVec から英語と日本語の音声で蒸留したモデル。特徴は通常の HuBERT のものとは少し違うので、音が変わる。
+
+詳しくは `docs/api.md` の「軽量化モード (`lite_mode`)」。
 
 ### データの初期化
 

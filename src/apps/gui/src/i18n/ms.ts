@@ -133,6 +133,8 @@ export const ms: Dict = {
     "Penukaran suara memerlukan dua fail model kongsi. Fail ini dimuat turun sekali sahaja daripada repositori rasmi RVC (lesen {license}) dan disahkan dengan SHA-256.",
   sharedEmbedder:
     "Model yang dipilih dilatih dengan model ciri {name}. Fail ini dimuat turun sekali sahaja daripada repositori Applio (lesen {license}) dan disahkan dengan SHA-256.",
+  sharedCausal:
+    "Mod ringan 2 menggunakan model cirinya sendiri. Fail ini dimuat turun sekali sahaja daripada repositori VCClient (lesen {license}) dan disahkan dengan SHA-256.",
   sharedMissing: "Belum dimuat turun",
   sharedDownloading: "Memuat turun",
   sharedVerifying: "Mengesahkan",
@@ -340,6 +342,24 @@ export const ms: Dict = {
   solaRange: "Julat carian sambungan (ms)",
   solaHelp:
     "Sejauh mana enjin mencari kedudukan sambungan paling lancar (SOLA). Menambah kelewatan yang sama. 0 mematikan carian. Mengubahnya membina semula enjin.",
+  liteMode: "Mod ringan",
+  liteModeOriginal: "Asal",
+  liteMode1: "Mod ringan 1",
+  liteMode2: "Mod ringan 2",
+  liteModeHelp:
+    "Mod ringan 1: mengurangkan penjanaan audio yang ditahan. Kelewatan tidak berubah, tetapi penukaran pada CPU menjadi lebih ringan.",
+  liteMode2Help:
+    "Mod ringan 2: selain mod 1, meringankan pengekstrakan ciri. Pada GPU kesannya terbalik, jadi mod 1 digunakan sebagai ganti.",
+  liteMode2Pending:
+    "Sehingga model ciri bagi mod ringan 2 tersedia, mod ini berfungsi sama seperti mod ringan 1.",
+  liteMode2FileMissing:
+    "Mod ringan 2 tidak tersedia: fail HuBERT kausal yang diberikan dengan --causal-hubert tidak ditemui.",
+  liteMode2Gpu:
+    "Dengan backend {backend}, mod ringan 2 berfungsi sama seperti mod ringan 1 (ia untuk backend CPU).",
+  liteMode2Model:
+    "Model ini dilatih dengan model ciri selain ContentVec, maka mod ringan 2 berfungsi sama seperti mod ringan 1.",
+  crossfadeHelpLite1:
+    "Dalam mod ringan 1 dan 2, output ditahan selama tempoh ini (kelewatan tidak berubah) dan sambungan itu sendiri mengambil 10 ms.",
   support: "Sokong",
   linkNewTab: "{name} (dibuka dalam tab baharu)",
   getSamples: "Dapatkan contoh",

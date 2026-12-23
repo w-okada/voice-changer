@@ -97,6 +97,37 @@ pub enum F0Mode {
     Full,
 }
 
+/// 軽量化モード: つなぎのために保留する末尾 (`crossfade_sec + sola_sec`) の使い方。
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub enum LiteMode {
+    /// 保留した末尾をすべて音として使う (クロスフェードは `crossfade_sec` の長さ)。
+    #[default]
+    Original,
+    /// クロスフェードを 0.01 秒にし、`crossfade_sec` の残りはモデルの右側の文脈としてだけ使う (音としては使わない)。
+    /// 遅延は `Original` と同じ。CPU バックエンドは、使わない音のためだけの計算 (HiFi-GAN デコーダの一部) を省く。
+    Lite1,
+    /// `Lite1` に加えて、HuBERT を因果的 HuBERT ([`Config::causal_hubert`]) に置き換える。
+    /// 因果的 HuBERT の特徴は過去の音だけで決まるので、チャンクごとに新しく確定したフレームだけを計算する。
+    /// 特徴は通常の HuBERT のものとは少し違う (ContentVec から英語と日本語の音声で蒸留したモデル)。ContentVec で学習された
+    /// 声のモデル専用。CPU バックエンドだけ (GPU バックエンドは `Lite1` で動く。[`Info::causal_hubert`] で分かる)。
+    Lite2,
+}
+
+impl LiteMode {
+    pub fn name(self) -> &'static str {
+        match self {
+            LiteMode::Original => "original",
+            LiteMode::Lite1 => "lite1",
+            LiteMode::Lite2 => "lite2",
+        }
+    }
+    pub fn from_name(name: &str) -> Option<LiteMode> {
+        [LiteMode::Original, LiteMode::Lite1, LiteMode::Lite2]
+            .into_iter()
+            .find(|m| m.name() == name)
+    }
+}
+
 /// エンジンの構成。`Default` は CPU / チャンク 0.08 秒 / コンテキスト 0.4 秒 / 4 スレッド (パスは空)。
 /// 長さは秒で、0.01 (10 ms) の倍数でなければエラー。「即時」と書いた項目は動作中に変えられる。それ以外は作り直し。
 #[derive(Clone, Debug, PartialEq)]
@@ -120,9 +151,15 @@ pub struct Config {
     /// 変換対象より左に持つ文脈 (秒)。0〜10。
     pub context_sec: f64,
     /// つなぎ目のクロスフェード長 (秒)。0.01〜0.5、chunk_sec 以下。
+    /// [`LiteMode::Lite1`] / [`LiteMode::Lite2`] では保留する長さを表し、クロスフェードそのものは 0.01 秒になる。
     pub crossfade_sec: f64,
     /// SOLA の探索幅 (秒)。0〜0.1、0 で探索なし。
     pub sola_sec: f64,
+    /// 軽量化モード (既定: `Original`)。
+    pub lite_mode: LiteMode,
+    /// 因果的 HuBERT の重み。[`LiteMode::Lite2`] を使うときに必要 (無ければエラー)。
+    /// それ以外では使わない。`hubert` は、このときも渡す。
+    pub causal_hubert: Option<PathBuf>,
     /// 音高の移動 (半音、-48〜48)。F0 なしのモデルでは効果なし。即時 ([`Engine::set_pitch_shift`])。
     pub pitch_shift: f32,
     /// 話者 ID。CPU では即時 ([`Engine::set_speaker_id`])、GPU では作り直し。
@@ -164,6 +201,8 @@ impl Default for Config {
             context_sec: 0.4,
             crossfade_sec: 0.05,
             sola_sec: 0.01,
+            lite_mode: LiteMode::Original,
+            causal_hubert: None,
             pitch_shift: 0.0,
             speaker_id: 0,
             index: None,
@@ -203,6 +242,11 @@ pub struct Info {
     pub context_sec: f64,
     pub crossfade_sec: f64,
     pub sola_sec: f64,
+    pub lite_mode: LiteMode,
+    /// 実際にかけるクロスフェードの長さ (秒)。`crossfade_sec` と同じ。[`LiteMode::Lite1`] / [`LiteMode::Lite2`] では 0.01。
+    pub join_crossfade_sec: f64,
+    /// true: 特徴を因果的 HuBERT で計算している ([`LiteMode::Lite2`] で、バックエンドが CPU のとき)。
+    pub causal_hubert: bool,
     /// エンジンが加える遅延 (秒) = クロスフェード + SOLA + 周波数変換の遅延。チャンクをためる時間と処理時間は別。
     pub latency_sec: f64,
     /// 入力側 / 出力側の周波数変換の群遅延 (秒。変換なしなら 0)。
@@ -322,7 +366,7 @@ fn c_path(path: &Path) -> Result<CString> {
         .map_err(|_| Error::Argument(format!("path contains NUL: {}", path.display())))
 }
 
-/// エンジン (librvcn) の ABI バージョン。この crate は 5 を前提にしている。
+/// エンジン (librvcn) の ABI バージョン。この crate は 7 を前提にしている。
 pub fn abi_version() -> i32 {
     // SAFETY: 引数なしの純粋な関数。
     unsafe { sys::rvcn_abi_version() }
@@ -588,6 +632,7 @@ impl Engine {
         let rmvpe = config.rmvpe.as_deref().map(c_path).transpose()?;
         let cache = config.cache_dir.as_deref().map(c_path).transpose()?;
         let index = config.index.as_deref().map(c_path).transpose()?;
+        let causal_hubert = config.causal_hubert.as_deref().map(c_path).transpose()?;
         let cpus: Vec<i32> = config.cpus.iter().map(|&c| c as i32).collect();
         let int = |v: u32, what: &str| {
             i32::try_from(v).map_err(|_| Error::Argument(format!("{what} is out of range")))
@@ -640,6 +685,14 @@ impl Engine {
                 None => -1,
             };
             c.seed = config.seed.unwrap_or(0);
+            c.lite_mode = match config.lite_mode {
+                LiteMode::Original => sys::RVCN_LITE_MODE_ORIGINAL,
+                LiteMode::Lite1 => sys::RVCN_LITE_MODE_1,
+                LiteMode::Lite2 => sys::RVCN_LITE_MODE_2,
+            };
+            c.causal_hubert_path = causal_hubert
+                .as_ref()
+                .map_or(std::ptr::null(), |p| p.as_ptr());
             let mut raw = std::ptr::null_mut();
             let code = sys::rvcn_stream_create(&c, &mut raw);
             if code != sys::RVCN_OK {
@@ -692,6 +745,13 @@ impl Engine {
             context_sec: info.context_sec,
             crossfade_sec: info.crossfade_sec,
             sola_sec: info.sola_sec,
+            lite_mode: match info.lite_mode {
+                sys::RVCN_LITE_MODE_1 => LiteMode::Lite1,
+                sys::RVCN_LITE_MODE_2 => LiteMode::Lite2,
+                _ => LiteMode::Original,
+            },
+            join_crossfade_sec: info.join_crossfade_sec,
+            causal_hubert: info.causal_hubert != 0,
             latency_sec: info.latency_sec,
             resample_delay_in_sec: info.resample_delay_in_sec,
             resample_delay_out_sec: info.resample_delay_out_sec,

@@ -51,10 +51,19 @@ export function SharedModelsCard() {
     const name = s.models.find((m) => m.id === s.settings?.model_id)?.embedder;
     return name && name !== "contentvec" ? name : null;
   });
+  // 軽量化モード 2 (CPU バックエンド、ContentVec のモデル) が選ばれていれば、因果的 HuBERT も対象にする
+  const liteMode = useStore((s) => {
+    const g = s.settings?.global;
+    return g && g.backend === "cpu" && g.lite_mode === "lite2" ? g.lite_mode : null;
+  });
   if (!shared || !files) return null;
   const extra = embedder ? (shared.embedders?.find((e) => e.name === embedder) ?? null) : null;
   const extraIndex = files.sources.findIndex((s) => s.name === embedder);
-  const all = extra ? [shared.hubert, shared.rmvpe, extra] : [shared.hubert, shared.rmvpe];
+  const causal =
+    liteMode && !embedder ? (shared.causal_huberts?.find((e) => e.name === liteMode) ?? null) : null;
+  const causalSource = files.sources.find((s) => s.name === liteMode);
+  const causalIndex = files.sources.findIndex((s) => s.name === liteMode);
+  const all = [shared.hubert, shared.rmvpe, ...(extra ? [extra] : []), ...(causal ? [causal] : [])];
   if (all.every((f) => f.state === "ready")) return null;
   const busy = all.some((f) => f.state === "downloading" || f.state === "verifying");
   const failed = all.some((f) => f.state === "error");
@@ -74,6 +83,23 @@ export function SharedModelsCard() {
           {extra.state === "missing" || extra.state === "error" ? (
             <p className="muted small" style={{ overflowWrap: "anywhere" }}>
               {t("sharedSource")}: {files.sources[extraIndex]?.url}
+            </p>
+          ) : null}
+        </>
+      ) : null}
+      {causal && liteMode && causalSource ? (
+        <>
+          <p className="muted">
+            {t("sharedCausal", { license: causalSource.license })} {t("liteMode2Pending")}
+          </p>
+          <FileRow
+            name={causalSource.file.split("/").pop() ?? causalSource.file}
+            file={causal}
+            path={files.paths[causalIndex]}
+          />
+          {causal.state === "missing" || causal.state === "error" ? (
+            <p className="muted small" style={{ overflowWrap: "anywhere" }}>
+              {t("sharedSource")}: {causalSource.url}
             </p>
           ) : null}
         </>

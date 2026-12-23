@@ -132,6 +132,8 @@ export const en = {
     "Voice conversion needs two shared model files. They are downloaded once from the official RVC repository ({license} license) and verified by SHA-256.",
   sharedEmbedder:
     "The selected model was trained with the feature model {name}. It is downloaded once from the Applio repository ({license} license) and verified by SHA-256.",
+  sharedCausal:
+    "Lightweight mode 2 uses its own feature model. It is downloaded once from the VCClient repository ({license} license) and verified by SHA-256.",
   sharedMissing: "Not downloaded",
   sharedDownloading: "Downloading",
   sharedVerifying: "Verifying",
@@ -335,6 +337,24 @@ export const en = {
   solaRange: "Join search range (ms)",
   solaHelp:
     "How far the engine searches for the smoothest join position (SOLA). It adds the same amount of delay. 0 turns the search off. Changing it rebuilds the engine.",
+  liteMode: "Lightweight mode",
+  liteModeOriginal: "Original",
+  liteMode1: "Lightweight mode 1",
+  liteMode2: "Lightweight mode 2",
+  liteModeHelp:
+    "Lightweight mode 1: reduces the generation of held-back audio. The delay does not change, but conversion on the CPU gets lighter.",
+  liteMode2Help:
+    "Lightweight mode 2: in addition to mode 1, makes feature extraction lighter. On a GPU it is counterproductive, so it falls back to mode 1.",
+  liteMode2Pending:
+    "Until the feature model of lightweight mode 2 is ready, it works the same as lightweight mode 1.",
+  liteMode2FileMissing:
+    "Lightweight mode 2 cannot be used: the causal HuBERT file given with --causal-hubert was not found.",
+  liteMode2Gpu:
+    "With the {backend} backend, lightweight mode 2 works the same as mode 1 (it is for the CPU backend).",
+  liteMode2Model:
+    "This model was trained with a feature model other than ContentVec, so lightweight mode 2 works the same as mode 1.",
+  crossfadeHelpLite1:
+    "In lightweight modes 1 and 2, the output is held back by this length (the delay does not change) and the join itself takes 10 ms.",
   support: "Support",
   linkNewTab: "{name} (opens in a new tab)",
   getSamples: "Get samples",

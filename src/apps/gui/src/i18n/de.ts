@@ -135,6 +135,8 @@ export const de: Dict = {
     "Die Stimmumwandlung benötigt zwei gemeinsame Modelldateien. Sie werden einmalig aus dem offiziellen RVC-Repository ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
   sharedEmbedder:
     "Das ausgewählte Modell wurde mit dem Merkmalsmodell {name} trainiert. Es wird einmalig aus dem Applio-Repository ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
+  sharedCausal:
+    "Leichtmodus 2 verwendet ein eigenes Merkmalsmodell. Es wird einmalig aus dem VCClient-Repository ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
   sharedMissing: "Nicht heruntergeladen",
   sharedDownloading: "Wird heruntergeladen",
   sharedVerifying: "Wird geprüft",
@@ -346,6 +348,23 @@ export const de: Dict = {
   solaRange: "Suchbereich der Nahtstelle (ms)",
   solaHelp:
     "Wie weit die Engine nach der glattesten Nahtstelle sucht (SOLA). Erhöht die Verzögerung um denselben Betrag. 0 schaltet die Suche aus. Eine Änderung baut die Engine neu auf.",
+  liteMode: "Leichtmodus",
+  liteModeOriginal: "Original",
+  liteMode1: "Leichtmodus 1",
+  liteMode2: "Leichtmodus 2",
+  liteModeHelp:
+    "Leichtmodus 1: verringert die Erzeugung des zurückgehaltenen Audios. Die Verzögerung bleibt gleich, aber die Umwandlung auf der CPU wird leichter.",
+  liteMode2Help:
+    "Leichtmodus 2: macht zusätzlich zu Modus 1 die Merkmalsextraktion leichter. Auf einer GPU ist das kontraproduktiv, daher wird auf Modus 1 zurückgefallen.",
+  liteMode2Pending: "Bis das Merkmalsmodell für Leichtmodus 2 bereitsteht, arbeitet er wie Leichtmodus 1.",
+  liteMode2FileMissing:
+    "Leichtmodus 2 ist nicht verfügbar: Die mit --causal-hubert angegebene Datei des kausalen HuBERT wurde nicht gefunden.",
+  liteMode2Gpu:
+    "Mit dem Backend {backend} arbeitet Leichtmodus 2 wie Leichtmodus 1 (er ist für das CPU-Backend gedacht).",
+  liteMode2Model:
+    "Dieses Modell wurde mit einem anderen Merkmalsmodell als ContentVec trainiert, daher arbeitet Leichtmodus 2 wie Leichtmodus 1.",
+  crossfadeHelpLite1:
+    "In den Leichtmodi 1 und 2 wird die Ausgabe um diese Länge zurückgehalten (die Verzögerung ändert sich nicht), die Überblendung selbst dauert 10 ms.",
   support: "Unterstützen",
   linkNewTab: "{name} (wird in einem neuen Tab geöffnet)",
   getSamples: "Beispiele holen",

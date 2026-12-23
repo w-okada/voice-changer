@@ -583,6 +583,9 @@ async fn info(State(app): State<App>) -> Api {
         "priority": {"process": app.server_core.status().process_priority, "process_mode": o.process_priority.name(), "conversion_thread": app.server_core.thread_priority_applied()},
         "device_rate": o.device_rate,
         "shared_models": {"hubert": o.hubert.is_file(), "rmvpe": o.rmvpe.is_file()},
+        // 軽量化モード 2 (lite_mode = "lite2") を選べるか。因果的 HuBERT は選んだときに自動で取得するので、
+        // 選べないのは、場所を明示した (--causal-hubert) のにファイルが無いときだけ
+        "lite2": o.lite2_status(),
         "max_upload_bytes": app.cfg.max_upload_bytes,
         "max_index_bytes": app.cfg.max_index_bytes,
         "max_icon_bytes": app.cfg.max_icon_bytes,

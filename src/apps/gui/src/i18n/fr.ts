@@ -133,6 +133,8 @@ export const fr: Dict = {
     "La conversion de voix nécessite deux fichiers de modèles partagés. Ils sont téléchargés une seule fois depuis le dépôt officiel de RVC (licence {license}) et vérifiés par SHA-256.",
   sharedEmbedder:
     "Le modèle sélectionné a été entraîné avec le modèle de caractéristiques {name}. Il est téléchargé une seule fois depuis le dépôt d'Applio (licence {license}) et vérifié par SHA-256.",
+  sharedCausal:
+    "Le mode allégé 2 utilise son propre modèle de caractéristiques. Il est téléchargé une seule fois depuis le dépôt de VCClient (licence {license}) et vérifié par SHA-256.",
   sharedMissing: "Non téléchargé",
   sharedDownloading: "Téléchargement",
   sharedVerifying: "Vérification",
@@ -347,6 +349,24 @@ export const fr: Dict = {
   solaRange: "Plage de recherche du raccord (ms)",
   solaHelp:
     "Distance sur laquelle le moteur cherche le raccord le plus doux (SOLA). Ajoute autant de latence. 0 désactive la recherche. La modification reconstruit le moteur.",
+  liteMode: "Mode allégé",
+  liteModeOriginal: "Original",
+  liteMode1: "Mode allégé 1",
+  liteMode2: "Mode allégé 2",
+  liteModeHelp:
+    "Mode allégé 1 : réduit la génération de l'audio mis en attente. Le délai ne change pas, mais la conversion sur CPU devient plus légère.",
+  liteMode2Help:
+    "Mode allégé 2 : en plus du mode 1, allège l'extraction des caractéristiques. Sur GPU, cela est contre-productif ; le mode 1 est alors utilisé.",
+  liteMode2Pending:
+    "Tant que le modèle de caractéristiques du mode allégé 2 n'est pas prêt, il fonctionne comme le mode allégé 1.",
+  liteMode2FileMissing:
+    "Le mode allégé 2 est indisponible : le fichier du HuBERT causal indiqué avec --causal-hubert est introuvable.",
+  liteMode2Gpu:
+    "Avec le backend {backend}, le mode allégé 2 fonctionne comme le mode allégé 1 (il est destiné au backend CPU).",
+  liteMode2Model:
+    "Ce modèle a été entraîné avec un modèle de caractéristiques autre que ContentVec ; le mode allégé 2 fonctionne donc comme le mode allégé 1.",
+  crossfadeHelpLite1:
+    "En modes allégés 1 et 2, la sortie est retenue pendant cette durée (la latence ne change pas) et le raccord lui-même dure 10 ms.",
   support: "Soutenir",
   linkNewTab: "{name} (s'ouvre dans un nouvel onglet)",
   getSamples: "Obtenir des exemples",

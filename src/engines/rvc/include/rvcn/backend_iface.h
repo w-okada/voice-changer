@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-#define RVCN_BACKEND_IFACE_VERSION 2
+#define RVCN_BACKEND_IFACE_VERSION 4
 
 typedef struct rvcn_backend_params {
   uint32_t struct_size;
@@ -35,11 +35,17 @@ typedef struct rvcn_backend_params {
   const char* index_path; /* NULL or "": no index */
   float index_ratio;      /* 0..1 */
   float protect;          /* 0..0.5 (0.5: off) */
+  /* The last skip_tail_frames (10 ms) frames of the tail are right context only: the caller does not read them.
+   * A backend may leave them out (out_samples shorter by that many frames) or ignore this and return the whole tail. */
+  int32_t skip_tail_frames;
+  /* CPU backend: not NULL = this causal HuBERT file replaces hubert_path, and the windows given to process_window
+   * follow each other, each block_samples further (reset starts over).  Other backends do not read it. */
+  const char* causal_hubert_path;
 } rvcn_backend_params;
 
 typedef struct rvcn_backend_instance {
   void* self;
-  int32_t sample_rate, out_samples, frames, has_f0, n_speakers, samples_per_frame;
+  int32_t sample_rate, out_samples, frames, has_f0, n_speakers, samples_per_frame; /* out_samples: written per call */
   int32_t speaker_needs_rebuild; /* 1: the speaker is baked into the compiled graph (set_speaker fails) */
   double build_ms;
   char description[192]; /* resolved configuration, for logs */

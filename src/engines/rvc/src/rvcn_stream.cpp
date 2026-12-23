@@ -107,6 +107,7 @@ int cpu_create(const rvcn_backend_params* p, rvcn_backend_instance* out, char* e
     o.window_samples = p->window_samples;
     o.block_samples = p->block_samples;
     o.skip_head = p->skip_head_frames;
+    o.skip_tail = p->skip_tail_frames;
     o.f0_mode = p->f0_mode == RVCN_F0_FULL ? rvcn::F0Mode::Full : rvcn::F0Mode::Rolling;
     o.speaker = p->speaker;
     o.pitch = p->pitch_semitones;
@@ -114,7 +115,9 @@ int cpu_create(const rvcn_backend_params* p, rvcn_backend_instance* out, char* e
     o.half_hubert = o.half_rmvpe = p->precision != RVCN_PRECISION_FP32;
     o.half_synth = p->precision == RVCN_PRECISION_FP16;
     if (p->seed) o.seed = p->seed;
-    b->pipe = std::make_unique<rvcn::Pipeline>(p->synth_path, p->hubert_path, p->rmvpe_path ? p->rmvpe_path : "", o, *b->pool);
+    o.causal_hubert = p->causal_hubert_path != nullptr;
+    b->pipe = std::make_unique<rvcn::Pipeline>(p->synth_path, o.causal_hubert ? p->causal_hubert_path : p->hubert_path,
+                                               p->rmvpe_path ? p->rmvpe_path : "", o, *b->pool);
     if (p->index_path && *p->index_path) {
       auto ix = std::make_shared<rvcn::FeatureIndex>(p->index_path);
       out->index_loaded = 1;
@@ -136,9 +139,9 @@ int cpu_create(const rvcn_backend_params* p, rvcn_backend_instance* out, char* e
     out->n_speakers = b->pipe->synth().n_speakers;
     out->samples_per_frame = q.samples_per_frame;
     out->speaker_needs_rebuild = 0;
-    std::snprintf(out->description, sizeof out->description, "cpu threads=%d arithmetic=fp32 weight-storage: hubert=%s rmvpe=%s synth=%s%s",
+    std::snprintf(out->description, sizeof out->description, "cpu threads=%d arithmetic=fp32 weight-storage: hubert=%s rmvpe=%s synth=%s%s%s",
                   p->threads, o.half_hubert ? "fp16" : "fp32", !q.has_f0 ? "-" : o.half_rmvpe ? "fp16" : "fp32", o.half_synth ? "fp16" : "fp32",
-                  out->index_loaded ? " index=on" : "");
+                  out->index_loaded ? " index=on" : "", o.causal_hubert ? " hubert=causal" : "");
     out->process_window = cpu_process;
     out->reset = cpu_reset;
     out->set_pitch = cpu_set_pitch;
@@ -507,6 +510,7 @@ void rvcn_stream_config_init(rvcn_stream_config* c) {
   c->device = -1;
   c->precision = RVCN_PRECISION_DEFAULT;
   c->protect = 0.5f;
+  c->lite_mode = RVCN_LITE_MODE_ORIGINAL;
 }
 
 const char* rvcn_backend_name(int32_t backend) {
@@ -575,6 +579,16 @@ int rvcn_stream_create(const rvcn_stream_config* c, rvcn_stream** out) {
     seterr("rvcn_stream_create: invalid threads / cpus / f0_mode / precision");
     return RVCN_ERR_ARG;
   }
+  if (c->lite_mode != RVCN_LITE_MODE_ORIGINAL && c->lite_mode != RVCN_LITE_MODE_1 && c->lite_mode != RVCN_LITE_MODE_2) {
+    seterr("rvcn_stream_create: invalid lite_mode");
+    return RVCN_ERR_ARG;
+  }
+  // lite mode 2: the causal HuBERT exists on the CPU backend only; the others run mode 1
+  const bool causal = c->lite_mode == RVCN_LITE_MODE_2 && c->backend == RVCN_BACKEND_CPU;
+  if (causal && !(c->causal_hubert_path && *c->causal_hubert_path)) {
+    seterr("rvcn_stream_create: lite_mode 2 on the cpu backend needs causal_hubert_path");
+    return RVCN_ERR_ARG;
+  }
   if (!(c->pitch_shift >= -48.f && c->pitch_shift <= 48.f)) {
     seterr("rvcn_stream_create: pitch_shift must be within -48..48 semitones");
     return RVCN_ERR_ARG;
@@ -603,6 +617,10 @@ int rvcn_stream_create(const rvcn_stream_config* c, rvcn_stream** out) {
     const int hubert_frames = (s->window - 400) / 320 + 1;
     const int T = std::min(s->window / 160, 2 * (hubert_frames + 1));
     const int tail_frames = tail_ms / 10;
+    // lite mode 1 / 2: a 10 ms crossfade; the rest of crossfade_ms stays in the window as right context and is not
+    // used as audio (the tail held back, and with it the delay, is unchanged)
+    const int join_ms = c->lite_mode != RVCN_LITE_MODE_ORIGINAL ? 10 : crossfade_ms;
+    const int unused_frames = (crossfade_ms - join_ms) / 10;
     if (s->window < 1600 || T < tail_frames) throw std::runtime_error("rvcn_stream_create: the window is too short for this chunk / crossfade");
     rvcn_backend_params p{};
     p.struct_size = sizeof p;
@@ -626,6 +644,8 @@ int rvcn_stream_create(const rvcn_stream_config* c, rvcn_stream** out) {
     p.index_path = c->index_path && *c->index_path ? c->index_path : nullptr;
     p.index_ratio = c->index_ratio;
     p.protect = c->protect;
+    p.skip_tail_frames = unused_frames;
+    p.causal_hubert_path = causal ? c->causal_hubert_path : nullptr;
     s->index_ratio = c->index_ratio;
     s->protect = c->protect;
     char err[512] = "";
@@ -637,12 +657,13 @@ int rvcn_stream_create(const rvcn_stream_config* c, rvcn_stream** out) {
     }
     const rvcn_backend_instance& b = s->be;
     if (p.index_path && !b.index_loaded) throw std::runtime_error("rvcn_stream_create: this backend does not support the feature index");
-    if (b.samples_per_frame * 100 != b.sample_rate || b.out_samples != tail_frames * b.samples_per_frame)
+    if (b.samples_per_frame * 100 != b.sample_rate ||
+        (b.out_samples != tail_frames * b.samples_per_frame && b.out_samples != (tail_frames - unused_frames) * b.samples_per_frame))
       throw std::runtime_error("rvcn_stream_create: internal error (backend output length does not match the geometry)");
     if (c->speaker_id < 0 || c->speaker_id >= b.n_speakers) throw std::runtime_error("rvcn_stream_create: speaker_id out of range for this model");
     const int per_ms = b.sample_rate / 1000;
     s->chunk = chunk_ms * per_ms;
-    s->xfade = crossfade_ms * per_ms;
+    s->xfade = join_ms * per_ms;
     s->sola = sola_ms * per_ms;
     s->win.assign(size_t(s->window), 0.f);
     s->model_out.assign(size_t(b.out_samples), 0.f);
@@ -673,6 +694,9 @@ int rvcn_stream_create(const rvcn_stream_config* c, rvcn_stream** out) {
     i.index_lists = b.index_lists;
     i.index_bytes = b.index_bytes;
     i.index_load_ms = b.index_load_ms;
+    i.lite_mode = c->lite_mode;
+    i.join_crossfade_sec = join_ms / 1000.0;
+    i.causal_hubert = causal ? 1 : 0;
     setup_rates(s.get(), c->in_sample_rate, c->out_sample_rate);
     clear_state(s.get());
     i.build_ms = rvcn::now_ms() - t0;

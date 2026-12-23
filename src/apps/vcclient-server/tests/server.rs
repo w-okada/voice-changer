@@ -54,6 +54,7 @@ impl Server {
             data_dir: data,
             hubert: assets.join("downloads/hf/hubert_base.pt"),
             rmvpe: assets.join("downloads/hf/rmvpe.pt"),
+            causal_hubert: None,
             cache_dir: None,
             device_rate: 48_000,
             device_period_ms: 10,
@@ -305,6 +306,46 @@ async fn rest_flow_and_websocket_audio() {
     // OS と、勧めるバックエンド (使えるものの中から選ばれる)。設定の初期値は全 OS で cpu
     assert_eq!(info["os"], std::env::consts::OS, "{info}");
     assert_eq!(info["default_backend"], "cpu");
+    // 軽量化モード 2 は、因果的 HuBERT の場所を明示していなければ選べる (選んだときに自動で取得する。
+    // ここでは自動取得が無効なので取得しない)。取得の状態は status.shared_models.causal_huberts に出る
+    assert_eq!(
+        info["lite2"],
+        json!({"available": true, "reason": null, "message": null})
+    );
+    let (code, r) = http(
+        addr,
+        "PATCH",
+        "/api/v1/settings",
+        Some(json!({"lite_mode": "lite2"})),
+    )
+    .await;
+    assert_eq!(code, 200, "{r}");
+    let (_, st) = http(addr, "GET", "/api/v1/status", None).await;
+    let files = st["shared_models"]["causal_huberts"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{st}"));
+    assert!(
+        files
+            .iter()
+            .any(|f| f["name"] == "lite2" && f["state"] == "missing"),
+        "{st}"
+    );
+    let (code, _) = http(
+        addr,
+        "PATCH",
+        "/api/v1/settings",
+        Some(json!({"lite_mode": "original"})),
+    )
+    .await;
+    assert_eq!(code, 200);
+    // 取得元の一覧に、因果的 HuBERT も並ぶ
+    let sources = info["shared_model_files"]["sources"].as_array().unwrap();
+    let url = format!(
+        "{}/resolve/{}/v3/causal_hubert/contentvec_causal_2a.pt",
+        server_core::shared::CAUSAL_HUBERT_REPOSITORY,
+        server_core::shared::CAUSAL_HUBERT_REVISION
+    );
+    assert!(sources.iter().any(|s| s["url"] == url.as_str()), "{info}");
     let recommended = info["recommended_backend"].as_str().unwrap().to_string();
     assert!(
         info["backends"]

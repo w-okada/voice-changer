@@ -1,7 +1,8 @@
 //! エンジンを実際に動かすテスト。モデルは環境変数 RVCN_TEST_ASSETS が指すフォルダから読む (その下に
 //! `models/rvc/test_voice_v2_*.pth`、`downloads/hf/hubert_base.pt`、`downloads/hf/rmvpe.pt` を置く。
 //! `index/test_10k.index` は任意)。無ければスキップする (CI など、モデルが無い環境のため)。
-use rvcn::{Backend, Config, Engine, Error};
+//! 軽量化モード 2 を実際に動かすテストは、環境変数 RVCN_TEST_CAUSAL_HUBERT (因果的 HuBERT のファイル) があるときだけ実行する。
+use rvcn::{Backend, Config, Engine, Error, LiteMode};
 use std::path::PathBuf;
 
 fn assets() -> Option<PathBuf> {
@@ -30,7 +31,7 @@ fn tone(n: usize) -> Vec<f32> {
 
 #[test]
 fn backends_and_probe() {
-    assert_eq!(rvcn::abi_version(), 5);
+    assert_eq!(rvcn::abi_version(), 7);
     let list = rvcn::backends();
     assert_eq!(list.len(), 4);
     assert!(list[0].available && list[0].backend == Backend::Cpu);
@@ -343,6 +344,91 @@ fn index_search() {
     assert!(matches!(Engine::new(&cfg), Err(Error::Load(_))));
 }
 
+/// 軽量化モード 1: 遅延と出力の長さはオリジナルと同じで、クロスフェードだけが 10 ms になる。
+/// `crossfade_sec` が 0.01 のときはオリジナルとビット一致する。
+#[test]
+fn lite_mode_1_keeps_the_delay() {
+    let Some(a) = assets() else { return };
+    let mut cfg = config(&a, "test_voice_v2_32k_nof0");
+    let input = tone(1280 * 5);
+    let mut original = Engine::new(&cfg).unwrap();
+    assert_eq!(original.info().lite_mode, LiteMode::Original);
+    assert_eq!(original.info().join_crossfade_sec, 0.05);
+    let reference = original.process(&input).unwrap().to_vec();
+    cfg.lite_mode = LiteMode::Lite1;
+    let mut e = Engine::new(&cfg).unwrap();
+    let info = e.info().clone();
+    assert_eq!(info.lite_mode, LiteMode::Lite1);
+    assert_eq!((info.crossfade_sec, info.join_crossfade_sec), (0.05, 0.01));
+    assert_eq!(info.latency_sec, original.info().latency_sec);
+    assert_eq!(info.window_samples, original.info().window_samples);
+    let out = e.process(&input).unwrap().to_vec();
+    assert_eq!(out.len(), reference.len());
+    assert!(out.iter().all(|v| v.is_finite()));
+    assert_ne!(out, reference);
+    // クロスフェード 10 ms: 余白が無いのでオリジナルと同じ計算
+    cfg.crossfade_sec = 0.01;
+    let lite = Engine::new(&cfg).unwrap().process(&input).unwrap().to_vec();
+    cfg.lite_mode = LiteMode::Original;
+    let plain = Engine::new(&cfg).unwrap().process(&input).unwrap().to_vec();
+    assert_eq!(lite, plain);
+}
+
+/// 軽量化モード 2: 因果的 HuBERT のファイルが無いと作れない。
+#[test]
+fn lite_mode_2_needs_the_causal_hubert() {
+    let Some(a) = assets() else { return };
+    let mut cfg = config(&a, "test_voice_v2_32k_nof0");
+    cfg.lite_mode = LiteMode::Lite2;
+    assert!(matches!(Engine::new(&cfg), Err(Error::Argument(_))));
+    // ほかのモードでは要らない
+    cfg.lite_mode = LiteMode::Lite1;
+    assert!(!Engine::new(&cfg).unwrap().info().causal_hubert);
+}
+
+/// 軽量化モード 2 (RVCN_TEST_CAUSAL_HUBERT があるときだけ実行): 遅延・つなぎ・出力の長さは軽量化モード 1 と同じで、
+/// 特徴だけが因果的 HuBERT のものになる (音は変わる)。
+#[test]
+fn lite_mode_2_uses_the_causal_hubert() {
+    let Some(a) = assets() else { return };
+    let Some(causal) = std::env::var_os("RVCN_TEST_CAUSAL_HUBERT").map(PathBuf::from) else {
+        return;
+    };
+    let input = tone(1280 * 8);
+    for model in ["test_voice_v2_32k_nof0", "test_voice_v2_40k"] {
+        let mut cfg = config(&a, model);
+        cfg.lite_mode = LiteMode::Lite1;
+        let mut lite1 = Engine::new(&cfg).unwrap();
+        assert!(!lite1.info().causal_hubert);
+        let reference = lite1.process(&input).unwrap().to_vec();
+        cfg.lite_mode = LiteMode::Lite2;
+        cfg.causal_hubert = Some(causal.clone());
+        let mut e = Engine::new(&cfg).unwrap();
+        let info = e.info().clone();
+        assert_eq!(info.lite_mode, LiteMode::Lite2);
+        assert!(info.causal_hubert);
+        assert_eq!((info.crossfade_sec, info.join_crossfade_sec), (0.05, 0.01));
+        assert_eq!(info.latency_sec, lite1.info().latency_sec);
+        // 1 回で渡しても、チャンクごとに渡しても同じ長さ・同じ音 (同じ seed)
+        let out = e.process(&input).unwrap().to_vec();
+        assert_eq!(out.len(), reference.len());
+        assert!(out.iter().all(|v| v.is_finite()));
+        assert!(out.iter().any(|v| v.abs() > 1e-4));
+        assert_ne!(out, reference);
+        let mut chunked = Engine::new(&cfg).unwrap();
+        let mut pieces = Vec::new();
+        for block in input.chunks(1280) {
+            pieces.extend_from_slice(chunked.process(block).unwrap());
+        }
+        assert_eq!(pieces, out);
+        // reset の後も同じ長さを返す (状態を持つ因果的 HuBERT も最初からやり直す)
+        e.reset().unwrap();
+        let again = e.process(&input).unwrap();
+        assert_eq!(again.len(), out.len());
+        assert!(again.iter().all(|v| v.is_finite()));
+    }
+}
+
 /// GPU バックエンド (環境変数 RVCN_TEST_BACKEND=metal / directml / tensorrt で指定したときだけ実行):
 /// コア API の動作 (任意長入力、周波数変換、レート変更) が CPU と同じで、出力が CPU の出力に近いこと。
 #[test]
@@ -393,6 +479,37 @@ fn gpu_backend_through_the_core_api() {
     assert_eq!(n, 3840 * 2);
     assert!(!e.flush().unwrap().is_empty());
     assert_eq!(e.position().buffered_input, 0);
+}
+
+/// GPU バックエンドの軽量化モード 2 (RVCN_TEST_BACKEND があるときだけ実行): 因果的 HuBERT は CPU バックエンドにしか
+/// 無いので、軽量化モード 1 で動く。因果的 HuBERT のファイルは要らず、渡しても読まない。出力は軽量化モード 1 と同じ。
+#[test]
+fn gpu_backend_lite_mode_2() {
+    let Some(a) = assets() else { return };
+    let Some(backend) = std::env::var("RVCN_TEST_BACKEND")
+        .ok()
+        .and_then(|n| Backend::from_name(&n))
+    else {
+        return;
+    };
+    let input = tone(1280 * 6);
+    for model in ["test_voice_v2_40k_nof0", "test_voice_v2_40k"] {
+        let mut cfg = config(&a, model);
+        cfg.backend = backend;
+        cfg.cache_dir = std::env::var_os("RVCN_TEST_CACHE").map(PathBuf::from);
+        cfg.lite_mode = LiteMode::Lite1;
+        let lite1 = Engine::new(&cfg).unwrap().process(&input).unwrap().to_vec();
+        cfg.lite_mode = LiteMode::Lite2;
+        // 存在しないファイルを渡しても作れる (読まない)
+        for causal in [None, Some(a.join("no_such_causal_hubert.pt"))] {
+            cfg.causal_hubert = causal;
+            let mut e = Engine::new(&cfg).unwrap();
+            assert_eq!(e.info().lite_mode, LiteMode::Lite2);
+            assert!(!e.info().causal_hubert);
+            assert_eq!(e.info().join_crossfade_sec, 0.01);
+            assert_eq!(e.process(&input).unwrap(), &lite1[..]);
+        }
+    }
 }
 
 /// TensorRT (RVCN_TEST_BACKEND=tensorrt のときだけ実行): 生きているストリームと長さが同じなら HuBERT / RMVPE を

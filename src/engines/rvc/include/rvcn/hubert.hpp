@@ -55,6 +55,8 @@ inline Weights hubert_weights(const pth::Checkpoint& ck) {
   if (ck.at(ck.root).kind != pth::Kind::Dict) throw std::runtime_error("hubert: checkpoint root is not a dict");
   const int m = ck.get(ck.root, "model");
   if (m >= 0 && ck.at(m).kind == pth::Kind::Dict) return Weights{&ck, m};
+  if (ck.get(ck.root, "causal.left_context") >= 0)
+    throw std::runtime_error("hubert: this is a causal HuBERT file (lite mode 2), not a regular HuBERT base file");
   if (ck.get(ck.root, "encoder.layers.0.attention.q_proj.weight") >= 0) {
     const bool param = ck.get(ck.root, "encoder.pos_conv_embed.conv.parametrizations.weight.original0") >= 0;
     return Weights{&ck, ck.root, param ? &hubert_hf_name_param : &hubert_hf_name};

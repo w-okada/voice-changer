@@ -1,6 +1,6 @@
 # rvcn (Rust ラッパー)
 
-`src/engines/rvc` の**コア API** (`rvcn.h` の `rvcn_stream_*`、ABI 5) の薄い安全なラッパー。CPU / TensorRT / DirectML / Metal を
+`src/engines/rvc` の**コア API** (`rvcn.h` の `rvcn_stream_*`、ABI 7) の薄い安全なラッパー。CPU / TensorRT / DirectML / Metal を
 同じ型で扱う。
 
 用語: **コア API** = 変換エンジンの層 (C の `rvcn_stream_*` と、それと同じ形のこの crate。範囲は変換だけ)。

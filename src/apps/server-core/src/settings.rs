@@ -131,7 +131,11 @@ pub struct GlobalSettings {
     pub cpu_affinity: Vec<u32>,
     /// GPU の番号 (null: 既定)。 [作り直し]
     pub gpu_device: Option<u32>,
-    /// クロスフェード (秒。chunk_sec より長ければ chunk_sec に丸める)。 [作り直し]
+    /// 軽量化モード: "original" / "lite1" / "lite2" [作り直し]
+    /// lite1 はクロスフェードを 10 ms にし、crossfade_sec の残りを右側の文脈としてだけ使う (遅延は同じ)。
+    /// lite2 は lite1 に加えて、HuBERT を因果的 HuBERT に置き換える (因果的 HuBERT のファイルは、選んだときに自動で取得する。CPU バックエンドだけ。GPU バックエンドでは lite1 と同じ動作)。
+    pub lite_mode: String,
+    /// クロスフェード (秒。chunk_sec より長ければ chunk_sec に丸める)。lite1 / lite2 では保留する長さ。 [作り直し]
     #[serde(rename = "crossfade_sec", with = "centi")]
     pub crossfade_cs: u32,
     /// SOLA の探索幅 (秒)。 [作り直し]
@@ -171,6 +175,7 @@ impl Default for GlobalSettings {
             threads: 4,
             cpu_affinity: Vec::new(),
             gpu_device: None,
+            lite_mode: "original".into(),
             crossfade_cs: 5,
             sola_cs: 1,
             input_gain_db: 0.0,
@@ -241,6 +246,11 @@ impl GlobalSettings {
         }
         if self.f0_mode != "rolling" && self.f0_mode != "full" {
             return Err(ServerCoreError::invalid("f0_mode must be rolling or full"));
+        }
+        if rvcn::LiteMode::from_name(&self.lite_mode).is_none() {
+            return Err(ServerCoreError::invalid(
+                "lite_mode must be original, lite1 or lite2",
+            ));
         }
         if self.threads < 1 || self.threads > 64 {
             return Err(ServerCoreError::invalid("threads must be within 1..64"));

@@ -4,6 +4,8 @@
 //     --wav: PCM16 mono WAV or raw float32 (.f32); the samples are taken to be at --in-rate
 //     [--in-rate HZ --out-rate HZ]   sample rates of the input / output (default: 16000 / the rate of the model)
 //     [--chunk-sec 0.08 --context-sec 0.4 --crossfade-sec 0.05 --sola-sec 0.01] [--f0 rolling|full]
+//     [--lite-mode 0|1|2]     rvcn_stream_config.lite_mode (0: original)
+//     [--causal-hubert X.pt]  causal HuBERT file (lite mode 2 on the cpu backend)
 //     [--pitch-shift st] [--speaker-id N]
 //     [--threads 4 --pin 0,2,4,6] [--device N] [--precision default|fp32|fp16] [--cache DIR] [--seed N]
 //     [--index X.index --index-ratio 0..1 --protect 0..0.5]   feature index (faiss IVF Flat file)
@@ -75,6 +77,8 @@ int main(int argc, char** argv) {
   c.crossfade_sec = getd("crossfade-sec", 0.05);
   c.sola_sec = getd("sola-sec", 0.01);
   c.f0_mode = a.count("f0") && a["f0"] == "full" ? RVCN_F0_FULL : RVCN_F0_ROLLING;
+  c.lite_mode = geti("lite-mode", RVCN_LITE_MODE_ORIGINAL);
+  c.causal_hubert_path = a.count("causal-hubert") ? a["causal-hubert"].c_str() : nullptr;
   c.threads = geti("threads", 4);
   c.device = geti("device", -1);
   c.speaker_id = geti("speaker-id", 0);
@@ -116,11 +120,11 @@ int main(int argc, char** argv) {
   rvcn_stream_info info;
   rvcn_stream_get_info(s, &info);
   std::printf("STREAM backend=%s model_rate=%d in_rate=%d out_rate=%d has_f0=%d speakers=%d chunk_in=%d chunk_out=%d window=%d\n"
-              "  chunk_sec=%.2f context_sec=%.2f crossfade_sec=%.2f sola_sec=%.2f latency_sec=%.6f (resample in %.6f out %.6f) "
-              "speaker_needs_rebuild=%d | create %.0f ms\n  %s\n",
+              "  chunk_sec=%.2f context_sec=%.2f crossfade_sec=%.2f sola_sec=%.2f lite_mode=%d causal_hubert=%d join_crossfade_sec=%.2f latency_sec=%.6f "
+              "(resample in %.6f out %.6f) speaker_needs_rebuild=%d | create %.0f ms\n  %s\n",
               rvcn_backend_name(info.backend), info.model_sample_rate, info.in_sample_rate, info.out_sample_rate, info.has_f0, info.n_speakers,
               info.chunk_in_samples, info.chunk_out_samples, info.window_samples, info.chunk_sec, info.context_sec, info.crossfade_sec,
-              info.sola_sec, info.latency_sec, info.resample_delay_in_sec, info.resample_delay_out_sec, info.speaker_needs_rebuild, now_ms() - t0,
+              info.sola_sec, info.lite_mode, info.causal_hubert, info.join_crossfade_sec, info.latency_sec, info.resample_delay_in_sec, info.resample_delay_out_sec, info.speaker_needs_rebuild, now_ms() - t0,
               info.description);
   if (info.index_loaded)
     std::printf("INDEX vectors=%lld lists=%lld memory=%.1f MB load=%.1f ms queries_per_call=%d ratio=%.2f protect=%.2f\n", (long long)info.index_vectors,
@@ -261,6 +265,7 @@ int main(int argc, char** argv) {
   if (iters > 0 && nb > 0) {
     const double period = a.count("period-ms") ? std::atof(a["period-ms"].c_str()) : 0.0;
     std::vector<double> v, vi, vr;
+    double stage[3] = {0, 0, 0};
     std::vector<float> o(bo + 16);
     size_t at = 0;
     auto next = std::chrono::steady_clock::now();
@@ -280,6 +285,11 @@ int main(int argc, char** argv) {
       v.push_back(d);
       vi.push_back(rvcn_stream_index_ms(s));
       vr.push_back(rvcn_stream_resample_ms(s));
+      rvcn_times tm;
+      rvcn_stream_get_times(s, &tm);
+      stage[0] += tm.hubert_ms;
+      stage[1] += tm.f0_ms;
+      stage[2] += tm.synth_ms;
       late += period > 0 && d > period;
     }
     std::sort(v.begin(), v.end());
@@ -287,6 +297,8 @@ int main(int argc, char** argv) {
     for (double x : v) sum += x;
     std::printf("SPEED period_ms=%.0f iters=%d | per call mean %.3f p50 %.3f p99 %.3f max %.3f ms | calls longer than the period %ld\n", period,
                 iters, sum / double(v.size()), v[v.size() / 2], v[std::min(v.size() - 1, size_t(0.99 * double(v.size())))], v.back(), late);
+    std::printf("SPEED stages (mean, as reported by the backend): hubert %.3f f0 %.3f synth %.3f ms\n", stage[0] / double(v.size()),
+                stage[1] / double(v.size()), stage[2] / double(v.size()));
     if (info.resample_delay_in_sec > 0 || info.resample_delay_out_sec > 0) {
       std::sort(vr.begin(), vr.end());
       double sr = 0;

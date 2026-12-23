@@ -134,6 +134,8 @@ export const it: Dict = {
     "La conversione vocale richiede due file di modelli condivisi. Vengono scaricati una sola volta dal repository ufficiale di RVC (licenza {license}) e verificati con SHA-256.",
   sharedEmbedder:
     "Il modello selezionato è stato addestrato con il modello di caratteristiche {name}. Viene scaricato una sola volta dal repository di Applio (licenza {license}) e verificato con SHA-256.",
+  sharedCausal:
+    "La modalità leggera 2 usa un proprio modello di caratteristiche. Viene scaricato una sola volta dal repository di VCClient (licenza {license}) e verificato con SHA-256.",
   sharedMissing: "Non scaricato",
   sharedDownloading: "Download in corso",
   sharedVerifying: "Verifica in corso",
@@ -344,6 +346,24 @@ export const it: Dict = {
   solaRange: "Intervallo di ricerca della giunzione (ms)",
   solaHelp:
     "Fin dove il motore cerca la giunzione più morbida (SOLA). Aggiunge lo stesso ritardo. 0 disattiva la ricerca. La modifica ricostruisce il motore.",
+  liteMode: "Modalità leggera",
+  liteModeOriginal: "Originale",
+  liteMode1: "Modalità leggera 1",
+  liteMode2: "Modalità leggera 2",
+  liteModeHelp:
+    "Modalità leggera 1: riduce la generazione dell'audio trattenuto. Il ritardo non cambia, ma la conversione su CPU diventa più leggera.",
+  liteMode2Help:
+    "Modalità leggera 2: oltre alla modalità 1, alleggerisce l'estrazione delle caratteristiche. Su GPU è controproducente, quindi si ricade sulla modalità 1.",
+  liteMode2Pending:
+    "Finché il modello di caratteristiche della modalità leggera 2 non è pronto, funziona come la modalità leggera 1.",
+  liteMode2FileMissing:
+    "La modalità leggera 2 non è disponibile: il file dell'HuBERT causale indicato con --causal-hubert non è stato trovato.",
+  liteMode2Gpu:
+    "Con il backend {backend}, la modalità leggera 2 funziona come la modalità leggera 1 (è pensata per il backend CPU).",
+  liteMode2Model:
+    "Questo modello è stato addestrato con un modello di caratteristiche diverso da ContentVec, quindi la modalità leggera 2 funziona come la modalità leggera 1.",
+  crossfadeHelpLite1:
+    "Nelle modalità leggere 1 e 2 l'uscita viene trattenuta per questa lunghezza (il ritardo non cambia) e la giunzione vera e propria dura 10 ms.",
   support: "Sostieni",
   linkNewTab: "{name} (si apre in una nuova scheda)",
   getSamples: "Scarica esempi",

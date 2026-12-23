@@ -50,6 +50,7 @@ fn open(data: &PathBuf, assets: &PathBuf, specs: Vec<SampleSpec>) -> ServerCore 
         data_dir: data.clone(),
         hubert: assets.join("downloads/hf/hubert_base.pt"),
         rmvpe: assets.join("downloads/hf/rmvpe.pt"),
+        causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
         device_period_ms: 10,

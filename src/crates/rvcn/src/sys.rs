@@ -1,10 +1,10 @@
-//! rvcn.h (src/engines/rvc/include/rvcn/rvcn.h、ABI 5) の宣言をそのまま写したもの。
+//! rvcn.h (src/engines/rvc/include/rvcn/rvcn.h、ABI 7) の宣言をそのまま写したもの。
 //! 通常は [`crate::Engine`] (コア API) を使う。ここには、コア API ではない窓単位の低レベル API (`rvcn_create` /
 //! `rvcn_process_window` など。計測・検証用) の宣言も含まれる。
 #![allow(non_camel_case_types)]
 use std::ffi::c_char;
 
-pub const RVCN_ABI_VERSION: i32 = 5;
+pub const RVCN_ABI_VERSION: i32 = 7;
 pub const RVCN_OK: i32 = 0;
 pub const RVCN_ERR_ARG: i32 = -1;
 pub const RVCN_ERR_LOAD: i32 = -2;
@@ -12,6 +12,9 @@ pub const RVCN_ERR_RUNTIME: i32 = -3;
 pub const RVCN_ERR_UNSUPPORTED: i32 = -4;
 pub const RVCN_F0_ROLLING: i32 = 0;
 pub const RVCN_F0_FULL: i32 = 1;
+pub const RVCN_LITE_MODE_ORIGINAL: i32 = 0;
+pub const RVCN_LITE_MODE_1: i32 = 1;
+pub const RVCN_LITE_MODE_2: i32 = 2;
 pub const RVCN_BACKEND_COUNT: i32 = 4;
 
 #[repr(C)]
@@ -97,6 +100,8 @@ pub struct rvcn_stream_config {
     pub n_cpus: i32,
     pub spin_us: i32,
     pub seed: u64,
+    pub lite_mode: i32,
+    pub causal_hubert_path: *const c_char,
 }
 
 #[repr(C)]
@@ -136,6 +141,9 @@ pub struct rvcn_stream_info {
     pub index_lists: i64,
     pub index_bytes: i64,
     pub index_load_ms: f64,
+    pub lite_mode: i32,
+    pub join_crossfade_sec: f64,
+    pub causal_hubert: i32,
 }
 
 #[repr(C)]

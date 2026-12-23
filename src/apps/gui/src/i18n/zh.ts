@@ -131,6 +131,8 @@ export const zh: Dict = {
     "语音转换需要两个共用模型文件。它们只需从 RVC 官方仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
   sharedEmbedder:
     "所选模型使用特征提取模型 {name} 训练。它只需从 Applio 仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
+  sharedCausal:
+    "轻量模式 2 使用专用的特征提取模型。它只需从 VCClient 仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
   sharedMissing: "未下载",
   sharedDownloading: "下载中",
   sharedVerifying: "校验中",
@@ -316,6 +318,18 @@ export const zh: Dict = {
   crossfadeHelp: "相邻块重叠并混合的长度。越长越平滑,延迟也相应增加。不会超过块长度。更改后会重建引擎。",
   solaRange: "接缝搜索范围 (ms)",
   solaHelp: "引擎寻找最平滑接缝位置的范围 (SOLA)。延迟相应增加。0 表示不搜索。更改后会重建引擎。",
+  liteMode: "轻量模式",
+  liteModeOriginal: "原始",
+  liteMode1: "轻量模式 1",
+  liteMode2: "轻量模式 2",
+  liteModeHelp: "轻量模式 1：减少保留音频的生成。延迟不变，但 CPU 上的转换会更轻。",
+  liteMode2Help:
+    "轻量模式 2：在轻量模式 1 的基础上，减轻特征提取的负担。在 GPU 上会适得其反，因此回退到模式 1。",
+  liteMode2Pending: "在轻量模式 2 的特征提取模型准备好之前,其行为与轻量模式 1 相同。",
+  liteMode2FileMissing: "无法使用轻量模式 2:找不到用 --causal-hubert 指定的因果 HuBERT 文件。",
+  liteMode2Gpu: "在 {backend} 后端上,轻量模式 2 的行为与轻量模式 1 相同 (轻量模式 2 仅用于 CPU 后端)。",
+  liteMode2Model: "此模型使用 ContentVec 以外的特征提取模型训练,因此轻量模式 2 的行为与轻量模式 1 相同。",
+  crossfadeHelpLite1: "在轻量模式 1 / 2 下,输出按此长度保留 (延迟不变),接缝本身用 10 ms 完成。",
   support: "支持",
   linkNewTab: "{name} (在新标签页中打开)",
   getSamples: "获取示例",

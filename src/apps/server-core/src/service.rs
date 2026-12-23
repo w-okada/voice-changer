@@ -39,6 +39,10 @@ pub struct ServerCoreOptions {
     /// 共用モデル。
     pub hubert: PathBuf,
     pub rmvpe: PathBuf,
+    /// 因果的 HuBERT のファイル (軽量化モード 2 が使う) の場所を明示する。None なら、軽量化モード 2 が選ばれたときに
+    /// 自動で取得する (`<data-dir>/shared/causal_hubert/`)。明示したファイルは取得も照合もせず、データの初期化の対象にも
+    /// しない。明示した場所にファイルが無ければ、軽量化モード 2 は選べない。
+    pub causal_hubert: Option<PathBuf>,
     /// GPU バックエンドのコンパイル結果の置き場 (None: data_dir/cache)。
     pub cache_dir: Option<PathBuf>,
     /// 音声デバイスを開くレートと周期。レートは Linux (ALSA) でだけ使う: Windows (WASAPI 共有モード) と macOS
@@ -53,6 +57,115 @@ pub struct ServerCoreOptions {
     pub shared: SharedOptions,
     /// Linux: デバイスの一覧に、機器ごとの「共有 / 直接」に加えて ALSA の PCM をすべて出す (上級者向け)。
     pub all_audio_devices: bool,
+}
+
+/// 軽量化モード 2 (`lite_mode` = "lite2") を選べるか。
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct Lite2Status {
+    pub available: bool,
+    /// 選べない理由: "file_not_found" = 明示した場所に因果的 HuBERT のファイルが無い。選べるなら null
+    /// (場所を明示していなければ、選んだときに自動で取得するので、いつでも選べる。取得の状態は
+    /// `status.shared_models.causal_huberts`)。
+    pub reason: Option<&'static str>,
+    /// 理由の説明 (英語)。選べるなら null。
+    pub message: Option<String>,
+}
+
+impl Shared {
+    /// 共用モデルの状態から、自動で取得する因果的 HuBERT が使えるかを写す。変わったら、変換スレッドに構成を見直させる
+    /// (取得が終われば、軽量化モード 1 で動いていたエンジンを軽量化モード 2 で作り直す)。
+    fn note_causal_huberts(&self, sm: &SharedStatus) {
+        let ready = sm
+            .causal_hubert("lite2")
+            .is_some_and(|f| f.state == SharedState::Ready);
+        if self.causal_ready.swap(ready, Ordering::AcqRel) != ready {
+            self.desired.lock().unwrap().generation += 1;
+            self.wake.notify_all();
+        }
+    }
+
+    /// `lite_mode` の因果的 HuBERT の場所 (明示した場所、または自動で取得する場所)。ほかのモードでは None。
+    fn causal_hubert_path(&self, lite_mode: &str) -> Option<PathBuf> {
+        let o = &self.opts;
+        let (explicit, _) = o.causal_hubert_for(lite_mode)?;
+        if explicit.is_some() {
+            return explicit.clone();
+        }
+        let specs = o
+            .shared
+            .test_causal_hubert_specs
+            .clone()
+            .unwrap_or_else(crate::shared::causal_hubert_specs);
+        let spec = specs.iter().find(|s| s.name == lite_mode)?;
+        let dir = o
+            .shared
+            .causal_hubert_dir
+            .clone()
+            .unwrap_or_else(|| crate::shared::causal_hubert_dir(&o.data_dir));
+        Some(dir.join(std::path::Path::new(spec.file).file_name()?))
+    }
+
+    /// `lite_mode` の因果的 HuBERT がいま使えるか。場所を明示しているときは、ファイルの有無。
+    fn causal_hubert_ready(&self, lite_mode: &str) -> bool {
+        match self.opts.causal_hubert_for(lite_mode) {
+            Some((Some(path), _)) => path.is_file(),
+            Some((None, _)) => self.causal_ready.load(Ordering::Acquire),
+            None => false,
+        }
+    }
+}
+
+impl ServerCoreOptions {
+    /// 軽量化モード 2 を選べるか。場所を明示しているときは、呼ぶたびにファイルの有無を見る。
+    pub fn lite2_status(&self) -> Lite2Status {
+        let (reason, message) = match &self.causal_hubert {
+            Some(p) if !p.is_file() => (
+                "file_not_found",
+                format!(
+                    "lite_mode lite2 needs the causal HuBERT file, but the file given with --causal-hubert is not found: {}",
+                    p.display()
+                ),
+            ),
+            _ => {
+                return Lite2Status {
+                    available: true,
+                    reason: None,
+                    message: None,
+                };
+            }
+        };
+        Lite2Status {
+            available: false,
+            reason: Some(reason),
+            message: Some(message),
+        }
+    }
+
+    /// `lite_mode` が因果的 HuBERT を使うモードなら、そのファイルの場所と、選べるか。ほかのモードでは None。
+    fn causal_hubert_for(&self, lite_mode: &str) -> Option<(&Option<PathBuf>, Lite2Status)> {
+        (lite_mode == "lite2").then(|| (&self.causal_hubert, self.lite2_status()))
+    }
+}
+
+/// 設定がこの組み合わせのとき、因果的 HuBERT を使うか: 軽量化モード 2、CPU バックエンド、ContentVec で学習された
+/// 声のモデル (因果的 HuBERT は ContentVec 用で、GPU バックエンドでは使わない)。
+fn uses_causal_hubert(lite_mode: &str, backend: &str, embedder: &str) -> bool {
+    lite_mode == "lite2" && backend == "cpu" && embedder == "contentvec"
+}
+
+/// エンジンに渡す軽量化モード。因果的 HuBERT を使わない組み合わせ ([`uses_causal_hubert`]) と、そのファイルがまだ
+/// 使えない間 (取得中、取得の失敗) は、lite2 の代わりに lite1 を渡す。
+fn engine_lite_mode<'a>(
+    lite_mode: &'a str,
+    backend: &str,
+    embedder: &str,
+    causal_ready: bool,
+) -> &'a str {
+    if lite_mode == "lite2" && !(uses_causal_hubert(lite_mode, backend, embedder) && causal_ready) {
+        "lite1"
+    } else {
+        lite_mode
+    }
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -150,6 +263,9 @@ pub struct EngineStatus {
     pub resample_delay_sec: f64,
     /// このエンジンのチャンク長 (秒)。
     pub chunk_sec: f64,
+    /// 特徴を因果的 HuBERT で計算しているか。`lite_mode` が "lite2" でも、ContentVec 以外の特徴抽出モデルで
+    /// 学習された声のモデルと、GPU バックエンドでは false (軽量化モード 1 と同じ動作)。
+    pub causal_hubert: bool,
     /// このエンジンが読み込んでいる index (読み込んでいなければ null。モデルに index があっても、GPU バックエンドで
     /// `index_ratio` が 0 の間は読み込まない)。
     pub index: Option<EngineIndexStatus>,
@@ -371,6 +487,8 @@ const SAVE_DELAY: Duration = Duration::from_millis(300);
 
 struct Shared {
     opts: ServerCoreOptions,
+    /// 自動で取得する因果的 HuBERT が使える状態か。共用モデルの状態が変わるたびに写す。
+    causal_ready: AtomicBool,
     store: ModelStore,
     port: Arc<StreamPort>,
     desired: Mutex<Desired>,
@@ -858,6 +976,17 @@ impl ServerCore {
         if global.validate().is_err() {
             global = GlobalSettings::default();
         }
+        // 軽量化モード 2 で保存されていても、因果的 HuBERT のファイルが無ければ軽量化モード 1 にする
+        if let Some((_, st)) = opts.causal_hubert_for(&global.lite_mode)
+            && let Some(message) = st.message
+        {
+            log_warn!(
+                "settings",
+                "lite_mode is changed from {} to lite1 reason={message:?}",
+                global.lite_mode
+            );
+            global.lite_mode = "lite1".into();
+        }
         let selected = persisted.selected_model.and_then(|id| store.get(&id).ok());
         let model = selected.as_ref().map(|m| m.id.clone());
         let index_rev = selected
@@ -905,6 +1034,7 @@ impl ServerCore {
                 hubert: placeholder.clone(),
                 rmvpe: placeholder,
                 embedders: Vec::new(),
+                causal_huberts: Vec::new(),
             },
             monitor_device: None,
             monitor_warning: None,
@@ -927,6 +1057,7 @@ impl ServerCore {
         .unwrap_or_default();
         let shared = Arc::new(Shared {
             opts,
+            causal_ready: AtomicBool::new(false),
             store,
             port: Arc::new(StreamPort::new()),
             desired: Mutex::new(Desired {
@@ -967,19 +1098,28 @@ impl ServerCore {
         shared_opts
             .embedder_dir
             .get_or_insert_with(|| crate::shared::embedder_dir(&shared.opts.data_dir));
+        shared_opts
+            .causal_hubert_dir
+            .get_or_insert_with(|| crate::shared::causal_hubert_dir(&shared.opts.data_dir));
+        shared_opts.causal_hubert_explicit = shared.opts.causal_hubert.clone();
         let shared_models = SharedModels::new(
             shared.opts.hubert.clone(),
             shared.opts.rmvpe.clone(),
             shared_opts,
             Box::new(move |sm: &SharedStatus| {
                 if let Some(shared) = for_status.upgrade() {
-                    let mut st = shared.status.lock().unwrap();
-                    st.shared_models = sm.clone();
-                    st.revision += 1;
+                    {
+                        let mut st = shared.status.lock().unwrap();
+                        st.shared_models = sm.clone();
+                        st.revision += 1;
+                    }
+                    shared.note_causal_huberts(sm);
                 }
             }),
         );
-        shared.status.lock().unwrap().shared_models = shared_models.status();
+        let sm = shared_models.status();
+        shared.status.lock().unwrap().shared_models = sm.clone();
+        shared.note_causal_huberts(&sm);
         let saver = shared.clone();
         let saver = std::thread::Builder::new()
             .name("vc-save".into())
@@ -1001,7 +1141,20 @@ impl ServerCore {
         if let Some(meta) = selected.and_then(|id| core.shared.store.get(&id).ok()) {
             let _ = core.embedder_ready(&meta);
         }
+        core.want_causal_hubert();
         Ok(core)
+    }
+
+    /// いまの設定が因果的 HuBERT を使うなら ([`uses_causal_hubert`])、その取得を頼む (自動取得が無効なら「必要」の印だけ
+    /// が付き、`POST /shared-models/download` で取得する)。使えるようになるまでは軽量化モード 1 で動く。
+    fn want_causal_hubert(&self) {
+        let d = self.shared.desired.lock().unwrap();
+        let (mode, backend) = (d.global.lite_mode.clone(), d.global.backend.clone());
+        let embedder = d.embedder.clone();
+        drop(d);
+        if uses_causal_hubert(&mode, &backend, &embedder) {
+            self.shared_models.want_causal_hubert(&mode);
+        }
     }
 
     /// このモデルが学習に使った特徴抽出モデルを使えるか。ContentVec 以外で、まだ無ければ取得を頼む
@@ -1120,6 +1273,7 @@ impl ServerCore {
         })?;
         // ContentVec 以外の特徴抽出モデルを使うモデルなら、選んだ時点で取得を始める (結果は変換を始めるときに見る)
         let _ = self.embedder_ready(&meta);
+        self.want_causal_hubert();
         Ok(())
     }
 
@@ -1573,6 +1727,13 @@ impl ServerCore {
                     return Err(ServerCoreError::new("unsupported", format!("backend '{}' is not available: {}", next_global.backend, st.reason)));
                 }
             }
+            // 軽量化モード 2 は、因果的 HuBERT のファイルがあるときだけ選べる
+            if keys.iter().any(|k| k == "lite_mode")
+                && let Some((_, st)) = self.shared.opts.causal_hubert_for(&next_global.lite_mode)
+                && let Some(message) = st.message
+            {
+                return Err(ServerCoreError::new("unsupported", message));
+            }
             changed.extend(keys.into_iter().map(|k| {
                 let e = GlobalSettings::effect(&k);
                 (k, e)
@@ -1581,6 +1742,7 @@ impl ServerCore {
             d.global = next_global;
             Ok(())
         })?;
+        self.want_causal_hubert();
         Ok((self.settings(), changed))
     }
 
@@ -1620,6 +1782,7 @@ impl ServerCore {
                     Ok(())
                 });
                 let _ = self.embedder_ready(&meta);
+                self.want_causal_hubert();
             }
         }
         if patch.name.is_some() || patch.description.is_some() {
@@ -1956,6 +2119,8 @@ struct EngineKey {
     backend: String,
     precision: String,
     f0_mode: String,
+    /// エンジンに渡す軽量化モード ([`engine_lite_mode`])。
+    lite_mode: String,
     chunk_ms: u32,
     context_ms: u32,
     crossfade_ms: u32,
@@ -2642,6 +2807,13 @@ impl Worker {
             backend: g.backend.clone(),
             precision: g.precision.clone(),
             f0_mode: g.f0_mode.clone(),
+            lite_mode: engine_lite_mode(
+                &g.lite_mode,
+                &g.backend,
+                &d.embedder,
+                self.shared.causal_hubert_ready(&g.lite_mode),
+            )
+            .to_string(),
             chunk_ms: m.chunk_ms(),
             context_ms: m.context_ms(),
             crossfade_ms: g.effective_crossfade_ms(m.chunk_ms()),
@@ -2702,6 +2874,9 @@ impl Worker {
                     .join(format!("{name}.bin"))
             }
         };
+        // 因果的 HuBERT: 軽量化モード 2 のときだけ渡す
+        let lite_mode = rvcn::LiteMode::from_name(&key.lite_mode).unwrap_or_default();
+        let causal_hubert = self.shared.causal_hubert_path(lite_mode.name());
         let config = rvcn::Config {
             backend: rvcn::Backend::from_name(&key.backend)
                 .ok_or_else(|| ServerCoreError::invalid("unknown backend"))?,
@@ -2716,6 +2891,8 @@ impl Worker {
             context_sec: key.context_ms as f64 / 1000.0,
             crossfade_sec: key.crossfade_ms as f64 / 1000.0,
             sola_sec: key.sola_ms as f64 / 1000.0,
+            lite_mode,
+            causal_hubert,
             f0_mode: if key.f0_mode == "full" {
                 rvcn::F0Mode::Full
             } else {
@@ -2992,6 +3169,7 @@ impl Worker {
                             info.resample_delay_in_sec + info.resample_delay_out_sec,
                         ),
                         chunk_sec: key.chunk_ms as f64 / 1000.0,
+                        causal_hubert: info.causal_hubert,
                         index: info.index_loaded.then(|| EngineIndexStatus {
                             vectors: info.index_vectors,
                             lists: info.index_lists,
@@ -3002,10 +3180,12 @@ impl Worker {
                     };
                     log_info!(
                         "engine",
-                        "built model={:?} backend={} precision={} build_ms={:.0} previous_kept={} cache_entries_in_use={} index={} description={:?}",
+                        "built model={:?} backend={} precision={} lite_mode={} causal_hubert={} build_ms={:.0} previous_kept={} cache_entries_in_use={} index={} description={:?}",
                         es.model,
                         es.backend,
                         key.precision,
+                        key.lite_mode,
+                        es.causal_hubert,
                         es.build_ms,
                         reuse,
                         self.shared.cache_in_use.lock().unwrap().len(),
@@ -3418,5 +3598,35 @@ impl Worker {
         self.monitor = None;
         self.engine = None;
         self.sleep = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 因果的 HuBERT を使うのは、CPU バックエンド、ContentVec で学習された声のモデル、ファイルが使える状態、の
+    /// すべてがそろったときだけ。それ以外では、lite2 の代わりに lite1 をエンジンに渡す。
+    #[test]
+    fn lite2_falls_back_to_lite1() {
+        let mode = "lite2";
+        assert_eq!(engine_lite_mode(mode, "cpu", "contentvec", true), mode);
+        assert_eq!(engine_lite_mode(mode, "cpu", "contentvec", false), "lite1");
+        assert_eq!(
+            engine_lite_mode(mode, "cpu", "japanese-hubert-base", true),
+            "lite1"
+        );
+        assert_eq!(engine_lite_mode(mode, "cpu", "spin-v2", true), "lite1");
+        for backend in ["tensorrt", "directml", "metal"] {
+            assert_eq!(engine_lite_mode(mode, backend, "contentvec", true), "lite1");
+            assert!(!uses_causal_hubert(mode, backend, "contentvec"));
+        }
+        assert!(uses_causal_hubert(mode, "cpu", "contentvec"));
+        assert_eq!(engine_lite_mode("lite1", "cpu", "spin-v2", false), "lite1");
+        assert_eq!(
+            engine_lite_mode("original", "metal", "spin-v2", false),
+            "original"
+        );
+        assert!(!uses_causal_hubert("lite1", "cpu", "contentvec"));
     }
 }

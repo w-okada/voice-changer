@@ -8,7 +8,7 @@
 //! | `model_settings`| 各モデルの `meta.json` の `settings` を既定値に書き直す (何も消さない)                  |
 //! | `models`        | `models/<id>/` の `model.pth` / `model.index` / `icon` / `meta.json`、空になったフォルダ |
 //! | `cache`         | キャッシュ置き場の、命名規則に合うファイル (`cache.rs`) と `cache_index.json`           |
-//! | `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と `shared/embedders/` の特徴抽出モデル、その `.sha256` / `.part`、`.download.lock` |
+//! | `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と `shared/embedders/` の特徴抽出モデル、`shared/causal_hubert/` の因果的 HuBERT、その `.sha256` / `.part`、`.download.lock` |
 //! | `tls`           | `tls/` の `cert.pem` / `key.pem` / `info.txt`                                           |
 //! | `logs`          | ログ置き場の `vcclient-server.log` と古い世代 (`.log.1` …)                              |
 //!
@@ -388,6 +388,25 @@ fn plan(layout: &Layout, target: Target) -> Plan {
                 }
                 p.files.extend(own_file(&embedders, ".download.lock"));
             }
+            // 因果的 HuBERT (shared/causal_hubert/)。場所を明示したファイルは別の場所にあるので、ここには無い
+            let causal = p.dir.join("causal_hubert");
+            if fs::symlink_metadata(&causal).is_ok_and(|m| m.is_dir()) {
+                for spec in crate::shared::causal_hubert_specs() {
+                    let Some(base) = Path::new(spec.file).file_name().and_then(|n| n.to_str())
+                    else {
+                        continue;
+                    };
+                    if let Some(f) = own_file(&causal, base) {
+                        p.items += 1;
+                        p.files.push(f);
+                    }
+                    for suffix in [".sha256", ".part"] {
+                        p.files
+                            .extend(own_file(&causal, &format!("{base}{suffix}")));
+                    }
+                }
+                p.files.extend(own_file(&causal, ".download.lock"));
+            }
         }
         Target::GpuRuntime => {
             if !enter(&mut p, root.join("runtime").join("tensorrt")) {
@@ -655,6 +674,16 @@ mod tests {
         put(&d.join("shared/rmvpe.pt.part"), 40);
         put(&d.join("shared/.download.lock"), 1);
         put(&d.join("shared/mine.pt"), 8);
+        put(&d.join("shared/causal_hubert/contentvec_causal_2a.pt"), 90);
+        put(
+            &d.join("shared/causal_hubert/contentvec_causal_2a.pt.sha256"),
+            70,
+        );
+        put(
+            &d.join("shared/causal_hubert/contentvec_causal_2a.pt.part"),
+            30,
+        );
+        put(&d.join("shared/causal_hubert/mine.pt"), 8);
         put(&d.join("tls/cert.pem"), 20);
         put(&d.join("tls/key.pem"), 20);
         put(&d.join("tls/info.txt"), 5);
@@ -670,7 +699,7 @@ mod tests {
         put(&d.join("notes.txt"), 1);
     }
 
-    const FOREIGN: [&str; 11] = [
+    const FOREIGN: [&str; 12] = [
         "logs/vcclient-server.log.bak",
         "logs/other.log",
         "third-party-wheels/pkg/a.whl",
@@ -680,6 +709,7 @@ mod tests {
         "models/voice-b/notes.txt",
         "cache/other.bin",
         "shared/mine.pt",
+        "shared/causal_hubert/mine.pt",
         "tls/my-ca.pem",
         "tmp/keep.txt",
     ];
@@ -728,7 +758,7 @@ mod tests {
         let c = of(Target::Cache);
         assert_eq!((c.files, c.bytes, c.items), (3, 1012, 1));
         let s = of(Target::SharedModels);
-        assert_eq!((s.files, s.bytes, s.items), (4, 411, 1));
+        assert_eq!((s.files, s.bytes, s.items), (7, 601, 2));
         assert_eq!((of(Target::Tls).files, of(Target::Tls).bytes), (3, 45));
         assert_eq!((of(Target::Logs).files, of(Target::Logs).bytes), (2, 130));
         assert_eq!(u.tmp_bytes, 11);
