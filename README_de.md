@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 Ein Echtzeit-Stimmwandler auf KI-Basis. Er läuft mit einer eigenen Inferenz-Engine ohne Python oder PyTorch, und
 jeder Download ist etwa 10 MB groß. Er funktioniert allein mit der CPU; mit einer GPU ist die Latenz geringer.
@@ -15,7 +15,7 @@ v3 ist eine Neuentwicklung. Es ist nicht kompatibel mit den Einstellungen, Daten
 - Nutzung über einen Browser auf einem anderen PC oder einem Smartphone (wandelt mit Mikrofon und Lautsprechern dieses Browsers um)
 - Steuerung aus anderen Anwendungen über eine REST- und WebSocket-API
 - Beispiel-Stimmmodelle direkt in der Oberfläche herunterladen
-- 13 Sprachen, helles und dunkles Design
+- 14 Sprachen, helles und dunkles Design
 
 ### Unterstützte Modelle
 

@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 Penukar suara masa nyata yang menggunakan AI. Ia berjalan pada enjin inferens sendiri tanpa Python atau PyTorch, dan
 setiap muat turun bersaiz kira-kira 10 MB. Ia berfungsi dengan CPU sahaja, dan GPU memberikan kelewatan yang lebih rendah.
@@ -15,7 +15,7 @@ v3 ialah versi yang ditulis semula. Ia tidak serasi dengan tetapan, data atau AP
 - Menggunakannya dari pelayar pada PC lain atau telefon (menukar dengan mikrofon dan pembesar suara pelayar itu)
 - Mengawalnya dari aplikasi lain melalui API REST dan WebSocket
 - Memuat turun model suara contoh dari skrin
-- 13 bahasa, tema cerah dan gelap
+- 14 bahasa, tema cerah dan gelap
 
 ### Model yang disokong
 

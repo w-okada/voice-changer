@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 مغيّر صوت يعمل في الوقت الفعلي ويستخدم الذكاء الاصطناعي. يعمل بمحرك استدلال خاص به دون Python أو PyTorch،
 وحجم كل حزمة تنزيل نحو 10 MB. يعمل على CPU وحده، ومع GPU يقلّ التأخير.
@@ -15,7 +15,7 @@
 - الاستخدام من متصفح على حاسوب آخر أو هاتف (يجري التحويل بميكروفون ذلك المتصفح وسماعاته)
 - التحكم فيه من تطبيقات أخرى عبر API من نوع REST و WebSocket
 - تنزيل نماذج صوتية تجريبية من الشاشة
-- 13 لغة، وسمتان فاتحة وداكنة
+- 14 لغة، وسمتان فاتحة وداكنة
 
 ### النماذج المدعومة
 

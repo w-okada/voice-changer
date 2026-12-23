@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 Un cambia-voce in tempo reale basato sull'IA. Funziona con un proprio motore di inferenza, senza Python né PyTorch, e
 ogni download è di circa 10 MB. Funziona con la sola CPU, e con una GPU la latenza è inferiore.
@@ -15,7 +15,7 @@ La v3 è una riscrittura. Non è compatibile con le impostazioni, i dati o l'API
 - Uso da un browser su un altro PC o su un telefono (converte con il microfono e gli altoparlanti di quel browser)
 - Controllo da altre applicazioni tramite un'API REST e WebSocket
 - Download di modelli vocali di esempio dall'interfaccia
-- 13 lingue, temi chiaro e scuro
+- 14 lingue, temi chiaro e scuro
 
 ### Modelli supportati
 

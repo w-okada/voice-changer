@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 Программа для изменения голоса в реальном времени с помощью ИИ. Она работает на собственном движке инференса, без Python
 и PyTorch, а каждый дистрибутив занимает около 10 MB. Достаточно одного CPU, а с GPU задержка меньше.
@@ -15,7 +15,7 @@ v3 написана заново. Она несовместима с настр�
 - Работа из браузера на другом ПК или телефоне (преобразование с микрофоном и динамиками этого браузера)
 - Управление из других приложений через REST и WebSocket API
 - Скачивание примеров голосовых моделей прямо с экрана
-- 13 языков, светлая и тёмная темы
+- 14 языков, светлая и тёмная темы
 
 ### Поддерживаемые модели
 

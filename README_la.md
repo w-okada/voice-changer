@@ -1,6 +1,6 @@
 # Realtime Voice Changer Client (VCClient) v3
 
-[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
+[日本語](README.md) | [English](README_en.md) | [한국어](README_ko.md) | [中文](README_zh.md) | [Deutsch](README_de.md) | [Español](README_es.md) | [Français](README_fr.md) | [Italiano](README_it.md) | [Русский](README_ru.md) | [Ελληνικά](README_el.md) | [Türkçe](README_tr.md) | [العربية](README_ar.md) | [Bahasa Melayu](README_ms.md) | [Latina](README_la.md)
 
 Programma quod vocem ope AI statim convertit. Propria machina inferendi currit, sine Python et sine PyTorch, et
 quaeque sarcina depromenda circiter 10 MB est. Sola CPU currit; cum GPU mora brevior est.
@@ -15,7 +15,7 @@ v3 ex integro rescripta est. Cum optionibus, datis et API editionis v2 priorumqu
 - Ex navigatro alterius computatri vel telephoni uti (microphono et megaphonis illius navigatri convertit)
 - Ex aliis applicationibus per API REST et WebSocket regere
 - Exemplaria specimina ex pagina arcessere
-- 13 linguae, species clara et obscura
+- 14 linguae, species clara et obscura
 
 ### Exemplaria quae sustinentur
 
