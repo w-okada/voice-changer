@@ -77,7 +77,8 @@ class DmlPipeline {
   }
   // phone: [768][T], the output of the HuBERT graph of this call (process_window has already updated the F0)
   void edit_phone(float* phone) {
-    mixer.apply(phone, true, has_f0 ? last_pitchf_ : nullptr, *pool_);
+    if (has_f0) mixer.set_voicing(f0_raw.data(), f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
+    mixer.apply(phone, true, has_f0, *pool_);
     ms_index = mixer.ms_last;
   }
 
@@ -365,9 +366,11 @@ class DmlSinglePipeline {
     mixer.index = std::move(ix);
     mixer.prepare(T, hubert_frames, opt.skip_head);
   }
-  // phone: [768][T] (output of g_h), pitchf: T values of this call (null for models without F0)
-  void edit_phone(float* phone, const float* pitchf) {
-    mixer.apply(phone, true, has_f0 ? pitchf : nullptr, *pool_);
+  // phone: [768][T] (output of g_h); f0_tail: pitchf[T] | coarse[T] | f0_raw[f0_frames] of this call, the end of the output
+  // of g (null for models without F0)
+  void edit_phone(float* phone, const float* f0_tail) {
+    if (f0_tail) mixer.set_voicing(f0_tail + 2 * T, f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
+    mixer.apply(phone, true, f0_tail != nullptr, *pool_);
     ms_index = mixer.ms_last;
   }
   // node index marks (for backends that choose a precision per node).  In `g`: [0, mark_hubert) HuBERT (non-split
