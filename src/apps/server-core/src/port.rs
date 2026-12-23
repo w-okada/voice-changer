@@ -25,11 +25,16 @@ pub struct OutBlock {
 /// 出力の受け取り側。false を返すと接続を切る (受け手がいなくなったとき)。
 pub type OutSink = Box<dyn FnMut(OutBlock) -> bool + Send>;
 
+/// 入力をためておく上限 (秒)。設定できる最大 (チャンク 2 秒 + 滞留 10 秒) より長くして、動作中の滞留の扱いには影響させない。
+const MAX_QUEUE_SEC: usize = 15;
+
 struct Session {
     id: u64,
     in_rate: u32,
     out_rate: u32,
     queue: VecDeque<f32>,
+    /// 変換スレッドが待っているサンプル数 (0: 待っていない)。そろうまでは起こさない。
+    want: usize,
     /// 受け取った入力サンプルの累計。
     received: u64,
     dropped: u64,
@@ -90,6 +95,7 @@ impl StreamPort {
             in_rate,
             out_rate,
             queue: VecDeque::new(),
+            want: 0,
             received: 0,
             dropped: 0,
             seq: 0,
@@ -107,17 +113,38 @@ impl StreamPort {
     }
 
     /// 入力を積む。接続が既に無ければ false。
+    /// 取り出す側が止まっている間 (停止中、エンジンの構築中) も届き続けるので、[`MAX_QUEUE_SEC`] を超えた古い分は捨てる。
     pub fn push(&self, id: u64, samples: &[f32]) -> bool {
         let mut g = self.inner.lock().unwrap();
         match g.0.as_mut() {
             Some(s) if s.id == id => {
                 s.queue.extend(samples.iter().copied());
                 s.received += samples.len() as u64;
-                self.arrived.notify_all();
+                let over = s
+                    .queue
+                    .len()
+                    .saturating_sub(MAX_QUEUE_SEC * s.in_rate as usize);
+                if over > 0 {
+                    s.queue.drain(..over);
+                    s.dropped += over as u64;
+                }
+                if s.want != 0 && s.queue.len() >= s.want {
+                    s.want = 0;
+                    self.arrived.notify_all();
+                }
                 true
             }
             _ => false,
         }
+    }
+
+    /// 接続が無い間、つながるまで待つ (最長 `timeout`)。
+    pub(crate) fn wait_session(&self, timeout: Duration) {
+        let g = self.inner.lock().unwrap();
+        let _ = self
+            .arrived
+            .wait_timeout_while(g, timeout, |g| g.0.is_none())
+            .unwrap();
     }
 
     pub fn status(&self) -> Option<PortStatus> {
@@ -165,7 +192,17 @@ impl StreamPort {
                 .is_some_and(|s| s.id == id && s.queue.len() >= n)
         };
         if !ready(&g) {
-            g = self.arrived.wait_timeout(g, timeout).unwrap().0;
+            if let Some(s) = g.0.as_mut().filter(|s| s.id == id) {
+                s.want = n;
+            }
+            g = self
+                .arrived
+                .wait_timeout_while(g, timeout, |g| !ready(g))
+                .unwrap()
+                .0;
+            if let Some(s) = g.0.as_mut() {
+                s.want = 0;
+            }
             if !ready(&g) {
                 return Take::Wait;
             }
@@ -197,5 +234,51 @@ impl StreamPort {
         if !(s.sink)(block) {
             g.0 = None;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn input_is_bounded_while_nobody_takes_it() {
+        let port = StreamPort::new();
+        let id = port.attach(8000, 8000, Box::new(|_| true)).unwrap();
+        // 1 秒ずつ 60 秒分。通し番号を値にして、残るのが新しい方であることを確かめる
+        for sec in 0..60 {
+            assert!(port.push(id, &vec![sec as f32; 8000]));
+        }
+        let st = port.status().unwrap();
+        assert_eq!(st.queued_ms, MAX_QUEUE_SEC as f64 * 1000.0);
+        assert_eq!(st.dropped_ms, (60 - MAX_QUEUE_SEC) as f64 * 1000.0);
+        let mut out = Vec::new();
+        let all = MAX_QUEUE_SEC * 8000;
+        match port.take(id, all, 0, &mut out, Duration::ZERO) {
+            Take::Ready(end, dropped) => {
+                assert_eq!(end, 60 * 8000);
+                assert_eq!(dropped, (60 - MAX_QUEUE_SEC) as u64 * 8000);
+            }
+            Take::Wait => panic!("not ready"),
+        }
+        assert_eq!((out[0], out[all - 1]), ((60 - MAX_QUEUE_SEC) as f32, 59.0));
+    }
+
+    #[test]
+    fn take_waits_through_small_pushes_until_a_block_is_complete() {
+        let port = std::sync::Arc::new(StreamPort::new());
+        let id = port.attach(8000, 8000, Box::new(|_| true)).unwrap();
+        let sender = port.clone();
+        let t = std::thread::spawn(move || {
+            for _ in 0..8 {
+                std::thread::sleep(Duration::from_millis(3));
+                sender.push(id, &[0.5; 80]);
+            }
+        });
+        let mut out = Vec::new();
+        let r = port.take(id, 640, 8000, &mut out, Duration::from_secs(10));
+        assert!(matches!(r, Take::Ready(640, 0)));
+        assert_eq!(out.len(), 640);
+        t.join().unwrap();
     }
 }

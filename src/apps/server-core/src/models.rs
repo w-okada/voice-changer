@@ -214,6 +214,18 @@ impl ModelStore {
                 }
             }
         }
+        // 取り込みの途中で落ちたときの作業フォルダ (モデル本体の複製が入っているので大きい) も同じ
+        if let Ok(entries) = fs::read_dir(&root) {
+            for e in entries.flatten() {
+                if e.file_name()
+                    .to_str()
+                    .is_some_and(|n| n.starts_with(".import-"))
+                    && e.file_type().is_ok_and(|t| t.is_dir())
+                {
+                    let _ = fs::remove_dir_all(e.path());
+                }
+            }
+        }
         let store = ModelStore {
             root,
             tmp,
@@ -707,7 +719,13 @@ impl ModelStore {
     }
 
     pub fn delete(&self, id: &str) -> ServerCoreResult<()> {
+        let result = self.remove_dir(id);
+        // 消し終えてから知らせる (先に知らせると、消える前の一覧を読み直されてしまう)
         self.touch();
+        result
+    }
+
+    fn remove_dir(&self, id: &str) -> ServerCoreResult<()> {
         let _guard = self.lock.lock().unwrap();
         let dir = self.dir(id)?;
         if !dir.join("meta.json").is_file() {
@@ -723,5 +741,27 @@ impl ModelStore {
             return fs::remove_file(&dir).map_err(|e| ServerCoreError::io("delete model", e));
         }
         fs::remove_dir_all(&dir).map_err(|e| ServerCoreError::io("delete model", e))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn leftovers_of_an_interrupted_import_are_removed_at_startup() {
+        let d = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("target/tmp")
+            .join(format!("models-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        for name in [".import-1-2", "kept", ".other"] {
+            fs::create_dir_all(d.join("models").join(name)).unwrap();
+            fs::write(d.join("models").join(name).join("model.pth"), b"x").unwrap();
+        }
+        ModelStore::open(&d).unwrap();
+        assert!(!d.join("models/.import-1-2").exists());
+        assert!(d.join("models/kept/model.pth").exists());
+        assert!(d.join("models/.other/model.pth").exists());
+        fs::remove_dir_all(&d).unwrap();
     }
 }

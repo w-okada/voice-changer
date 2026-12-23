@@ -140,6 +140,7 @@ export interface PerfStatus {
   input_dropped_ms: number;
   device_in_overruns: number;
   device_out_underruns: number;
+  device_out_overruns?: number;
   // 以下は古いサーバには無い
   monitor_underruns?: number;
   monitor_overruns?: number;

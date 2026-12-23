@@ -187,6 +187,8 @@ pub struct PerfStatus {
     /// デバイス入力の取りこぼし回数 / デバイス出力の不足回数。
     pub device_in_overruns: u64,
     pub device_out_underruns: u64,
+    /// デバイス出力がたまりすぎて、古い分を捨てた回数 (出力デバイスの時計が入力より遅い)。
+    pub device_out_overruns: u64,
     /// モニタ出力の不足回数 (デバイスが音を要求したときに足りなかった) と、たまりすぎて捨てた回数。
     pub monitor_underruns: u64,
     pub monitor_overruns: u64,
@@ -399,11 +401,17 @@ struct Shared {
     /// GPU 用ライブラリの取得の進み具合 (何もしていなければ None) と、中止の依頼。
     gpu_runtime: Mutex<Option<GpuRuntimeProgress>>,
     gpu_runtime_cancel: AtomicBool,
+    /// 状態通知用に覚えておく GPU 用ライブラリの状態と、調べた時刻 ([`GPU_STATUS_TTL`])。
+    gpu_status: Mutex<Option<CachedGpuStatus>>,
     /// 並べ替えの回数 (`status.models_rev` に足す)。
     order_rev: std::sync::atomic::AtomicU64,
     /// 最後に保存した設定 (ログに「何が何から何へ」を書くため)。
     last_saved: Mutex<serde_json::Value>,
 }
+
+/// 状態通知に載せる GPU 用ライブラリの状態を調べ直す間隔 (取得や初期化で変わったときは、すぐ調べ直す)。
+const GPU_STATUS_TTL: Duration = Duration::from_secs(5);
+type CachedGpuStatus = (Instant, Option<crate::gpu_runtime::GpuRuntimeStatus>);
 
 /// GPU 用ライブラリの取得の途中経過。
 #[derive(Clone)]
@@ -458,8 +466,29 @@ impl Shared {
         })
     }
 
+    /// [`gpu_runtime_status`](Self::gpu_runtime_status) と同じ内容を、最長 [`GPU_STATUS_TTL`] の間は使い回す。
+    /// 調べ直すたびに、バックエンドと NVIDIA のドライバを dlopen で探し、ファイルも見に行くので、
+    /// 1 秒に何度も呼ばれる状態通知からはこちらを使う。
+    fn gpu_runtime_status_cached(&self) -> Option<crate::gpu_runtime::GpuRuntimeStatus> {
+        // 調べている間はロックを持ったままにして、同時に来た要求にも 1 回で済ませる
+        let mut slot = self.gpu_status.lock().unwrap();
+        if let Some((at, status)) = slot.as_ref()
+            && at.elapsed() < GPU_STATUS_TTL
+        {
+            return status.clone();
+        }
+        let status = self.gpu_runtime_status();
+        *slot = Some((Instant::now(), status.clone()));
+        status
+    }
+
+    fn forget_gpu_status(&self) {
+        *self.gpu_status.lock().unwrap() = None;
+    }
+
     fn set_gpu_runtime(&self, progress: Option<GpuRuntimeProgress>) {
         *self.gpu_runtime.lock().unwrap() = progress;
+        self.forget_gpu_status();
         self.status.lock().unwrap().revision += 1;
     }
 
@@ -771,11 +800,7 @@ impl Shared {
                     if self.shutdown.load(Ordering::Acquire) {
                         return;
                     }
-                    p = self
-                        .pending_cv
-                        .wait_timeout(p, Duration::from_millis(200))
-                        .unwrap()
-                        .0;
+                    p = self.pending_cv.wait(p).unwrap();
                 }
             }
             if !self.shutdown.load(Ordering::Acquire) {
@@ -959,6 +984,7 @@ impl ServerCore {
             sample_lock: Mutex::new(()),
             gpu_runtime: Mutex::new(None),
             gpu_runtime_cancel: AtomicBool::new(false),
+            gpu_status: Mutex::new(None),
             last_saved: Mutex::new(saved_at_start),
         });
         // 共用モデル: 状態が変わるたびに status に写す (不足していれば、ここから取得が始まる)
@@ -1750,6 +1776,7 @@ impl ServerCore {
             let _store = self.shared.store.guard();
             *self.shared.pending.lock().unwrap() = PendingSave::default();
             let report = reset::reset(&self.layout(), targets);
+            self.shared.forget_gpu_status();
             if !settings {
                 // 設定は残す: モデルの選択が外れたことなどを書いておく
                 let d = self.shared.desired.lock().unwrap();
@@ -1893,9 +1920,20 @@ impl ServerCore {
         let mut s = self.shared.status.lock().unwrap().clone();
         s.ws = self.shared.port.status();
         s.samples = self.shared.sample_progress();
-        s.gpu_runtime = self.shared.gpu_runtime_status();
-        s.models_rev = self.shared.store.rev() + self.shared.order_rev.load(Ordering::Relaxed);
+        s.gpu_runtime = self.shared.gpu_runtime_status_cached();
+        s.models_rev = self.models_rev();
         s
+    }
+
+    fn models_rev(&self) -> u64 {
+        self.shared.store.rev() + self.shared.order_rev.load(Ordering::Relaxed)
+    }
+
+    /// 状態が変わったかどうかだけを安く見るための値 (状態の版、ストリームポート、モデルの一覧の版)。
+    /// 前回と同じなら、[`status`](Self::status) を作り直して送る必要はない。
+    pub fn status_key(&self) -> (u64, Option<crate::port::PortStatus>, u64) {
+        let revision = self.shared.status.lock().unwrap().revision;
+        (revision, self.shared.port.status(), self.models_rev())
     }
 
     fn wait_applied(&self, generation: u64, timeout: Duration) -> bool {
@@ -1934,7 +1972,12 @@ impl ServerCore {
 
 impl Drop for ServerCore {
     fn drop(&mut self) {
-        self.shared.shutdown.store(true, Ordering::Release);
+        {
+            // 待つ側は時間切れなしで待つので、確かめてから待ちに入るまでの間に知らせて取りこぼさないよう、ロックの中で立てる
+            let _desired = self.shared.desired.lock().unwrap();
+            let _pending = self.shared.pending.lock().unwrap();
+            self.shared.shutdown.store(true, Ordering::Release);
+        }
         self.shared.wake.notify_all();
         self.shared.pending_cv.notify_all();
         if let Some(t) = self.thread.take() {
@@ -2083,6 +2126,8 @@ const SUMMARY_EVERY: Duration = Duration::from_secs(60);
 struct Worker {
     log: WorkerLog,
     affinity: Affinity,
+    /// 最後に GPU キャッシュを掃除したときの (上限, 使用中のもの)。
+    cache_checked: Option<(u64, HashSet<String>)>,
     /// プロセスの優先度について最後に決めた値 (None: まだ何もしていない)。
     process_high: Option<bool>,
     /// スリープの抑止 (持っている間だけ有効)。
@@ -2104,6 +2149,8 @@ struct Worker {
     io: Option<Io>,
     /// 素通し用 (入力レート → 出力レート)。素通しはエンジンを通らないので、ここだけ自前で変換する。
     pass: Option<Resampler>,
+    /// 直前のブロックが素通しだったか。
+    passthrough: bool,
     /// エンジンに設定してある (入力レート, 出力レート)。
     rates: (u32, u32),
     /// いま相手にしているストリームポートの接続。
@@ -2139,6 +2186,7 @@ impl Worker {
                 summary_misses: 0,
             },
             affinity: Affinity::capture(),
+            cache_checked: None,
             process_high: None,
             sleep: None,
             sleep_failed: false,
@@ -2153,6 +2201,7 @@ impl Worker {
             engine: None,
             io: None,
             pass: None,
+            passthrough: false,
             rates: (0, 0),
             session: None,
             times: Vec::with_capacity(512),
@@ -2208,11 +2257,15 @@ impl Worker {
             self.shared.cache_in_use.lock().unwrap().clear();
         }
         let in_use = self.shared.cache_in_use.lock().unwrap().clone();
-        let removed = cache::enforce(
-            &self.shared.cache_dir(),
-            self.desired.global.gpu_cache_max_bytes(),
-            &in_use,
-        );
+        // ここは設定の変更 (スライダーの操作) のたびに、変換スレッドの中で通る。上限も使用中のものも変わっていなければ、
+        // ディスクを見に行かない
+        let key = (self.desired.global.gpu_cache_max_bytes(), in_use);
+        let removed = if self.cache_checked.as_ref() == Some(&key) {
+            cache::Removed::default()
+        } else {
+            cache::enforce(&self.shared.cache_dir(), key.0, &key.1)
+        };
+        self.cache_checked = Some(key);
         if !removed.entries.is_empty() {
             log_info!(
                 "cache",
@@ -2351,14 +2404,16 @@ impl Worker {
         self.log.dropped_ms = p.input_dropped_ms;
         let xruns = p.device_in_overruns
             + p.device_out_underruns
+            + p.device_out_overruns
             + p.monitor_underruns
             + p.monitor_overruns;
         if xruns > self.log.xruns && self.log.device.hit(xruns - self.log.xruns) {
             log_warn!(
                 "perf",
-                "audio device overrun / underrun input_overruns={} output_underruns={} monitor_underruns={} monitor_overruns={}",
+                "audio device overrun / underrun input_overruns={} output_underruns={} output_overruns={} monitor_underruns={} monitor_overruns={}",
                 p.device_in_overruns,
                 p.device_out_underruns,
+                p.device_out_overruns,
                 p.monitor_underruns,
                 p.monitor_overruns
             );
@@ -2537,7 +2592,9 @@ impl Worker {
         // モニタのデバイスの時計が遅いと、たまり続けて遅れが伸びる。0.25 秒 + 1 ブロックを超えていたら、たまった分を捨てる
         let queued = m.producer.len();
         if queued > m.rate as usize / 4 + data.len() {
-            m.audio.flush_req.fetch_add(1, Ordering::AcqRel);
+            m.audio
+                .trim_to
+                .store(data.len() + m.rate as usize / 10, Ordering::Release);
             m.overruns += 1;
         }
         m.producer.push(data);
@@ -2622,7 +2679,11 @@ impl Worker {
         // 失敗したら止める (同じ失敗を繰り返さない)。望む状態も書き換える。
         {
             let mut d = self.shared.desired.lock().unwrap();
-            d.running = false;
+            // 失敗したのは、いま反映していた世代。その間に新しい指示 (別のモデルを選んだ、設定を直した等) が来ていたら、
+            // そちらの「動作中」は消さない (消すと、次の指示で始まるはずの変換が黙って止まる)
+            if d.generation == self.seen {
+                d.running = false;
+            }
             self.desired.running = false;
         }
         self.set_status(|s| {
@@ -3187,7 +3248,9 @@ impl Worker {
             Source::Mic { consumer, .. } => {
                 let have = consumer.len();
                 if have < need {
-                    std::thread::sleep(Duration::from_millis(2));
+                    // そろったら取り込み側が起こす。時間切れは、設定の変更やデバイスの停止を見に戻るため
+                    io.audio
+                        .wait_input(consumer, need, Duration::from_millis(10));
                     return None;
                 }
                 if have > need + max_backlog_ms * per_ms {
@@ -3203,7 +3266,7 @@ impl Worker {
             }
             Source::Port => {
                 let Some(id) = session else {
-                    std::thread::sleep(Duration::from_millis(10));
+                    self.shared.port.wait_session(Duration::from_millis(20));
                     return None;
                 };
                 match self.shared.port.take(
@@ -3228,9 +3291,19 @@ impl Worker {
         let Some(io) = self.io.as_mut() else { return };
         match &mut io.sink {
             Sink::Speaker { producer, .. } => {
-                self.perf.output_queue_ms =
-                    producer.len() as f64 * 1000.0 / self.rates.1.max(1) as f64;
+                let rate = self.rates.1.max(1) as usize;
+                let queued = producer.len();
+                self.perf.output_queue_ms = queued as f64 * 1000.0 / rate as f64;
                 producer.push(block);
+                // 出力デバイスの時計が入力より遅いと、たまり続けて遅れが伸びる (リングは 2 秒以上ある)。入力の滞留を
+                // まとめて変換した分 (max_backlog まで) は許し、それを超えたら古い分を捨てる
+                let backlog_ms = self.desired.global.max_backlog_ms().max(250) as usize;
+                if queued > backlog_ms * rate / 1000 + 2 * block.len() {
+                    io.audio
+                        .trim_to
+                        .store(block.len() + rate / 10, Ordering::Release);
+                    self.perf.device_out_overruns += 1;
+                }
             }
             Sink::Port => {
                 if let Some(id) = self.session {
@@ -3265,7 +3338,22 @@ impl Worker {
         let mut block = std::mem::take(&mut self.buf_out);
         block.clear();
         let mut error = None;
-        if passthrough {
+        // 素通しと変換を切り替えたら、使っていなかった側の古い履歴を消す (残すと、切り替え前の声の断片が混ざる)
+        if passthrough != self.passthrough {
+            self.passthrough = passthrough;
+            if passthrough {
+                if let Some(p) = self.pass.as_mut() {
+                    p.reset();
+                }
+            } else if let Some((_, engine)) = self.engine.as_mut()
+                && let Err(e) = engine.reset()
+            {
+                error = Some(e.to_string());
+            }
+        }
+        if error.is_some() {
+            // 下で止める
+        } else if passthrough {
             if let Some(p) = self.pass.as_mut() {
                 p.process(&self.buf_in, &mut block);
             }
@@ -3369,14 +3457,15 @@ impl Worker {
                 continue;
             }
             if self.io.is_none() || self.engine.is_none() || !self.desired.running {
-                let d = self.shared.desired.lock().unwrap();
-                if d.generation == self.seen {
-                    let _ = self
-                        .shared
-                        .wake
-                        .wait_timeout(d, Duration::from_millis(100))
-                        .unwrap();
-                }
+                // 止まっている間は、望む状態が変わる (か終了する) まで眠る
+                let seen = self.seen;
+                let _unused = self
+                    .shared
+                    .wake
+                    .wait_while(self.shared.desired.lock().unwrap(), |d| {
+                        d.generation == seen && !self.shared.shutdown.load(Ordering::Acquire)
+                    })
+                    .unwrap();
                 continue;
             }
             // モニタのデバイスが止まった (抜かれた等): モニタだけ閉じて警告を出し、変換は続ける
