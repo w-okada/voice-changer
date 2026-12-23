@@ -17,7 +17,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use std::{
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, AtomicUsize, Ordering},
     },
     time::Duration,
 };
@@ -28,6 +28,11 @@ pub struct AudioShared {
     /// 推論スレッドが増やすと、出力側がリングを空にして応答する。
     pub flush_req: AtomicU64,
     pub flush_ack: AtomicU64,
+    /// 0 以外にすると、出力側が次のコールバックで、新しい方からこのサンプル数だけ残して古い分を捨てる (0 に戻して応答する)。
+    pub trim_to: AtomicUsize,
+    /// 入力を待っている変換スレッドと、待っているサンプル数 (0: 待っていない)。そろったら取り込み側が 1 回だけ起こす。
+    reader: std::thread::Thread,
+    want: AtomicUsize,
     pub in_overruns: AtomicU64,
     pub in_dropped_frames: AtomicU64,
     pub out_underruns: AtomicU64,
@@ -51,6 +56,9 @@ impl AudioShared {
             accepting: AtomicBool::new(false),
             flush_req: AtomicU64::new(0),
             flush_ack: AtomicU64::new(0),
+            trim_to: AtomicUsize::new(0),
+            reader: std::thread::current(),
+            want: AtomicUsize::new(0),
             in_overruns: AtomicU64::new(0),
             in_dropped_frames: AtomicU64::new(0),
             out_underruns: AtomicU64::new(0),
@@ -64,6 +72,23 @@ impl AudioShared {
             out_callback_frames: AtomicU32::new(0),
             device_xruns: AtomicU64::new(0),
             stream_error: Mutex::new(None),
+        }
+    }
+    /// 入力が `samples` たまるまで待つ (最長 `timeout`。早めに返ることもあるので、呼び出し側が量を確かめ直す)。
+    /// この `AudioShared` を作ったスレッドから呼ぶこと。
+    pub fn wait_input(&self, consumer: &Consumer, samples: usize, timeout: Duration) {
+        self.want.store(samples, Ordering::SeqCst);
+        // 印を付ける直前に届いていたら待たない (それでも行き違ったときは timeout で戻る)
+        if consumer.len() < samples {
+            std::thread::park_timeout(timeout);
+        }
+        self.want.store(0, Ordering::SeqCst);
+    }
+    /// 取り込み側: 待っている量がそろっていたら起こす (確保もロックもしない)。
+    fn wake_reader(&self, queued: usize) {
+        let want = self.want.load(Ordering::SeqCst);
+        if want != 0 && queued >= want && self.want.swap(0, Ordering::SeqCst) != 0 {
+            self.reader.unpark();
         }
     }
     pub fn set_gain_db(&self, db: f32) {
@@ -117,6 +142,7 @@ impl Capture {
                 .in_dropped_frames
                 .fetch_add((mono.len() - written) as u64, Ordering::Relaxed);
         }
+        self.shared.wake_reader(self.producer.len());
     }
 }
 
@@ -144,6 +170,10 @@ impl Render {
             self.started = false;
             self.seen_flush = request;
             self.shared.flush_ack.store(request, Ordering::Release);
+        }
+        if self.shared.trim_to.load(Ordering::Relaxed) != 0 {
+            let keep = self.shared.trim_to.swap(0, Ordering::AcqRel);
+            self.consumer.skip(self.consumer.len().saturating_sub(keep));
         }
     }
     fn finish(&self, out: &mut [f32]) {
@@ -1079,5 +1109,51 @@ mod exclusive_streams {
             opened.input = Some(AudioStream::Exclusive(stream));
         }
         Ok((capture, render))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Instant;
+
+    #[test]
+    fn trimming_keeps_the_newest_samples_without_an_underrun() {
+        let shared = Arc::new(AudioShared::new(0.0));
+        let (mut producer, consumer) = crate::ring::ring(64);
+        let mut render = Render::new(consumer, shared.clone());
+        let data: Vec<f32> = (0..40).map(|i| i as f32 / 100.0).collect();
+        producer.push(&data);
+        shared.trim_to.store(8, Ordering::Release);
+        let mut out = [0f32; 4];
+        render.fill(&mut out);
+        assert_eq!(out, data[32..36]);
+        assert_eq!(producer.len(), 4);
+        // 依頼は 1 回だけ効く
+        render.fill(&mut out);
+        assert_eq!(out, data[36..40]);
+        assert_eq!(shared.out_underruns.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn capture_wakes_the_waiting_reader_once_enough_has_arrived() {
+        let shared = Arc::new(AudioShared::new(0.0));
+        shared.accepting.store(true, Ordering::Release);
+        let (producer, consumer) = crate::ring::ring(1024);
+        let mut capture = Capture::new(producer, shared.clone());
+        let feeder = std::thread::spawn(move || {
+            for _ in 0..10 {
+                std::thread::sleep(Duration::from_millis(5));
+                capture.feed(&[0.1; 10]);
+            }
+        });
+        let t0 = Instant::now();
+        while consumer.len() < 100 {
+            assert!(t0.elapsed() < Duration::from_secs(10));
+            shared.wait_input(&consumer, 100, Duration::from_secs(5));
+        }
+        // timeout (5 秒) まで寝過ごさずに起きる
+        assert!(t0.elapsed() < Duration::from_secs(4));
+        feeder.join().unwrap();
     }
 }

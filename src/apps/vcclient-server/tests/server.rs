@@ -798,11 +798,11 @@ async fn rest_flow_and_websocket_audio() {
     );
     // 48 kHz → 16 kHz の変換だけが入る (出力はモデルのレートと同じなので変換なし)
     assert!(
-        (delay - 0.002).abs() < 1e-9 && (latency - 0.062).abs() < 1e-9,
+        (delay - 0.004).abs() < 1e-9 && (latency - 0.064).abs() < 1e-9,
         "{st}"
     );
-    // 秒の値は 1 µs に丸めて出す (0.06280000000000001 のような表示にしない)
-    assert_eq!(eng["latency_sec"].to_string(), "0.062", "{st}");
+    // 秒の値は 1 µs に丸めて出す (0.06560000000000001 のような表示にしない)
+    assert_eq!(eng["latency_sec"].to_string(), "0.064", "{st}");
     assert!(
         st["perf"]["resample_ms_last"].as_f64().unwrap() > 0.0,
         "{st}"

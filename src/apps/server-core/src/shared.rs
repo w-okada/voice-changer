@@ -497,15 +497,20 @@ impl SharedModels {
 
     /// 不足しているものの取得を (もう一度) 試す。自動取得が無効でも、利用者が明示して呼んだときは取得する。
     pub fn request_download(&self) {
-        *self.inner.kick.lock().unwrap() = true;
+        // force を先に立てる (逆だと、その間に起きた取得スレッドが「自動取得は無効」とみなして何もしない)
         self.inner.force.store(true, Ordering::Release);
+        *self.inner.kick.lock().unwrap() = true;
         self.inner.kick_cv.notify_all();
     }
 }
 
 impl Drop for SharedModels {
     fn drop(&mut self) {
-        self.inner.stop.store(true, Ordering::Release);
+        {
+            // 取得スレッドが stop を確かめてから待ちに入るまでの間に知らせると、合図を取りこぼして join が終わらない
+            let _kick = self.inner.kick.lock().unwrap();
+            self.inner.stop.store(true, Ordering::Release);
+        }
         self.inner.kick_cv.notify_all();
         if let Some(t) = self.thread.take() {
             let _ = t.join();

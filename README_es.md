@@ -67,7 +67,7 @@ voz convertida (la latencia). La latencia es este tiempo más lo siguiente.
   más espera)
 - Retención del final de la salida, que no es definitivo hasta que se funde con el bloque siguiente: la longitud del
   fundido cruzado más la de SOLA (60 ms de forma predeterminada)
-- Retardo de la conversión de frecuencia de muestreo (unos 3 ms con entrada y salida a 48 kHz)
+- Retardo de la conversión de frecuencia de muestreo (unos 6 ms con entrada y salida a 48 kHz)
 - Búferes de los dispositivos de audio y, a través de una red, el tiempo de transmisión
 
 - v1 se ejecutó con los ejecutables distribuidos en Windows y Mac, y desde el código fuente en Linux. En Windows, el modelo de v1 se

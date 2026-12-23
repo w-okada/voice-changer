@@ -58,6 +58,13 @@ export const fr: Dict = {
   indexRatio: "Taux d'index",
   indexMissing: "Ce modèle n'a pas d'index.",
   protect: "Protection (0.5 = désactivée)",
+  quality: "Qualité",
+  qualityFast: "Faible latence",
+  qualityBalanced: "Équilibré",
+  qualityHigh: "Haute qualité",
+  qualityCustom: "Personnalisé",
+  qualityHelp:
+    "Règle ensemble la durée des blocs, la durée de contexte et la plage de recherche du raccord. Une meilleure qualité ajoute du délai (environ 0,1 s pour Équilibré, 0,2 s pour Haute qualité) ; la charge de calcul reste à peu près la même. La plage de recherche s'applique à tous les modèles.",
   chunkLength: "Durée de bloc (s)",
   contextLength: "Durée de contexte (s)",
   speakerId: "Locuteur",

@@ -58,6 +58,13 @@ export const ko: Dict = {
   indexRatio: "인덱스 비율",
   indexMissing: "이 모델에는 인덱스가 없습니다.",
   protect: "프로텍트 (0.5 = 끔)",
+  quality: "품질",
+  qualityFast: "저지연",
+  qualityBalanced: "균형",
+  qualityHigh: "고품질",
+  qualityCustom: "사용자 지정",
+  qualityHelp:
+    "청크 길이, 컨텍스트 길이, 이음 위치 탐색 범위를 한꺼번에 설정합니다. 품질을 높이면 지연이 늘어납니다 (균형 약 0.1초, 고품질 약 0.2초). 처리 부하는 거의 같습니다. 이음 위치 탐색 범위는 모든 모델에 적용됩니다.",
   chunkLength: "청크 길이 (초)",
   contextLength: "컨텍스트 길이 (초)",
   speakerId: "화자",

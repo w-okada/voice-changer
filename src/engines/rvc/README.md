@@ -102,7 +102,7 @@ cmake --build build -j
 ```
 
 - できるもの: `librvcn.a`、`librvcn.so` (macOS は `librvcn.dylib`。公開するシンボルは `rvcn_*` だけ)、確認ツール
-  (`rvcn_stream_tool`、`rvcn_capi_test`、`rvcn_pth`、`rvcn_index`、`rvcn_resample`、`rvcn_graph_check`、`rvcn_graph_check2`)。
+  (`rvcn_stream_tool`、`rvcn_capi_test`、`rvcn_pth`、`rvcn_index`、`rvcn_resample`、`rvcn_sola`、`rvcn_voicing`、`rvcn_graph_check`、`rvcn_graph_check2`)。
 - `-DRVCN_ARCH_FLAGS="-march=native"` のように命令セットを変えられる。
 - Linux の `librvcn.so` は libstdc++ / libgcc を静的に含む。
 - CMake でできる `librvcn` に入るのは CPU バックエンドだけ (TensorRT は下。DirectML / Metal は Rust の crate からビルドする)。
@@ -171,6 +171,8 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 | `rvcn_pth` | チェックポイントの中身 (設定、テンソルの一覧と要約値) を表示する | `rvcn_pth X.pth [--tensors] [--opaque]` |
 | `rvcn_index` | index ファイルの読み込みと検索の確認、検索の時間 | `rvcn_index --index X.index`<br>`rvcn_index --index X.index --queries q.f32 --out DIR` |
 | `rvcn_resample` | 周波数変換だけを動かす (特性、呼び出しの分け方によらないこと、速さ、ファイルの変換) | `rvcn_resample --from 48000 --to 16000 [--in in.f32 --out out.f32]` |
+| `rvcn_sola` | チャンクのつなぎ目を合成音で確かめる (息の音量が下がらないこと、有声部の波形がそろうこと)。モデル不要 | `rvcn_sola --check` |
+| `rvcn_voicing` | protect が無声フレームだけに効くことを確かめる。モデル不要 | `rvcn_voicing /tmp/tiny.index` |
 | `rvcn_graph_check` | GPU バックエンド用に組んだ synth のグラフを、CPU の参照実装で評価して CPU エンジンと比べる (GPU は要らない) | `rvcn_graph_check --model X.pth` |
 | `rvcn_graph_check2` | 同じく HuBERT / RMVPE のグラフとパイプライン全体 (遅い) | `rvcn_graph_check2 --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav` |
 | `rvcn_trt_optest` | TensorRT バックエンドの演算ごとの確認 (小さなグラフを CPU の参照実装と比べる)。`tools/build_trt.sh` でビルドする | `source tools/trt_env.sh; build-trt/rvcn_trt_optest [--fp16]` |

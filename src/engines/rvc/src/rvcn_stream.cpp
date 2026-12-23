@@ -19,6 +19,7 @@
 #include "rvcn/pipeline.hpp"
 #include "rvcn/resample.hpp"
 #include "rvcn/rvcn.h"
+#include "rvcn/sola.hpp"
 #include "rvcn_internal.hpp"
 #if !defined(_WIN32)
 #include <dlfcn.h>
@@ -366,37 +367,14 @@ int run_chunk(rvcn_stream* s) {
     return r;
   }
   // SOLA: among the sola+1 start positions pick the one whose first `xfade` samples correlate best with the tail
-  // kept from the previous chunk, then crossfade (sin^2) into it.
+  // kept from the previous chunk, then crossfade (sin^2, level-corrected) into it (sola.hpp).
   const int chunk = s->chunk, xf = s->xfade, sola = s->sola;
   const float* tail = s->model_out.data();
   const float* carry = s->carry.data();
   float* out = s->conv.data();
-  int offset = 0;
-  float ce = 0.f;
-  for (int i = 0; i < xf; ++i) ce += carry[i] * carry[i];
-  if (ce > 1e-9f && sola > 0) {
-    float best = -3.4e38f, energy = 0.f;
-    for (int i = 0; i < xf; ++i) energy += tail[i] * tail[i];
-    for (int cand = 0; cand <= sola; ++cand) {
-      float dot = 0.f;
-      const float* seg = tail + cand;
-      for (int i = 0; i < xf; ++i) dot += seg[i] * carry[i];
-      const float score = dot / std::sqrt(energy * ce + 1e-8f);
-      if (score > best) {
-        best = score;
-        offset = cand;
-      }
-      if (cand < sola) {
-        energy += tail[cand + xf] * tail[cand + xf] - tail[cand] * tail[cand];
-        if (energy < 0.f) energy = 0.f;
-      }
-    }
-  }
-  const float* al = tail + offset;
-  for (int i = 0; i < xf; ++i) {
-    const float w = s->fade[size_t(i)];
-    out[i] = al[i] * w + carry[i] * (1.f - w);
-  }
+  const rvcn::SolaJoin join = rvcn::sola_search(tail, carry, xf, sola);
+  const float* al = tail + join.offset;
+  rvcn::sola_mix(al, carry, s->fade.data(), xf, join.rho, out);
   std::memcpy(out + xf, al + xf, sizeof(float) * size_t(chunk - xf));
   std::memcpy(s->carry.data(), al + chunk, sizeof(float) * size_t(xf));
   // to the output rate, into the queue

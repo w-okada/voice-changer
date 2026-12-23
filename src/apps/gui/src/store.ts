@@ -247,7 +247,7 @@ export async function connect() {
       set({ status });
       // 変換が (ほかの操作で) 止まった / 経路がネットワークでなくなったら、このブラウザの音声も止める
       if (
-        browserAudio &&
+        (browserAudio || (startingAudio && before?.state === "running")) &&
         (status.state === "stopped" || status.state === "error" || status.route.input !== "ws")
       ) {
         stopBrowserAudio();
@@ -310,6 +310,8 @@ export function dismissHint() {
 // ---- 操作
 
 let browserAudio: BrowserAudio | null = null;
+/** 開始の途中 (マイクの許可待ちなど) の印。止めたら null にして、あとから開いたものを捨てさせる。 */
+let startingAudio: symbol | null = null;
 
 function setNet(patch: Partial<NetAudio>) {
   set({ net: { ...state.net, ...patch } });
@@ -326,6 +328,7 @@ export async function refreshBrowserDevices() {
 }
 
 function stopBrowserAudio() {
+  startingAudio = null;
   browserAudio?.stop();
   browserAudio = null;
   if (state.net.running) setNet({ running: false, stats: null });
@@ -334,11 +337,13 @@ function stopBrowserAudio() {
 /** `retry`: デバイスが開けなかったとき、少し待って 1 回だけ開き直す (直前まで使っていた側が放し終えるのを待つ)。 */
 async function startBrowserAudio(retry = false) {
   const n = state.net;
-  if (!n.support.audio || !n.enabled || browserAudio) return;
+  if (!n.support.audio || !n.enabled || browserAudio || startingAudio) return;
   const origin = client.baseUrl || window.location.origin;
+  const mine = Symbol("start");
+  startingAudio = mine;
   try {
     setNet({ error: null });
-    browserAudio = await BrowserAudio.start({
+    const audio = await BrowserAudio.start({
       wsBase: origin.replace(/^http/, "ws"),
       token: client.token,
       inputId: n.inputId,
@@ -350,19 +355,32 @@ async function startBrowserAudio(retry = false) {
       autoGainControl: n.autoGainControl,
       onStats: (stats) => setNet({ stats }),
       onEnd: (error) => {
+        // つながった直後に切れたときは、まだ開始の途中のことがある
+        if (startingAudio === mine) startingAudio = null;
         browserAudio = null;
         setNet({ running: false, stats: null, error });
       },
     });
+    if (startingAudio !== mine) {
+      // 開いている間に停止された: マイクを開いたままにしない
+      audio.stop();
+      return;
+    }
+    startingAudio = null;
+    browserAudio = audio;
     setNet({ running: true });
     // 許可が出たので、デバイス名が取れるようになる
     void refreshBrowserDevices();
   } catch (e) {
-    browserAudio = null;
+    // 開いている間に停止されたなら、失敗は知らせない
+    if (startingAudio !== mine) return;
     if (retry) {
       await new Promise((resolve) => setTimeout(resolve, 500));
+      if (startingAudio !== mine) return;
+      startingAudio = null;
       if (isNetwork()) return startBrowserAudio(false);
     }
+    startingAudio = null;
     setNet({ running: false, error: e instanceof Error ? e.message : String(e) });
   }
 }

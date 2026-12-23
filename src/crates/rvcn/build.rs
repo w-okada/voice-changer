@@ -1,17 +1,26 @@
 //! librvcn (src/engines/rvc の C API) をリンクする。
 //!   RVCN_LIB_DIR    … 既にビルド済みの librvcn.a があるディレクトリ。指定があればそれをリンクする (CMake でのビルド結果など)。
 //!   RVCN_ENGINE_DIR … src/engines/rvc の場所 (既定: この crate から見た ../../engines/rvc)。
-//!   CXX             … C++ コンパイラ (既定: clang++-18 / clang++ があればそれ。エンジンは clang でのビルドを前提にしている)。
+//!   CXX             … C++ コンパイラ (既定: clang++-18 / clang++ のうち、使えるもの。エンジンは clang でのビルドを前提にしている)。
 //! RVCN_LIB_DIR が無ければ、cc crate でエンジンの C API (C++20、ヘッダ主体 + src/*.cpp) をその場でビルドする
 //! (CMake 不要。Windows は clang / llvm-mingw、macOS は Apple clang を想定)。
-use std::{env, path::PathBuf, process::Command};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    process::Command,
+};
 
-fn has(cmd: &str) -> bool {
-    Command::new(cmd)
-        .arg("--version")
-        .output()
-        .map(|o| o.status.success())
-        .unwrap_or(false)
+/// このコンパイラで C++20 の標準ライブラリを使ったコードが通るか。あるだけでは足りない:
+/// 古い clang は、新しい GCC の libstdc++ のヘッダを読めないことがある (clang 18 と GCC 16 など)。
+fn works(cxx: &str, dir: &Path) -> bool {
+    let source = dir.join("probe.cpp");
+    let code = "#include <string>\n#include <vector>\nvoid f(std::vector<std::string>& v) { v.push_back(\"x\"); v.resize(9); }\n";
+    std::fs::write(&source, code).is_ok()
+        && Command::new(cxx)
+            .args(["-std=c++20", "-fsyntax-only"])
+            .arg(&source)
+            .output()
+            .is_ok_and(|o| o.status.success())
 }
 
 fn main() {
@@ -68,7 +77,11 @@ fn main() {
         let native = env::var("HOST").ok() == env::var("TARGET").ok();
         if native && env::var_os("CXX").is_none() {
             // エンジンの速度と正確さは clang で確認している。無ければ cc crate の既定 (g++ など) に任せる。
-            if let Some(cxx) = ["clang++-18", "clang++"].into_iter().find(|c| has(c)) {
+            let out = PathBuf::from(env::var_os("OUT_DIR").unwrap());
+            if let Some(cxx) = ["clang++-18", "clang++"]
+                .into_iter()
+                .find(|c| works(c, &out))
+            {
                 build.compiler(cxx);
             }
         }
