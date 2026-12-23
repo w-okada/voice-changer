@@ -195,6 +195,7 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 | `rvcn_tail_check` | 軽量化モード 1 の計算の削減 (CPU の synth が末尾の計算を省く `skip_tail`) を、全部計算した場合と比べる (HiFi-GAN ではビット一致)。synth の時間も出す | `rvcn_tail_check --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav [--skip-tail 4]` |
 | `rvcn_causal_check` | 軽量化モード 2 の因果的 HuBERT の逐次計算を、一度に計算した場合と比べる (丸めの範囲で一致。`reset` の後のやり直しはビット一致)。ブロックごとの時間も出す | `rvcn_causal_check --causal contentvec_causal.pt --wav in.wav [--block 1280] [--out feats.f32]` |
 | `make_causal_hubert.py` | 因果的 HuBERT の重みを、エンジンが読む形式に書き出す (PyTorch が要る。CMake のターゲットではない) | `python tools/make_causal_hubert.py --base pytorch_model.bin --causal causal.pt --out contentvec_causal.pt` |
+| `rvcn_sola` | チャンクのつなぎ目を合成音で確かめる (息の音量が下がらないこと、有声部の波形がそろうこと)。モデル不要 | `rvcn_sola --check` |
 | `rvcn_graph_check` | GPU バックエンド用に組んだ synth のグラフを、CPU の参照実装で評価して CPU エンジンと比べる (GPU は要らない) | `rvcn_graph_check --model X.pth` |
 | `rvcn_graph_check2` | 同じく HuBERT / RMVPE のグラフとパイプライン全体 (遅い) | `rvcn_graph_check2 --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav` |
 | `rvcn_trt_optest` | TensorRT バックエンドの演算ごとの確認 (小さなグラフを CPU の参照実装と比べる)。`tools/build_trt.sh` でビルドする | `source tools/trt_env.sh; build-trt/rvcn_trt_optest [--fp16]` |

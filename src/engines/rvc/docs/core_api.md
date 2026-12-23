@@ -53,6 +53,9 @@
 - チャンクの境界は **16 kHz 側 (入力の周波数変換の後) で数える**。入力レートが 16 kHz でなくても、チャンクは常に
   16 kHz で `chunk_sec × 16000` サンプル。
 - 連続するチャンクの出力は継ぎ目なくつながる (SOLA + sin² クロスフェード。前のチャンクの末尾 `crossfade_sec` 分を持ち越す)。
+  息や無声子音はチャンクごとに別の雑音から作られるので、そのまま重ねると真ん中で約 3 dB 下がる。つなぎ目の相関を見て、その分の
+  音量を補う (相関 1 の有声部は変わらない。`include/rvcn/sola.hpp`、`rvcn_sola` で確かめられる)。
+- `sola_sec` は出力の声の 1 周期より長くないと、波形をそろえられないことがある (100 Hz 以下の低い声では 0.02 を勧める)。
 - モデルが作る音は窓の末尾 `chunk_sec + crossfade_sec + sola_sec` 分で、そのうち最後の `crossfade_sec + sola_sec` は出力せずに
   保留し、次のチャンクの先頭とつなぐ。保留した部分は、モデルが右側の文脈を見るための待ちにもなっている。
   保留した部分の使い方は `lite_mode` で選ぶ (4 節の「軽量化モード」)。
@@ -458,6 +461,7 @@ F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の�
 | 1 チャンクの処理時間 | `rvcn_stream_tool --iters N --warmup W [--period-ms P]` (`--lite-mode 1` で軽量化モード 1、`--lite-mode 2 --causal-hubert X.pt` で軽量化モード 2) |
 | 軽量化モード 1 の計算の削減が出力を変えないこと (CPU、HiFi-GAN) | `rvcn_tail_check --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav` (`tools/rvcn_tail_check.cpp`。末尾を省いた計算と、全部計算した場合の同じ区間がビット一致すること) |
 | 軽量化モード 2 の逐次計算が、まとめて計算した場合と一致すること | `rvcn_causal_check --causal contentvec_causal.pt --wav in.wav` (`tools/rvcn_causal_check.cpp`) |
+| チャンクのつなぎ目 (音量と波形のずれ) | `rvcn_sola --check` (モデル不要) |
 | 周波数変換の特性 | `rvcn_resample --from HZ --to HZ` (`tools/rvcn_resample.cpp`) |
 | index ファイルの読み込みと検索 | `rvcn_index --index X.index` (`tools/rvcn_index.cpp`) |
 | 低レベル API (C からの呼び出し、エラーの返り方) | `rvcn_capi_test synth.pth hubert_base.pt [rmvpe.pt]` |
