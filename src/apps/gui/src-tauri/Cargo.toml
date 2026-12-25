@@ -1,6 +1,6 @@
 [package]
 name = "vcclient-app"
-version = "3.0.2"
+version = "3.0.3"
 edition = "2024"
 publish = false
 description = "VCClient desktop application: the GUI (../dist) in a Tauri window, opened by `vcclient-server --gui`"
