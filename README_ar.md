@@ -146,7 +146,7 @@
 - **استخدام DirectML على Windows 10** يحتاج إلى ملف `DirectML.dll` أحدث تضيفه بنفسك. الملف المرفق مع Windows 10 قديم جدًا،
   ويفشل بدء التحويل بالخطأ `DMLCreateDevice1 failed`. افتح [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) على NuGet، وانقر على
   «Download package»، ثم غيّر امتداد ملف `.nupkg` الذي نزّلته إلى `.zip` واستخرجه، وانسخ `bin\x64-win\DirectML.dll` إلى المجلد
-  الذي يحتوي على `vcclient-server.exe`. لا حاجة إلى ذلك على Windows 11.
+  الذي يحتوي على `vcclient-server.exe`. نظام Windows 11 الذي لم يُحدَّث منذ مدة طويلة يأتي أيضًا بملف `DirectML.dll` قديم ويحتاج إلى الخطوات نفسها (الخطأ هو `the DirectML.dll of this Windows is too old`، وحتى الإصدار 3.0.2 هو `CreateOperator(DML type 157, …) failed`). لا حاجة إلى ذلك على Windows 11 المحدَّث.
 - **Linux (TensorRT)** يحتاج إلى برنامج تشغيل NVIDIA وإلى مكتبات التشغيل NVIDIA TensorRT-RTX و CUDA، وهي
   غير مضمَّنة في الحزمة. اضغط زر التنزيل في قسم الواجهة الخلفية من «إعدادات متقدمة» لتنزيلها
   من مصدر توزيع NVIDIA وحفظها في مجلد البيانات (نحو 90 MB للتنزيل، ونحو 210 MB على القرص).

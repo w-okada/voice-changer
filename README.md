@@ -142,7 +142,7 @@ Applio で学習したモデルのうち、特徴抽出に中国語・日本語�
 - **Windows 10 で DirectML を使う**には、新しい `DirectML.dll` を自分で置く必要があります。Windows 10 に付属のものは古く、
   そのままでは変換を始めると `DMLCreateDevice1 failed` というエラーになります。NuGet の [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) で
   「Download package」を押し、取得した `.nupkg` の拡張子を `.zip` に変えて展開して、中の `bin\x64-win\DirectML.dll` を
-  `vcclient-server.exe` と同じフォルダに置いてください。Windows 11 では要りません。
+  `vcclient-server.exe` と同じフォルダに置いてください。Windows 11 でも、長く更新していない場合は付属の `DirectML.dll` が古く、同じ手順が要ります (エラーは `the DirectML.dll of this Windows is too old`。3.0.2 までは `CreateOperator(DML type 157, …) failed`)。更新済みの Windows 11 では要りません。
 - **Linux (TensorRT)** は、NVIDIA のドライバに加えて、NVIDIA の TensorRT-RTX と CUDA のランタイムライブラリが必要です。
   配布物には入っていません。「詳細設定」のバックエンドの欄にある取得のボタンを押すと、NVIDIA の配布元から取得して
   データの置き場に保存します (取得は約 90 MB、保存後は約 210 MB)。取得すると、NVIDIA のライセンスに同意したことになります。

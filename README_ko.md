@@ -145,7 +145,7 @@ Applio로 학습한 모델 중 특징 추출기로 중국어·일본어·한국�
 - **Windows 10에서 DirectML을 사용**하려면 새 `DirectML.dll`을 직접 넣어야 합니다. Windows 10에 포함된 것은 오래되어,
   그대로는 변환을 시작할 때 `DMLCreateDevice1 failed` 오류가 납니다. NuGet의 [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML)에서
   "Download package"를 누르고, 받은 `.nupkg`의 확장자를 `.zip`으로 바꿔 압축을 푼 다음, 안에 있는 `bin\x64-win\DirectML.dll`을
-  `vcclient-server.exe`와 같은 폴더에 넣으십시오. Windows 11에서는 필요 없습니다.
+  `vcclient-server.exe`와 같은 폴더에 넣으십시오. Windows 11도 오랫동안 업데이트하지 않았다면 포함된 `DirectML.dll`이 오래되어 같은 절차가 필요합니다(오류는 `the DirectML.dll of this Windows is too old`, 3.0.2까지는 `CreateOperator(DML type 157, …) failed`). 업데이트된 Windows 11에서는 필요 없습니다.
 - **Linux (TensorRT)** 는 NVIDIA 드라이버와 NVIDIA TensorRT-RTX 및 CUDA 런타임 라이브러리가 필요하며, 이들은
   배포 파일에 포함되어 있지 않습니다. "고급 설정"의 백엔드 항목에 있는 내려받기 버튼을 누르면 NVIDIA 배포처에서
   내려받아 데이터 폴더에 저장합니다 (다운로드 약 90 MB, 디스크에서 약 210 MB).

@@ -141,6 +141,15 @@ struct Device {
     DML_FEATURE_DATA_FEATURE_LEVELS fl{};
     if (SUCCEEDED(dml->CheckFeatureSupport(DML_FEATURE_FEATURE_LEVELS, sizeof(q), &q, sizeof(fl), &fl)))
       max_feature_level = unsigned(fl.MaxSupportedFeatureLevel);
+    // The graphs use operators of feature level 5.1 (GELU).  With an older DirectML.dll (the one in older versions of
+    // Windows 11) the device is created, and building the graph then fails in CreateOperator with E_INVALIDARG: say why here
+    if (max_feature_level != 0 && max_feature_level < unsigned(DML_FEATURE_LEVEL_5_1)) {
+      char b[32];
+      std::snprintf(b, sizeof b, "%u.%u", max_feature_level >> 12, (max_feature_level >> 8) & 15u);
+      throw std::runtime_error("the DirectML.dll of this Windows is too old (" + dll_path + "): it supports DirectML feature level " + b +
+                               ", and 5.1 or later is needed. Put a newer DirectML.dll next to vcclient-server.exe (see \"Using a GPU\" in "
+                               "the README), or choose the CPU backend.");
+    }
   }
   Device(const Device&) = delete;
   Device& operator=(const Device&) = delete;

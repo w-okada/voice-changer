@@ -153,7 +153,7 @@ Hugging Face στην πρώτη εκκίνηση. Η πρόοδος εμφαν�
 - **Το DirectML στα Windows 10** χρειάζεται νεότερο `DirectML.dll`, που πρέπει να προσθέσετε εσείς. Αυτό που συνοδεύει τα Windows 10 είναι πολύ παλιό,
   και η έναρξη της μετατροπής αποτυγχάνει με `DMLCreateDevice1 failed`. Ανοίξτε το [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) στο NuGet, πατήστε
   «Download package», μετονομάστε το αρχείο `.nupkg` που κατεβάσατε σε `.zip`, αποσυμπιέστε το και αντιγράψτε το `bin\x64-win\DirectML.dll` στον φάκελο
-  που περιέχει το `vcclient-server.exe`. Στα Windows 11 δεν χρειάζεται.
+  που περιέχει το `vcclient-server.exe`. Και τα Windows 11 που δεν έχουν ενημερωθεί για πολύ καιρό έχουν πολύ παλιό `DirectML.dll` και χρειάζονται τα ίδια βήματα (το σφάλμα είναι `the DirectML.dll of this Windows is too old`· έως την έκδοση 3.0.2 είναι `CreateOperator(DML type 157, …) failed`). Στα ενημερωμένα Windows 11 δεν χρειάζεται.
 - Το **Linux (TensorRT)** χρειάζεται το πρόγραμμα οδήγησης NVIDIA και τις βιβλιοθήκες runtime NVIDIA TensorRT-RTX και CUDA, οι οποίες
   δεν περιλαμβάνονται στο πακέτο. Πατήστε το κουμπί λήψης στην ενότητα του backend στις «Ρυθμίσεις για προχωρημένους» για να τις
   κατεβάσετε από τη διανομή της NVIDIA και να τις αποθηκεύσετε στον φάκελο δεδομένων (περίπου 90 MB για λήψη, περίπου 210 MB στον

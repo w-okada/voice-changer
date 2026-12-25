@@ -147,7 +147,7 @@ Arka ucu "Diğer seçenekler" → "Gelişmiş ayarlar" bölümünden seçin. Yal
 - **Windows 10'da DirectML** için daha yeni bir `DirectML.dll` dosyasını kendiniz eklemeniz gerekir. Windows 10 ile gelen dosya çok eskidir
   ve dönüştürme başlatıldığında `DMLCreateDevice1 failed` hatası alınır. NuGet'te [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) sayfasını açın,
   "Download package" bağlantısına tıklayın, indirilen `.nupkg` dosyasının uzantısını `.zip` yapıp arşivi çıkarın ve `bin\x64-win\DirectML.dll` dosyasını
-  `vcclient-server.exe` dosyasının bulunduğu klasöre kopyalayın. Windows 11'de buna gerek yoktur.
+  `vcclient-server.exe` dosyasının bulunduğu klasöre kopyalayın. Uzun süredir güncellenmemiş bir Windows 11 de çok eski bir `DirectML.dll` ile gelir ve aynı adımları gerektirir (hata `the DirectML.dll of this Windows is too old` olur; 3.0.2'ye kadar `CreateOperator(DML type 157, …) failed`). Güncel bir Windows 11'de buna gerek yoktur.
 - **Linux (TensorRT)**, NVIDIA sürücüsünü ve indirmeye dâhil olmayan NVIDIA TensorRT-RTX ve CUDA çalışma zamanı kitaplıklarını gerektirir.
   Bunları NVIDIA'nın dağıtımından alıp veri klasörüne kaydetmek için "Gelişmiş ayarlar"ın arka uç bölümündeki indirme düğmesine basın
   (yaklaşık 90 MB indirme, diskte yaklaşık 210 MB).

@@ -148,7 +148,7 @@ Machinam computandi elige in «Plures optiones» → «Optiones provectae». Eae
 - **DirectML in Windows 10** recentiorem `DirectML.dll` requirit, quam ipse addere debes. Ea quae cum Windows 10 traditur nimis vetus est,
   et conversio incipiens errore `DMLCreateDevice1 failed` deficit. Aperi [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) apud NuGet, preme
   "Download package", fasciculi `.nupkg` deprompti extensionem in `.zip` muta, eum explica, et `bin\x64-win\DirectML.dll` in eum folliculum transcribe
-  qui `vcclient-server.exe` continet. In Windows 11 hoc non opus est.
+  qui `vcclient-server.exe` continet. Etiam Windows 11 diu non renovatum `DirectML.dll` nimis veterem habet et eosdem gradus requirit (error est `the DirectML.dll of this Windows is too old`; usque ad 3.0.2 est `CreateOperator(DML type 157, …) failed`). In Windows 11 renovato hoc non opus est.
 - **Linux (TensorRT)** agitatorem NVIDIA et bibliothecas NVIDIA TensorRT-RTX et CUDA runtime requirit, quae
   in sarcina non continentur. Preme bullam arcessendi in parte machinae computandi in «Optiones provectae», ut eae
   ex distributione NVIDIA arcessantur et in capsa datorum ponantur (circiter 90 MB arcessenda, circiter 210 MB in disco).

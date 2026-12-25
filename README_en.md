@@ -146,7 +146,7 @@ Choose the backend in "More options" → "Advanced settings". Only the backends 
 - **DirectML on Windows 10** needs a newer `DirectML.dll` that you add yourself. The one that ships with Windows 10 is too old,
   and starting a conversion fails with `DMLCreateDevice1 failed`. Open [Microsoft.AI.DirectML](https://www.nuget.org/packages/Microsoft.AI.DirectML) on NuGet, click
   "Download package", rename the downloaded `.nupkg` to `.zip`, extract it, and copy `bin\x64-win\DirectML.dll` into the folder
-  that contains `vcclient-server.exe`. Windows 11 does not need this.
+  that contains `vcclient-server.exe`. A Windows 11 that has not been updated for a long time also ships a `DirectML.dll` that is too old and needs the same steps (the error is `the DirectML.dll of this Windows is too old`; up to 3.0.2 it is `CreateOperator(DML type 157, …) failed`). An up-to-date Windows 11 does not need this.
 - **Linux (TensorRT)** needs the NVIDIA driver and the NVIDIA TensorRT-RTX and CUDA runtime libraries, which are
   not included in the download. Press the download button in the backend section of "Advanced settings" to get them
   from NVIDIA's distribution and store them in the data folder (about 90 MB to download, about 210 MB on disk).
