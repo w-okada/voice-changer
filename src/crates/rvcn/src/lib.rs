@@ -296,6 +296,39 @@ pub struct Times {
     pub calls: u64,
 }
 
+/// ノイズ対策 ([`Engine::set_noise`])。3 つの処理は独立で、既定はすべて無効 (無効なら変換結果は変わらない)。
+///
+/// ```text
+/// 入力 → [16 kHz へ] → [ハイパス / ローパス] → [音量の測定] → [ゲート] → 変換 → [音量調整] → …
+/// ```
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NoiseConfig {
+    /// ハイパスフィルタの遮断周波数 (Hz、20〜1000)。None で無効。16 kHz の入力に掛ける 4 次のバターワース。
+    pub highpass_hz: Option<f32>,
+    /// ローパスフィルタの遮断周波数 (Hz、1000〜7600)。None で無効。8 kHz より上は、もともと変換に入らない。
+    pub lowpass_hz: Option<f32>,
+    /// ノイズゲートのしきい値 (dBFS、−100〜0)。None で無効。チャンクの音量 (10 ms ごとの RMS の最大。フィルタの後)
+    /// がこれより小さい状態が約 0.2 秒続くと、そのチャンクは変換せずに無音を出す (処理時間はほぼかからない)。
+    /// 閉じている間も入力は窓に入るので、開いた最初のチャンクは直前の実際の音を文脈に持つ。
+    pub gate_db: Option<f32>,
+    /// 出力の音量を入力に合わせる割合 (0〜1)。None で無効。ゲイン = (入力の RMS ÷ 出力の RMS) ^ (1 − 値)。
+    /// 公式 RVC の rms_mix_rate と同じ意味: 0 で入力の音量どおり、1 で変化なし。上限は +12 dB。
+    pub level_match_rate: Option<f32>,
+}
+
+/// ノイズ対策の状態 ([`Engine::noise_state`])。
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct NoiseState {
+    /// 直近のチャンクを変換しなかった (ゲートが閉じている)。
+    pub gate_closed: bool,
+    /// 作成 / reset から、変換しなかったチャンクの数。
+    pub gated_chunks: u64,
+    /// 直近のチャンクの音量 (dBFS。ゲートが判定に使う値。無音は −120。ゲートが無効でも測る)。
+    pub level_db: f32,
+    /// 音量調整が直近のチャンクの終わりで掛けていたゲイン (dB。無効、または変換しなかったときは 0)。
+    pub gain_db: f32,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
     /// 引数の誤り。
@@ -901,6 +934,39 @@ impl Engine {
     pub fn set_index(&mut self, index_ratio: f32, protect: f32) -> Result<()> {
         // SAFETY: raw は有効。
         check(unsafe { sys::rvcn_stream_set_index(self.raw.as_ptr(), index_ratio, protect) })
+    }
+
+    /// ノイズ対策の設定。次のチャンクから有効。
+    pub fn set_noise(&mut self, noise: &NoiseConfig) -> Result<()> {
+        let mut c = sys::rvcn_noise_config::default();
+        // SAFETY: c は書き込み先。
+        unsafe { sys::rvcn_noise_config_init(&mut c) };
+        if let Some(hz) = noise.highpass_hz {
+            (c.highpass, c.highpass_hz) = (1, hz);
+        }
+        if let Some(hz) = noise.lowpass_hz {
+            (c.lowpass, c.lowpass_hz) = (1, hz);
+        }
+        if let Some(db) = noise.gate_db {
+            (c.gate, c.gate_db) = (1, db);
+        }
+        if let Some(rate) = noise.level_match_rate {
+            (c.level_match, c.level_match_rate) = (1, rate);
+        }
+        // SAFETY: raw は有効。c は呼び出しの間だけ参照される。
+        check(unsafe { sys::rvcn_stream_set_noise(self.raw.as_ptr(), &c) })
+    }
+
+    pub fn noise_state(&self) -> NoiseState {
+        let mut st = sys::rvcn_noise_state::default();
+        // SAFETY: raw は有効。st は書き込み先。
+        unsafe { sys::rvcn_stream_get_noise_state(self.raw.as_ptr(), &mut st) };
+        NoiseState {
+            gate_closed: st.gate_closed != 0,
+            gated_chunks: st.gated_chunks.max(0) as u64,
+            level_db: st.level_db,
+            gain_db: st.gain_db,
+        }
     }
 
     /// 直近のチャンクでの index 検索 + 混合の時間 (ms)。検索しなかったときは 0。

@@ -347,6 +347,27 @@ export const ko: Dict = {
     "{backend} 백엔드에서는 경량 모드 2가 경량 모드 1과 같게 동작합니다 (경량 모드 2는 CPU 백엔드 전용입니다).",
   liteMode2Model:
     "이 모델은 ContentVec이 아닌 특징 추출 모델로 학습되었으므로, 경량 모드 2가 경량 모드 1과 같게 동작합니다.",
+  noiseControl: "노이즈 대책",
+  noiseControlHelp: "입력에 섞인 노이즈가 목소리로 변환되는 것을 줄입니다. 바이패스에는 적용되지 않습니다.",
+  noiseFilter: "필터",
+  noiseFilterHelp: "변환 전에 낮은 소리(에어컨, 책상 진동, 전원 험)와 높은 소리를 제거합니다.",
+  highpassHz: "하이패스 (Hz)",
+  lowpassHz: "로우패스 (Hz)",
+  passbandHz: "통과 대역 (Hz)",
+  passbandHelp:
+    "왼쪽 손잡이보다 낮은 소리와 오른쪽 손잡이보다 높은 소리를 제거합니다. 오른쪽 손잡이가 오른쪽 끝(8000)에 있으면 높은 소리는 제거하지 않습니다(8 kHz 위의 소리는 원래 변환에 쓰이지 않습니다). 오른쪽 손잡이를 낮추면 높은 소리의 노이즈가 줄지만 자음이 불분명해집니다.",
+  noiseGate: "노이즈 게이트",
+  noiseGateHelp:
+    "입력이 임계값보다 작은 동안에는 변환하지 않고 무음을 출력합니다. 그동안에는 변환 부하가 거의 걸리지 않습니다.",
+  noiseGateDb: "임계값 (dB)",
+  noiseGateLevel: "현재 입력: {db} dB",
+  noiseGateClosed: "닫힘",
+  levelMatch: "음량 조정",
+  levelMatchHelp:
+    "출력의 음량을 입력의 음량에 맞춥니다. 작은 입력(말하지 않는 동안의 노이즈)은 작은 채로 출력됩니다.",
+  levelMatchRate: "입력에 맞추는 강도 (%)",
+  levelMatchRateHelp:
+    "100이면 출력의 음량이 입력과 같아집니다. 0이면 아무것도 바꾸지 않습니다(모델이 낸 음량 그대로).",
   crossfadeHelpLite1:
     "경량 모드 1 / 2에서는 이 길이만큼 출력을 보류하고 (지연은 변하지 않습니다) 이음은 10 ms로 합니다.",
   support: "후원하기",

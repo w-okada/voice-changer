@@ -9,6 +9,8 @@
 //     [--pitch-shift st] [--speaker-id N]
 //     [--threads 4 --pin 0,2,4,6] [--device N] [--precision default|fp32|fp16] [--cache DIR] [--seed N]
 //     [--index X.index --index-ratio 0..1 --protect 0..0.5]   feature index (faiss IVF Flat file)
+//     [--highpass HZ] [--lowpass HZ] [--gate-db DB] [--level-match RATE]   noise control (rvcn_stream_set_noise): each
+//                             option turns its step on
 //     [--index-switch C:R:P]  after C chunks of input call rvcn_stream_set_index(R, P) (change while running)
 //     [--chunks N]            convert the first N chunks of the file (default: all whole chunks of the file)
 //     [--split chunk|all|prime|random|N]   how the input is cut into rvcn_stream_process calls: one chunk per call
@@ -129,6 +131,20 @@ int main(int argc, char** argv) {
   if (info.index_loaded)
     std::printf("INDEX vectors=%lld lists=%lld memory=%.1f MB load=%.1f ms queries_per_call=%d ratio=%.2f protect=%.2f\n", (long long)info.index_vectors,
                 (long long)info.index_lists, double(info.index_bytes) / 1048576.0, info.index_load_ms, info.index_queries, c.index_ratio, c.protect);
+  if (a.count("highpass") || a.count("lowpass") || a.count("gate-db") || a.count("level-match")) {
+    rvcn_noise_config nz;
+    rvcn_noise_config_init(&nz);
+    if ((nz.highpass = a.count("highpass") ? 1 : 0)) nz.highpass_hz = float(std::atof(a["highpass"].c_str()));
+    if ((nz.lowpass = a.count("lowpass") ? 1 : 0)) nz.lowpass_hz = float(std::atof(a["lowpass"].c_str()));
+    if ((nz.gate = a.count("gate-db") ? 1 : 0)) nz.gate_db = float(std::atof(a["gate-db"].c_str()));
+    if ((nz.level_match = a.count("level-match") ? 1 : 0)) nz.level_match_rate = float(std::atof(a["level-match"].c_str()));
+    if (rvcn_stream_set_noise(s, &nz) != RVCN_OK) {
+      std::fprintf(stderr, "set_noise failed: %s\n", rvcn_last_error(nullptr));
+      return 1;
+    }
+    std::printf("NOISE highpass=%d (%.0f Hz) lowpass=%d (%.0f Hz) gate=%d (%.1f dB) level_match=%d (rate %.2f)\n", nz.highpass, nz.highpass_hz,
+                nz.lowpass, nz.lowpass_hz, nz.gate, nz.gate_db, nz.level_match, nz.level_match_rate);
+  }
   size_t switch_at = size_t(-1);
   float switch_ratio = 0.f, switch_protect = 0.5f;
   if (a.count("index-switch")) {
@@ -210,6 +226,11 @@ int main(int argc, char** argv) {
     rvcn_stream_get_position(s, &ps);
     std::printf("FLUSH rc=%d samples=%zu | input=%lld output=%lld chunks=%lld\n", rc, flushed, (long long)ps.input_samples, (long long)ps.output_samples,
                 (long long)ps.chunks);
+  }
+  {
+    rvcn_noise_state ns;
+    rvcn_stream_get_noise_state(s, &ns);
+    if (ns.gated_chunks) std::printf("GATE chunks not converted=%lld of %lld\n", (long long)ns.gated_chunks, (long long)ps.chunks);
   }
   double peak = 0;
   long bad = 0;

@@ -303,6 +303,44 @@ RVCN_API double rvcn_stream_index_ms(const rvcn_stream* s);
 /* Time of the two sample-rate converters for the last converted chunk (ms; 0 without conversion). */
 RVCN_API double rvcn_stream_resample_ms(const rvcn_stream* s);
 
+/* Noise control: three independent steps around the conversion, all off by default (a stream that never calls
+ * rvcn_stream_set_noise converts exactly as before).  Live: every field takes effect with the next chunk.
+ *
+ *   in -> [resample to 16 kHz] -> [high-pass / low-pass] -> [level] -> [gate] -> model -> [level match] -> ...
+ *
+ * highpass / lowpass: 4th-order Butterworth filters on the 16 kHz input, before everything else (the model and the
+ *   two levels below see the filtered audio).  The band above 8 kHz never reaches the model in any case.
+ * gate: the level of a chunk is the largest RMS of its 10 ms pieces.  While it is below gate_db (dBFS), and has been
+ *   for about 0.2 s, the chunk is NOT converted: the output is silence and the chunk costs almost no time.  The input
+ *   still goes into the window, so the first chunk converted afterwards has the real audio before it as context (the
+ *   causal HuBERT of lite mode 2 restarts with the feature of silence before the end of the window).  The join to and
+ *   from silence is a fade of the crossfade length.  The delay is unchanged.
+ * level_match: the output follows the level of the input: gain = (input RMS / output RMS) ^ (1 - level_match_rate),
+ *   measured over 10 ms pieces, smoothed, at most +12 dB.  level_match_rate is the share of the model's own level
+ *   (rms_mix_rate of the official RVC): 0 = the level of the input, 1 = no change.  Input that is quiet (noise between
+ *   words) comes out as quiet as it went in, instead of at the level the model gives everything. */
+typedef struct rvcn_noise_config {
+  uint32_t struct_size;   /* = sizeof(rvcn_noise_config); set by rvcn_noise_config_init */
+  int32_t highpass;       /* 0 / 1 */
+  float highpass_hz;      /* 20..1000; rvcn_noise_config_init sets 100 */
+  int32_t lowpass;        /* 0 / 1 */
+  float lowpass_hz;       /* 1000..7600; rvcn_noise_config_init sets 7600 */
+  int32_t gate;           /* 0 / 1 */
+  float gate_db;          /* -100..0 dBFS; rvcn_noise_config_init sets -60 */
+  int32_t level_match;    /* 0 / 1 */
+  float level_match_rate; /* 0..1; rvcn_noise_config_init sets 0 */
+} rvcn_noise_config;
+typedef struct rvcn_noise_state {
+  int32_t gate_closed;  /* 1: the last chunk was not converted */
+  int64_t gated_chunks; /* chunks not converted since creation / the last reset (they count in rvcn_times.calls) */
+  float level_db;       /* level of the last chunk as the gate measures it (dBFS, -120 for silence; measured with
+                           the gate off as well) */
+  float gain_db;        /* gain of level_match at the end of the last chunk (0 when off or not converted) */
+} rvcn_noise_state;
+RVCN_API void rvcn_noise_config_init(rvcn_noise_config* cfg);
+RVCN_API int rvcn_stream_set_noise(rvcn_stream* s, const rvcn_noise_config* cfg);
+RVCN_API int rvcn_stream_get_noise_state(const rvcn_stream* s, rvcn_noise_state* st);
+
 /* Checks an index file without loading the vectors (type, dimension, list table against the file size). */
 typedef struct rvcn_index_info {
   int64_t vectors;

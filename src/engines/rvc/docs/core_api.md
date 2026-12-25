@@ -39,9 +39,11 @@
 入力 (in_sample_rate、モノラル float32、1 回に任意のサンプル数)
   → 周波数変換 in_sample_rate → 16 kHz            (同じレートなら素通し)
   → チャンク (chunk_sec) がたまるまで保持
+  → (ノイズ対策: ハイパス / ローパス → 音量の測定 → ノイズゲートの判定。4 節。既定は無効)
   → 推論窓 = context_sec + chunk_sec + crossfade_sec + sola_sec を作ってモデルを実行
        HuBERT → (index 検索 + protect) → RMVPE (F0 ありのモデル) → synth
   → SOLA (つなぎ位置の探索) + クロスフェード       → モデルのレートで chunk_sec 分
+  → (ノイズ対策: 音量調整)
   → 周波数変換 モデルのレート → out_sample_rate   (同じレートなら素通し)
   → 出力の待ち行列
 出力 (out_sample_rate、モノラル float32、できている分だけ)
@@ -135,10 +137,46 @@
     読まない。`info.causal_hubert` は 0)。
 - 番号は今後のモードのために空けてある (知らない値は `RVCN_ERR_ARG`)。
 
+### ノイズ対策 (`rvcn_noise_config` / `rvcn::NoiseConfig`)
+
+入力に混ざったノイズが声として変換されるのを抑える、独立した 3 つの処理。`rvcn_stream_set_noise` (`engine.set_noise`) で
+設定し、どの項目も即時 (次のチャンクから)。**既定はすべて無効で、一度も設定しないストリームの出力は、この機能が無い場合と
+ビット一致する。**
+
+| 項目 (C) | Rust | 範囲 (`rvcn_noise_config_init` の値) | 内容 |
+|---|---|---|---|
+| `highpass`、`highpass_hz` | `highpass_hz: Option<f32>` | 20〜1000 Hz (100) | ハイパスフィルタ |
+| `lowpass`、`lowpass_hz` | `lowpass_hz: Option<f32>` | 1000〜7600 Hz (7600) | ローパスフィルタ |
+| `gate`、`gate_db` | `gate_db: Option<f32>` | −100〜0 dBFS (−60) | ノイズゲートのしきい値 |
+| `level_match`、`level_match_rate` | `level_match_rate: Option<f32>` | 0〜1 (0) | 音量調整で、モデルが出した音量を残す割合 |
+
+- **フィルタ**: 16 kHz に変換した後の入力に掛ける 4 次のバターワース。ほかのすべて (モデル、下の 2 つの音量の測定) より前なので、
+  低い音のノイズ (空調、机の振動、電源のハム音) は、ゲートの判定にも音量調整にも数えられない。8 kHz より上は、フィルタが
+  無くてもモデルに入らない (16 kHz に変換する時点で落ちる)。
+- **ノイズゲート**: チャンクの音量 = そのチャンクの 10 ms ごとの RMS の最大 (dBFS)。これが `gate_db` 以上のチャンクと、その後
+  約 0.2 秒 (チャンク単位に切り上げ。`crossfade_sec + sola_sec` より短くはしない) のチャンクは変換する。それ以外のチャンクは
+  **モデルを実行せず**、無音を出す (そのチャンクの処理時間は、ほぼ 0 になる)。
+  - 閉じている間も、入力は推論窓に入れ続ける。開いた最初のチャンクは、直前の実際の音を文脈に持つ。出力は入力より
+    `latency_sec` 遅れているので、音量がしきい値を超えたチャンクの出力には、超える前の音が含まれる (語頭は欠けない)。
+  - 無音とのつなぎは、クロスフェードの長さ (`join_crossfade_sec`) のフェードアウト / フェードイン。遅延は変わらない。
+  - F0 の履歴 (rolling) は、開くときに消す (閉じる前の音のピッチが残っているため)。
+  - 軽量化モード 2 (CPU): **閉じている間も因果的 HuBERT だけは動かし続ける** (特徴が過去の音声すべてに依存し、開くときに
+    始め直すと語頭の特徴が崩れるため)。閉じているチャンクの処理時間は、HuBERT の分だけ残る。
+  - 開いた最初のチャンクでは、スレッドが眠っているぶん処理時間が少し長くなることがある。
+- **音量調整**: 変換したチャンクに、ゲイン = (入力の RMS ÷ 出力の RMS) ^ (1 − `level_match_rate`) を掛ける。公式 RVC の
+  `rms_mix_rate` と同じ定義で、0 で入力の音量どおり、1 で変化なし。RMS は 10 ms ごとに測って時定数 40 ms でならし、
+  ゲインは 10 ms の中で直線的に動かす。上限は +12 dB。入力はフィルタの後、出力は SOLA とクロスフェードの後の音で、
+  同じ時間の区間どうしを比べる。小さい入力 (話していない間のノイズ) は、モデルが付ける音量ではなく、入力と同じ小ささで出る。
+- 状態は `rvcn_stream_get_noise_state` (`engine.noise_state()`) で読む: `gate_closed` (直近のチャンクを変換しなかった)、
+  `gated_chunks` (変換しなかったチャンクの数。`rvcn_times.calls` には数える)、`level_db` (直近のチャンクの音量。ゲートが
+  無効でも測る)、`gain_db` (音量調整が直近のチャンクの終わりで掛けていたゲイン)。
+- ゲートが閉じているチャンクの `rvcn_times` は、`f0_ms` と `synth_ms` が 0、`hubert_ms` は軽量化モード 2 のときだけ 0 でない。
+- GPU バックエンド: フィルタ、ゲートの判定、音量調整は CPU で行う。ゲートが閉じている間は GPU を使わない。
+
 ### 即時反映と作り直し
 
 - **即時** = 動作中のストリームに対して setter を呼ぶ。次に変換するチャンクから効く (モデルは作り直さない)。
-  - `pitch_shift`、`index_ratio`、`protect`、(CPU のみ) `speaker_id`: 音声の状態は保たれる。
+  - `pitch_shift`、`index_ratio`、`protect`、(CPU のみ) `speaker_id`、ノイズ対策 (`rvcn_stream_set_noise`): 音声の状態は保たれる。
   - `in_sample_rate`、`out_sample_rate`: フィルタを作り直し、**`reset` と同じく音声の状態を消す** (モデルは作り直さない)。
 - **作り直し** = 呼ぶ側が `destroy` → 新しい設定で `create` する。コア API は自動では作り直さない (どの項目が作り直しかは上の表)。
   GPU バックエンドの作り直しは、初回はコンパイルで数秒〜十数秒かかる。`cache_dir` に結果があれば短くなり、
@@ -188,6 +226,8 @@
 | `rvcn_stream_set_pitch_shift(s, semitones)` | `engine.set_pitch_shift(st)` | 即時 |
 | `rvcn_stream_set_speaker_id(s, id)` | `engine.set_speaker_id(id)` | 即時 (CPU)。GPU は `RVCN_ERR_UNSUPPORTED` |
 | `rvcn_stream_set_index(s, index_ratio, protect)` | `engine.set_index(ratio, protect)` | 即時 |
+| `rvcn_noise_config_init(&nz)` / `rvcn_stream_set_noise(s, &nz)` | `engine.set_noise(&NoiseConfig)` | ノイズ対策 (4 節)。即時 |
+| `rvcn_stream_get_noise_state(s, &st)` | `engine.noise_state()` | ノイズゲートの状態、音量、音量調整のゲイン |
 | `rvcn_stream_get_times(s, &t)` | `engine.times()` | 直近のチャンクの時間 (ms): hubert / f0 / synth / total、`calls` = 作成からのチャンク数 |
 | `rvcn_stream_index_ms(s)` | `engine.index_ms()` | 直近のチャンクの index 検索 + 混合 (ms) |
 | `rvcn_stream_resample_ms(s)` | `engine.resample_ms()` | 直近のチャンクの周波数変換 (入力側 + 出力側、ms) |
@@ -320,8 +360,9 @@ int rvcn_stream_process(rvcn_stream* s, const float* in, int32_t n_in,
 ## 8. 状態の消去 (`reset`)
 
 `rvcn_stream_reset` は過去の音声に依存するものをすべて消す: ためた入力、未渡しの出力、両側の周波数変換の履歴、推論窓、
-F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の因果的 HuBERT が持ち越す状態と統計、`rvcn_stream_position` の数。
-設定 (`pitch_shift` など) と index は残る。
+F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の因果的 HuBERT が持ち越す状態と統計、`rvcn_stream_position` の数、
+ノイズ対策のフィルタの履歴・ゲートの保持・音量調整の状態・`gated_chunks`。
+設定 (`pitch_shift`、ノイズ対策など) と index は残る。
 **乱数 (雑音) の列は巻き戻さない** (作成直後と同じ出力を再現したいときは作り直す)。入力元を切り替えたときに呼ぶ。
 
 ## 9. 遅延の内訳

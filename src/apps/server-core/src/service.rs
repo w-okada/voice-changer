@@ -320,6 +320,31 @@ pub struct PerfStatus {
     pub device_out_delay_ms: f64,
 }
 
+/// ノイズ対策の状態 (直近のブロック)。
+#[derive(Clone, Debug, Serialize, PartialEq)]
+pub struct NoiseStatus {
+    /// ノイズゲートが閉じている (直近のブロックを変換せず、無音を出した)。
+    pub gate_closed: bool,
+    /// 現在のエンジンになってから、変換しなかったブロックの数。
+    pub gated_blocks: u64,
+    /// ノイズゲートが見ている入力の音量 (dBFS。入力ゲインとフィルタの後で、10 ms ごとの RMS の最大。無音は -120)。
+    /// しきい値 `noise_gate_db` を決める目安になる。ノイズ対策が無効でも測る。変換していない間 (素通しを含む) は -120。
+    pub level_db: f32,
+    /// 音量調整が掛けているゲイン (dB。無効なら 0)。
+    pub gain_db: f32,
+}
+
+impl Default for NoiseStatus {
+    fn default() -> Self {
+        NoiseStatus {
+            gate_closed: false,
+            gated_blocks: 0,
+            level_db: -120.0,
+            gain_db: 0.0,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Status {
     pub state: State,
@@ -335,6 +360,7 @@ pub struct Status {
     /// 直近ブロックのピーク (dBFS、無音は -120)。
     pub input_level_db: f32,
     pub output_level_db: f32,
+    pub noise: NoiseStatus,
     pub ws: Option<crate::port::PortStatus>,
     pub last_error: Option<String>,
     /// プロセスの実際の優先度クラス ("normal" / "high"。Windows 以外は常に "normal")。
@@ -1049,6 +1075,7 @@ impl ServerCore {
             perf: PerfStatus::default(),
             input_level_db: -120.0,
             output_level_db: -120.0,
+            noise: NoiseStatus::default(),
             ws: None,
             last_error: None,
             process_priority: os::process_priority(),
@@ -2329,6 +2356,7 @@ struct Worker {
     applied_pitch: f32,
     applied_speaker: u32,
     applied_index: (f32, f32),
+    applied_noise: rvcn::NoiseConfig,
 }
 
 impl Worker {
@@ -2378,6 +2406,7 @@ impl Worker {
             applied_pitch: 0.0,
             applied_speaker: 0,
             applied_index: (0.0, 0.5),
+            applied_noise: rvcn::NoiseConfig::default(),
         }
     }
 
@@ -3263,6 +3292,7 @@ impl Worker {
                         d.model_settings.index_ratio as f32,
                         d.model_settings.protect as f32,
                     );
+                    self.applied_noise = rvcn::NoiseConfig::default();
                     self.rates = (info.in_sample_rate, info.out_sample_rate);
                     self.pass = None;
                     self.engine = Some((key, engine));
@@ -3336,6 +3366,10 @@ impl Worker {
             );
             if index != self.applied_index && engine.set_index(index.0, index.1).is_ok() {
                 self.applied_index = index;
+            }
+            let noise = d.global.noise_config();
+            if noise != self.applied_noise && engine.set_noise(&noise).is_ok() {
+                self.applied_noise = noise;
             }
         }
         self.set_status(|s| {
@@ -3515,6 +3549,7 @@ impl Worker {
             }
         }
         let in_db = level_db(&self.buf_in);
+        let mut noise = NoiseStatus::default();
         let mut block = std::mem::take(&mut self.buf_out);
         block.clear();
         let mut error = None;
@@ -3545,6 +3580,13 @@ impl Worker {
             }
             self.perf.index_ms_last = engine.index_ms();
             self.perf.resample_ms_last = engine.resample_ms();
+            let n = engine.noise_state();
+            noise = NoiseStatus {
+                gate_closed: n.gate_closed,
+                gated_blocks: n.gated_chunks,
+                level_db: n.level_db,
+                gain_db: n.gain_db,
+            };
         }
         if let Some(e) = error {
             self.buf_out = block;
@@ -3603,6 +3645,7 @@ impl Worker {
         st.perf = perf;
         st.input_level_db = in_db;
         st.output_level_db = out_db;
+        st.noise = noise;
         if self.perf.blocks % 4 == 0 {
             st.revision += 1;
         }

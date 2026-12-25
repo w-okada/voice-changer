@@ -363,6 +363,29 @@ export const de: Dict = {
     "Mit dem Backend {backend} arbeitet Leichtmodus 2 wie Leichtmodus 1 (er ist für das CPU-Backend gedacht).",
   liteMode2Model:
     "Dieses Modell wurde mit einem anderen Merkmalsmodell als ContentVec trainiert, daher arbeitet Leichtmodus 2 wie Leichtmodus 1.",
+  noiseControl: "Rauschunterdrückung",
+  noiseControlHelp:
+    "Verhindert, dass Störgeräusche im Eingang wie Stimme umgewandelt werden. Wirkt nicht beim Durchschleifen.",
+  noiseFilter: "Filter",
+  noiseFilterHelp:
+    "Entfernt vor der Umwandlung tiefe Töne (Klimaanlage, Tischvibration, Netzbrummen) und hohe Töne.",
+  highpassHz: "Hochpass (Hz)",
+  lowpassHz: "Tiefpass (Hz)",
+  passbandHz: "Durchlassbereich (Hz)",
+  passbandHelp:
+    "Schall unterhalb des linken und oberhalb des rechten Reglers wird entfernt. Steht der rechte Regler ganz rechts (8000), werden keine hohen Töne entfernt (Schall über 8 kHz wird von der Umwandlung ohnehin nicht verwendet). Ein niedrigerer rechter Regler verringert hohes Rauschen, macht aber Konsonanten undeutlicher.",
+  noiseGate: "Noise Gate",
+  noiseGateHelp:
+    "Solange der Eingang unter dem Schwellenwert liegt, wird nicht umgewandelt und Stille ausgegeben. In dieser Zeit kostet die Umwandlung fast keine Rechenzeit.",
+  noiseGateDb: "Schwellenwert (dB)",
+  noiseGateLevel: "Eingang jetzt: {db} dB",
+  noiseGateClosed: "Geschlossen",
+  levelMatch: "Pegelanpassung",
+  levelMatchHelp:
+    "Lässt den Ausgang dem Pegel des Eingangs folgen. Leiser Eingang (Rauschen zwischen den Wörtern) bleibt genauso leise.",
+  levelMatchRate: "Stärke (%)",
+  levelMatchRateHelp:
+    "Bei 100 hat der Ausgang denselben Pegel wie der Eingang. Bei 0 ändert sich nichts (der Pegel, den das Modell erzeugt hat).",
   crossfadeHelpLite1:
     "In den Leichtmodi 1 und 2 wird die Ausgabe um diese Länge zurückgehalten (die Verzögerung ändert sich nicht), die Überblendung selbst dauert 10 ms.",
   support: "Unterstützen",

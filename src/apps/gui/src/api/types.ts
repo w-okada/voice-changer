@@ -51,6 +51,15 @@ export interface GlobalSettings {
   monitor_gain_db?: number;
   max_backlog_sec: number;
   passthrough: boolean;
+  /** ノイズ対策 (ここから level_match_rate まで)。古いサーバには無い。 */
+  noise_control?: boolean;
+  noise_filter?: boolean;
+  highpass_hz?: number;
+  lowpass_hz?: number;
+  noise_gate?: boolean;
+  noise_gate_db?: number;
+  level_match?: boolean;
+  level_match_rate?: number;
   prevent_sleep: boolean;
   gpu_cache_max_gb: number;
 }
@@ -205,6 +214,14 @@ export interface SharedModelFiles {
   license: string;
 }
 
+export interface NoiseStatus {
+  gate_closed: boolean;
+  gated_blocks: number;
+  /** ノイズゲートが見ている入力の音量 (dBFS、無音は -120)。 */
+  level_db: number;
+  gain_db: number;
+}
+
 export interface Status {
   state: EngineState;
   revision: number;
@@ -216,6 +233,8 @@ export interface Status {
   perf: PerfStatus;
   input_level_db: number;
   output_level_db: number;
+  /** ノイズ対策の状態。古いサーバには無い。 */
+  noise?: NoiseStatus;
   ws: WsClientStatus | null;
   last_error: string | null;
   process_priority: string;

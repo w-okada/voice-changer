@@ -358,6 +358,29 @@ export const ms: Dict = {
     "Dengan backend {backend}, mod ringan 2 berfungsi sama seperti mod ringan 1 (ia untuk backend CPU).",
   liteMode2Model:
     "Model ini dilatih dengan model ciri selain ContentVec, maka mod ringan 2 berfungsi sama seperti mod ringan 1.",
+  noiseControl: "Kawalan hingar",
+  noiseControlHelp:
+    "Menghalang hingar dalam input daripada ditukar seolah-olah ia suara. Tiada kesan pada laluan terus.",
+  noiseFilter: "Penapis",
+  noiseFilterHelp:
+    "Membuang bunyi rendah (penyaman udara, getaran meja, dengung bekalan elektrik) dan bunyi tinggi sebelum penukaran.",
+  highpassHz: "Lulus tinggi (Hz)",
+  lowpassHz: "Lulus rendah (Hz)",
+  passbandHz: "Jalur lulus (Hz)",
+  passbandHelp:
+    "Bunyi di bawah pemegang kiri dan di atas pemegang kanan dibuang. Apabila pemegang kanan berada di hujung kanan (8000), bunyi tinggi tidak dibuang (bunyi melebihi 8 kHz memang tidak digunakan dalam penukaran). Menurunkan pemegang kanan mengurangkan hingar tinggi tetapi konsonan menjadi kurang jelas.",
+  noiseGate: "Get hingar",
+  noiseGateHelp:
+    "Selagi input di bawah ambang, tiada penukaran dibuat dan output senyap. Pada masa itu penukaran hampir tidak menggunakan masa pemprosesan.",
+  noiseGateDb: "Ambang (dB)",
+  noiseGateLevel: "Input sekarang: {db} dB",
+  noiseGateClosed: "Tertutup",
+  levelMatch: "Padanan aras",
+  levelMatchHelp:
+    "Menjadikan output mengikut aras input. Input perlahan (hingar di antara perkataan) keluar sama perlahan.",
+  levelMatchRate: "Kekuatan (%)",
+  levelMatchRateHelp:
+    "Pada 100, output mempunyai aras yang sama dengan input. Pada 0, tiada apa yang berubah (aras yang dihasilkan oleh model).",
   crossfadeHelpLite1:
     "Dalam mod ringan 1 dan 2, output ditahan selama tempoh ini (kelewatan tidak berubah) dan sambungan itu sendiri mengambil 10 ms.",
   support: "Sokong",

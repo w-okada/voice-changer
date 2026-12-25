@@ -348,6 +348,27 @@ export const ja: Dict = {
     "{backend} バックエンドでは、軽量化モード 2 は軽量化モード 1 と同じ動作になります (軽量化モード 2 は CPU バックエンド専用です)。",
   liteMode2Model:
     "このモデルは ContentVec 以外の特徴抽出モデルで学習されているため、軽量化モード 2 は軽量化モード 1 と同じ動作になります。",
+  noiseControl: "ノイズ対策",
+  noiseControlHelp: "入力に混ざったノイズが、声として変換されるのを抑えます。素通しには効きません。",
+  noiseFilter: "フィルタ",
+  noiseFilterHelp: "変換の前に、低い音 (空調、机の振動、電源のハム音) と高い音を取り除きます。",
+  highpassHz: "ハイパス (Hz)",
+  lowpassHz: "ローパス (Hz)",
+  passbandHz: "通す帯域 (Hz)",
+  passbandHelp:
+    "左のつまみより低い音と、右のつまみより高い音を取り除きます。右のつまみが右端 (8000) のときは、高い音は取り除きません (8 kHz より上は、もともと変換に使われません)。右のつまみを下げると高い音のノイズが減りますが、子音が不明瞭になります。",
+  noiseGate: "ノイズゲート",
+  noiseGateHelp:
+    "入力がしきい値より小さい間は、変換せずに無音を出します。その間は変換の負荷がほとんどかかりません。",
+  noiseGateDb: "しきい値 (dB)",
+  noiseGateLevel: "いまの入力: {db} dB",
+  noiseGateClosed: "閉じています",
+  levelMatch: "音量調整",
+  levelMatchHelp:
+    "出力の音量を、入力の音量に合わせます。小さい入力 (話していない間のノイズ) は、小さいまま出ます。",
+  levelMatchRate: "入力に合わせる強さ (%)",
+  levelMatchRateHelp:
+    "100 で、出力の音量が入力と同じになります。0 では何も変えません (モデルが出した音量のまま)。",
   crossfadeHelpLite1:
     "軽量化モード 1 / 2 では、この長さだけ出力を保留し (遅延は変わりません)、つなぎは 10 ms で行います。",
   support: "支援する",

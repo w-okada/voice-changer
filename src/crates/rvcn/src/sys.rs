@@ -217,6 +217,35 @@ unsafe extern "C" {
 
 #[repr(C)]
 #[derive(Default, Clone, Copy, Debug)]
+pub struct rvcn_noise_config {
+    pub struct_size: u32,
+    pub highpass: i32,
+    pub highpass_hz: f32,
+    pub lowpass: i32,
+    pub lowpass_hz: f32,
+    pub gate: i32,
+    pub gate_db: f32,
+    pub level_match: i32,
+    pub level_match_rate: f32,
+}
+
+#[repr(C)]
+#[derive(Default, Clone, Copy, Debug)]
+pub struct rvcn_noise_state {
+    pub gate_closed: i32,
+    pub gated_chunks: i64,
+    pub level_db: f32,
+    pub gain_db: f32,
+}
+
+unsafe extern "C" {
+    pub fn rvcn_noise_config_init(cfg: *mut rvcn_noise_config);
+    pub fn rvcn_stream_set_noise(s: *mut rvcn_stream, cfg: *const rvcn_noise_config) -> i32;
+    pub fn rvcn_stream_get_noise_state(s: *const rvcn_stream, st: *mut rvcn_noise_state) -> i32;
+}
+
+#[repr(C)]
+#[derive(Default, Clone, Copy, Debug)]
 pub struct rvcn_model_info {
     pub sample_rate: i32,
     pub has_f0: i32,

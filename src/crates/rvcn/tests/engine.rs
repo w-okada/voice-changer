@@ -2,7 +2,7 @@
 //! `models/rvc/test_voice_v2_*.pth`、`downloads/hf/hubert_base.pt`、`downloads/hf/rmvpe.pt` を置く。
 //! `index/test_10k.index` は任意)。無ければスキップする (CI など、モデルが無い環境のため)。
 //! 軽量化モード 2 を実際に動かすテストは、環境変数 RVCN_TEST_CAUSAL_HUBERT (因果的 HuBERT のファイル) があるときだけ実行する。
-use rvcn::{Backend, Config, Engine, Error, LiteMode};
+use rvcn::{Backend, Config, Engine, Error, LiteMode, NoiseConfig};
 use std::path::PathBuf;
 
 fn assets() -> Option<PathBuf> {
@@ -372,6 +372,119 @@ fn lite_mode_1_keeps_the_delay() {
     cfg.lite_mode = LiteMode::Original;
     let plain = Engine::new(&cfg).unwrap().process(&input).unwrap().to_vec();
     assert_eq!(lite, plain);
+}
+
+fn rms_db(x: &[f32]) -> f64 {
+    let p = x.iter().map(|v| f64::from(*v) * f64::from(*v)).sum::<f64>() / x.len().max(1) as f64;
+    10.0 * p.max(1e-14).log10()
+}
+
+/// ノイズ対策: 無効なら変換結果は変わらない。ゲートは小さい入力のチャンクを変換せず、音量調整は出力を入力の音量に寄せ、
+/// フィルタは音量の測定より前に効く。
+#[test]
+fn noise_control() {
+    let Some(a) = assets() else { return };
+    let cfg = config(&a, "test_voice_v2_32k_nof0");
+    // 小さい音 0.8 秒 → 大きい音 0.8 秒 → 小さい音 0.8 秒 (1 チャンク = 1280 サンプル)
+    let n = 1280 * 10;
+    let input: Vec<f32> = tone(3 * n)
+        .iter()
+        .enumerate()
+        .map(|(i, v)| {
+            if (n..2 * n).contains(&i) {
+                *v
+            } else {
+                v * 0.0005
+            }
+        })
+        .collect();
+    let run = |noise: Option<NoiseConfig>| {
+        let mut e = Engine::new(&cfg).unwrap();
+        if let Some(noise) = noise {
+            e.set_noise(&noise).unwrap();
+        }
+        let out = e.process(&input).unwrap().to_vec();
+        (out, e.noise_state(), e.info().clone())
+    };
+    let (base, st, info) = run(None);
+    assert_eq!((st.gate_closed, st.gated_chunks), (false, 0));
+    assert!(st.level_db < -60.0, "{st:?}");
+    let (off, _, _) = run(Some(NoiseConfig::default()));
+    assert_eq!(off, base);
+    let per = info.chunk_out_samples;
+    let loud = (n / 1280 + 2) * per..(2 * n / 1280) * per;
+
+    // ゲート: 前後の小さい音は変換しない (設定した直後と、大きい音の後は、しばらく開いている)
+    let gate = NoiseConfig {
+        gate_db: Some(-50.0),
+        ..NoiseConfig::default()
+    };
+    let (gated, st, _) = run(Some(gate));
+    assert_eq!(gated.len(), base.len());
+    assert!(
+        st.gate_closed && (8..20).contains(&st.gated_chunks),
+        "{st:?}"
+    );
+    assert!(gated[5 * per..9 * per].iter().all(|v| *v == 0.0));
+    assert!(gated[gated.len() - 3 * per..].iter().all(|v| *v == 0.0));
+    assert!(rms_db(&gated[loud.clone()]) > rms_db(&base[loud.clone()]) - 3.0);
+
+    // 音量調整: 0 で入力の音量どおり、1 で変化なし
+    let level = |rate| NoiseConfig {
+        level_match_rate: Some(rate),
+        ..NoiseConfig::default()
+    };
+    let (same, _, _) = run(Some(level(1.0)));
+    assert_eq!(same, base);
+    let (matched, st, _) = run(Some(level(0.0)));
+    assert!(matched.iter().all(|v| v.is_finite()) && matched != base);
+    let want = rms_db(&input[n + 2 * 1280..2 * n - 1280]);
+    let got = rms_db(&matched[loud.clone()]);
+    assert!(
+        (got - want).abs() < 3.0,
+        "input {want:.1} dB, output {got:.1} dB"
+    );
+    // 小さい入力は、小さいまま出る
+    let quiet = rms_db(&matched[matched.len() - 4 * per..]);
+    assert!(quiet < want - 40.0, "{quiet:.1} dB, {st:?}");
+
+    // フィルタ: 30 Hz の音は、ハイパスを通すとゲートのしきい値に届かない
+    let hum: Vec<f32> = (0..2 * n)
+        .map(|i| 0.1 * (i as f32 * std::f32::consts::TAU * 30.0 / 16000.0).sin())
+        .collect();
+    let mut e = Engine::new(&cfg).unwrap();
+    e.set_noise(&gate).unwrap();
+    e.process(&hum).unwrap();
+    let st = e.noise_state();
+    assert!(!st.gate_closed && st.level_db > -30.0, "{st:?}");
+    let mut e = Engine::new(&cfg).unwrap();
+    e.set_noise(&NoiseConfig {
+        highpass_hz: Some(200.0),
+        ..gate
+    })
+    .unwrap();
+    e.process(&hum).unwrap();
+    let st = e.noise_state();
+    assert!(st.gate_closed && st.level_db < -50.0, "{st:?}");
+
+    // 範囲外
+    for bad in [
+        NoiseConfig {
+            highpass_hz: Some(5.0),
+            ..NoiseConfig::default()
+        },
+        NoiseConfig {
+            lowpass_hz: Some(9000.0),
+            ..NoiseConfig::default()
+        },
+        NoiseConfig {
+            gate_db: Some(3.0),
+            ..NoiseConfig::default()
+        },
+        level(1.5),
+    ] {
+        assert!(matches!(e.set_noise(&bad), Err(Error::Argument(_))));
+    }
 }
 
 /// 軽量化モード 2: 因果的 HuBERT のファイルが無いと作れない。

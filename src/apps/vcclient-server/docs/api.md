@@ -187,8 +187,31 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 | `monitor_gain_db` | 0 | −60〜24。モニタ出力の音量 (出力ゲインとは独立) | immediate |
 | `max_backlog_sec` | 0.40 | 0.05〜10.00。入力の滞留がこれを超えたら古い入力を捨てる | immediate |
 | `passthrough` | false | 変換せず素通し | immediate |
+| `noise_control` | true | ノイズ対策の全体の切り替え (下記)。false なら、下の 7 項目はどれも働かない | immediate |
+| `noise_filter` | false | フィルタ: 変換の前の入力に、ハイパスとローパスを掛ける | immediate |
+| `highpass_hz` | 100 | 20〜1000。ハイパスの遮断周波数 (Hz) | immediate |
+| `lowpass_hz` | 8000 | 1000〜8000。ローパスの遮断周波数 (Hz)。8000 ではローパスを掛けない | immediate |
+| `noise_gate` | false | ノイズゲート: 入力の音量がしきい値より小さい間は、変換せずに無音を出す | immediate |
+| `noise_gate_db` | −60 | −100〜0。ノイズゲートのしきい値 (dBFS)。`status.noise.level_db` と比べる | immediate |
+| `level_match` | false | 音量調整: 出力の音量を入力の音量に合わせる | immediate |
+| `level_match_rate` | 0 | 0〜1。音量調整で、モデルが出した音量を残す割合 (公式 RVC の rms_mix_rate)。0 で入力の音量どおり、1 で変化なし | immediate |
 | `prevent_sleep` | true | 変換が動いている間 (開始〜停止)、システムのアイドルスリープを抑止する | immediate |
 | `gpu_cache_max_gb` | 4.0 | GPU バックエンドのキャッシュ (TensorRT のプランなど) の上限 (GB、0〜1024)。超えたら、使用中でないものを最後に使った時刻の古い順に消す。0 は使用中のものだけ残す | immediate |
+
+**ノイズ対策 (`noise_control`)**: 入力に混ざったノイズが、声として変換されるのを抑える。全体の切り替え (`noise_control`) と、
+3 つの処理それぞれの切り替え (`noise_filter` / `noise_gate` / `level_match`) があり、両方が true の処理だけが働く。既定は
+3 つの処理がどれも false なので、何も働かない (変換結果は変わらない)。処理の順は、入力ゲイン → フィルタ → 音量の測定 →
+ノイズゲート → 変換 → 音量調整 → 出力ゲイン。素通し (`passthrough`) には効かない。
+
+- **フィルタ**: 低い音のノイズ (空調、机の振動、電源のハム音) を、変換にも、下の 2 つの音量の測定にも入れない。8 kHz より上は、
+  もともと変換に使われないので、`lowpass_hz` は 8000 より下げたときだけ効く (下げると子音が不明瞭になる)。
+- **ノイズゲート**: 閉じている間はモデルを実行しないので、変換の負荷がほとんどかからない (軽量化モード 2 では、特徴量抽出の分だけ
+  残る)。しきい値を下回ってから約 0.2 秒は開いたままにする。開いた直後の語頭は欠けない。`status.noise.level_db` が、ゲートが
+  見ている音量。話していないときの値と、話しているときの値の間に `noise_gate_db` を置く。
+- **音量調整**: モデルは、入力が小さくても、ほぼ一定の音量の音を出す。これを入力の音量に寄せるので、話していない間の小さな
+  ノイズは、小さいまま出る。声の音量も入力に従う (マイクの音が小さければ出力も小さくなる。`input_gain_db` / `output_gain_db` で補う)。
+
+詳しい定義は、エンジンの `docs/core_api.md` の 4 節「ノイズ対策」。
 
 **軽量化モード (`lite_mode`)**: エンジンは、チャンクをなめらかにつなぐために、変換した音の末尾 `crossfade_sec + sola_sec` を
 出力せずに保留する (この長さがエンジンの遅延になる)。保留した部分は、モデルが右側の文脈を見るための待ちにもなっている。
@@ -459,6 +482,7 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
            "monitor_underruns", "monitor_overruns", "monitor_ms_last",
            "input_queue_ms", "output_queue_ms", "device_in_delay_ms", "device_out_delay_ms"},
   "input_level_db": -6.0, "output_level_db": -4.5,
+  "noise": {"gate_closed": bool, "gated_blocks", "level_db", "gain_db"},
   "ws": {"session", "in_sample_rate", "out_sample_rate", "queued_ms", "dropped_ms", "blocks_sent"} | null,
   "last_error": "<最後のエラー>" | null,
   "process_priority": "normal" | "high", "process_priority_warning": "<変えられなかった理由>" | null,
@@ -470,6 +494,11 @@ TensorRT ならキャッシュの有無) での前回の実績 (`<data-dir>/buil
   "input_exclusive": ExclusiveInfo | null, "output_exclusive": ExclusiveInfo | null
 }
 ```
+
+`noise` は、ノイズ対策の直近のブロックの状態: `gate_closed` = ノイズゲートが閉じていて変換しなかった、
+`gated_blocks` = 現在のエンジンになってから変換しなかったブロックの数、`level_db` = ノイズゲートが見ている入力の音量
+(dBFS。入力ゲインとフィルタの後で、10 ms ごとの RMS の最大。無音は −120。ノイズ対策が無効でも測る)、`gain_db` = 音量調整が
+掛けているゲイン。変換していない間 (停止中、素通し) は、初期値 (`false`、0、−120、0)。
 
 `input_exclusive` / `output_exclusive` は、その向きを排他モードで開いているときの構成 (共有モードや、開いていない間は null):
 `{"sample_rate", "channels", "format": "f32" | "i24 (32-bit container)" | "i24" | "i16" | "i32", "period_ms": <周期>,

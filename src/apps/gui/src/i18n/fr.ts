@@ -365,6 +365,29 @@ export const fr: Dict = {
     "Avec le backend {backend}, le mode allégé 2 fonctionne comme le mode allégé 1 (il est destiné au backend CPU).",
   liteMode2Model:
     "Ce modèle a été entraîné avec un modèle de caractéristiques autre que ContentVec ; le mode allégé 2 fonctionne donc comme le mode allégé 1.",
+  noiseControl: "Réduction du bruit",
+  noiseControlHelp:
+    "Empêche le bruit présent dans l'entrée d'être converti comme une voix. Sans effet sur le mode direct.",
+  noiseFilter: "Filtre",
+  noiseFilterHelp:
+    "Supprime avant la conversion les sons graves (climatisation, vibrations du bureau, ronflement du secteur) et les sons aigus.",
+  highpassHz: "Passe-haut (Hz)",
+  lowpassHz: "Passe-bas (Hz)",
+  passbandHz: "Bande passante (Hz)",
+  passbandHelp:
+    "Les sons en dessous du curseur gauche et au-dessus du curseur droit sont supprimés. Avec le curseur droit tout à droite (8000), aucun son aigu n'est supprimé (les sons au-dessus de 8 kHz ne sont de toute façon pas utilisés par la conversion). Abaisser le curseur droit réduit le bruit aigu mais rend les consonnes moins nettes.",
+  noiseGate: "Porte de bruit",
+  noiseGateHelp:
+    "Tant que l'entrée est sous le seuil, rien n'est converti et la sortie est silencieuse. Pendant ce temps, la conversion ne consomme presque aucun temps de calcul.",
+  noiseGateDb: "Seuil (dB)",
+  noiseGateLevel: "Entrée actuelle : {db} dB",
+  noiseGateClosed: "Fermée",
+  levelMatch: "Adaptation du niveau",
+  levelMatchHelp:
+    "Fait suivre à la sortie le niveau de l'entrée. Une entrée faible (bruit entre les mots) ressort tout aussi faible.",
+  levelMatchRate: "Intensité (%)",
+  levelMatchRateHelp:
+    "À 100, la sortie a le même niveau que l'entrée. À 0, rien ne change (le niveau produit par le modèle).",
   crossfadeHelpLite1:
     "En modes allégés 1 et 2, la sortie est retenue pendant cette durée (la latence ne change pas) et le raccord lui-même dure 10 ms.",
   support: "Soutenir",

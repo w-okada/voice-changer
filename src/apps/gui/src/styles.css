@@ -251,6 +251,15 @@ details.card > summary {
   font-weight: 600;
   min-height: 28px;
 }
+/* 枠も背景も付けない折りたたみ (ダイアログの中の 1 区画。見出しは h3 と同じ大きさ) */
+details.section > summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+}
+details.section > .stack {
+  margin-top: 8px;
+}
 .dot {
   width: 10px;
   height: 10px;
@@ -672,6 +681,62 @@ details.notice > summary {
   grid-column: 2;
   min-width: 0;
   width: 100%;
+}
+/* つまみ 2 つの範囲 (RangeSlider): 1 本の線の上につまみを 2 つ置き、その間を塗る */
+.range2 {
+  display: flex;
+  align-items: center;
+  min-height: 34px;
+  /* つまみが両端で枠からはみ出さないように、線を内側に寄せる */
+  padding: 0 8px;
+  box-sizing: border-box;
+}
+.range2-rail {
+  position: relative;
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: color-mix(in srgb, currentColor 25%, transparent);
+  cursor: pointer;
+  touch-action: none;
+}
+/* 線は細いので、押せる範囲を上下に広げる */
+.range2-rail::before {
+  content: "";
+  position: absolute;
+  inset: -15px 0;
+}
+.range2-fill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  border-radius: 2px;
+  background: currentColor;
+  pointer-events: none;
+}
+.range2-thumb {
+  position: absolute;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border-radius: 50%;
+  background: currentColor;
+  cursor: grab;
+  touch-action: none;
+}
+.range2-thumb:active {
+  cursor: grabbing;
+}
+.range2-thumb:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+/* 「下限–上限」: 桁数が変わっても線の長さが変わらないように、幅を固定する */
+.range2-value {
+  width: 11ch;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .row-control > select {
   width: 100%;

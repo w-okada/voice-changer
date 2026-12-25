@@ -1,9 +1,130 @@
 import { useEffect, useState } from "react";
 import type { BackendName, GpuRuntimeInfo, LiteMode, Precision } from "../api/types";
 import { Dialog } from "../components/Dialog";
-import { Rows, Slider } from "../components/Slider";
+import { RangeSlider, Rows, Slider } from "../components/Slider";
 import { DeviceErrorNotice, DeviceSelect, ExclusiveCheck, useMonitorBlocked } from "./Controls";
 import { actions, client, dismissHint, netActions, refreshCache, run, useStore, useT } from "../store";
+
+/**
+ * ノイズ対策 (音声設定の末尾。入力がサーバのデバイスでもブラウザでも効く)。見出しを押すと、3 つの処理
+ * (フィルタ / ノイズゲート / 音量調整) の切り替えが開く。どれかが有効なら、はじめから開いておく。
+ * それぞれの数値は、その処理が有効のときだけ出す。
+ */
+function NoiseSection() {
+  const t = useT();
+  const g = useStore((s) => s.settings?.global);
+  const noise = useStore((s) => (s.status?.state === "running" ? s.status.noise : undefined));
+  // サーバ側の全体の切り替え (noise_control) は画面に出さない: 個別の切り替えを入れるときに、一緒に有効にする
+  const on = (key: "noise_filter" | "noise_gate" | "level_match") =>
+    g?.noise_control === true && g[key] === true;
+  const [open, setOpen] = useState(() => on("noise_filter") || on("noise_gate") || on("level_match"));
+  if (!g || g.noise_control === undefined) return null;
+  const check = (key: "noise_filter" | "noise_gate" | "level_match", label: string, help: string) => (
+    <>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={on(key)}
+          data-testid={key.replace(/_/g, "-")}
+          onChange={(e) =>
+            void actions.patch(
+              g.noise_control
+                ? { [key]: e.target.checked }
+                : // 全体が無効だった: ほかの 2 つが勝手に有効にならないよう、まとめて設定する
+                  {
+                    noise_control: true,
+                    noise_filter: false,
+                    noise_gate: false,
+                    level_match: false,
+                    [key]: e.target.checked,
+                  },
+            )
+          }
+        />
+        <span>{label}</span>
+        {key === "noise_gate" && on(key) && noise?.gate_closed ? (
+          <span className="pill" data-testid="gate-closed">
+            {t("noiseGateClosed")}
+          </span>
+        ) : null}
+      </label>
+      <span className="muted small">{help}</span>
+    </>
+  );
+  return (
+    <details
+      className="section"
+      open={open}
+      data-testid="noise-section"
+      onToggle={(e) => setOpen(e.currentTarget.open)}
+    >
+      <summary>{t("noiseControl")}</summary>
+      <div className="stack tight">
+        <span className="muted small">{t("noiseControlHelp")}</span>
+        {check("noise_filter", t("noiseFilter"), t("noiseFilterHelp"))}
+        {on("noise_filter") ? (
+          <Rows>
+            <RangeSlider
+              label={t("passbandHz")}
+              note={t("passbandHelp")}
+              low={g.highpass_hz ?? 100}
+              high={g.lowpass_hz ?? 8000}
+              min={20}
+              split={1000}
+              max={8000}
+              round={(v) => {
+                const step = v < 100 ? 5 : v < 1000 ? 10 : 100;
+                return Math.round(v / step) * step;
+              }}
+              lowLabel={t("highpassHz")}
+              highLabel={t("lowpassHz")}
+              testId="passband"
+              onLow={(v) => void actions.patch({ highpass_hz: v })}
+              onHigh={(v) => void actions.patch({ lowpass_hz: v })}
+            />
+          </Rows>
+        ) : null}
+        {check("noise_gate", t("noiseGate"), t("noiseGateHelp"))}
+        {on("noise_gate") ? (
+          <>
+            <Rows>
+              <Slider
+                label={t("noiseGateDb")}
+                value={g.noise_gate_db ?? -60}
+                min={-100}
+                max={0}
+                step={1}
+                testId="noise-gate-db"
+                onChange={(v) => void actions.patch({ noise_gate_db: v })}
+              />
+            </Rows>
+            {noise ? (
+              <span className="muted small" data-testid="noise-level">
+                {t("noiseGateLevel", { db: Math.max(-120, noise.level_db).toFixed(0) })}
+              </span>
+            ) : null}
+          </>
+        ) : null}
+        {check("level_match", t("levelMatch"), t("levelMatchHelp"))}
+        {on("level_match") ? (
+          <Rows>
+            <Slider
+              label={t("levelMatchRate")}
+              note={t("levelMatchRateHelp")}
+              // 画面では「合わせる強さ」で見せる (サーバの level_match_rate は、その逆: モデルの音量を残す割合)
+              value={Math.round((1 - (g.level_match_rate ?? 0)) * 100)}
+              min={0}
+              max={100}
+              step={5}
+              testId="level-match-strength"
+              onChange={(v) => void actions.patch({ level_match_rate: 1 - v / 100 })}
+            />
+          </Rows>
+        ) : null}
+      </div>
+    </details>
+  );
+}
 
 export function bytes(n: number): string {
   if (n >= 1 << 30) return `${(n / (1 << 30)).toFixed(2)} GB`;
@@ -231,6 +352,7 @@ export function AudioDialog(props: { onClose: () => void }) {
           </div>
         </>
       )}
+      <NoiseSection />
     </Dialog>
   );
 }

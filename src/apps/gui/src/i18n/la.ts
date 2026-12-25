@@ -353,6 +353,29 @@ export const la: Dict = {
     "Cum machina computandi {backend} modus levis 2 idem facit ac modus levis 1 (machinae computandi CPU destinatur).",
   liteMode2Model:
     "Hoc exemplar alio exemplari notarum quam ContentVec institutum est; itaque modus levis 2 idem facit ac modus levis 1.",
+  noiseControl: "Strepitus moderatio",
+  noiseControlHelp:
+    "Vetat ne strepitus in sono accepto tamquam vox convertatur. Sonum sine conversione transmissum non tangit.",
+  noiseFilter: "Colum",
+  noiseFilterHelp:
+    "Ante conversionem sonos graves (machinae aeris, mensae tremorem, bombum electricum) et acutos removet.",
+  highpassHz: "Graves tollere (Hz)",
+  lowpassHz: "Acutos tollere (Hz)",
+  passbandHz: "Soni transmissi (Hz)",
+  passbandHelp:
+    "Soni infra ansam sinistram et supra ansam dextram removentur. Ansa dextra in extremo dextro (8000) posita, soni acuti non removentur (soni supra 8 kHz in conversione numquam adhibentur). Ansa dextra demissa strepitum acutum minuit, sed consonantes obscuriores fiunt.",
+  noiseGate: "Porta strepitus",
+  noiseGateHelp:
+    "Dum sonus acceptus infra limen est, nihil convertitur et silentium emittitur. Eo tempore conversio paene nullum laborem poscit.",
+  noiseGateDb: "Limen (dB)",
+  noiseGateLevel: "Sonus acceptus nunc: {db} dB",
+  noiseGateClosed: "Clausa",
+  levelMatch: "Soni magnitudinis aequatio",
+  levelMatchHelp:
+    "Sonus emissus magnitudinem soni accepti sequitur. Sonus acceptus lenis (strepitus inter verba) aeque lenis exit.",
+  levelMatchRate: "Vis aequationis (%)",
+  levelMatchRateHelp:
+    "Ad 100 sonus emissus eandem magnitudinem habet ac sonus acceptus. Ad 0 nihil mutatur (magnitudo quam exemplar edidit).",
   crossfadeHelpLite1:
     "In modis levibus 1 et 2 exitus per hanc longitudinem retinetur (mora non mutatur), iunctura ipsa 10 ms fit.",
   support: "Adiuvare",

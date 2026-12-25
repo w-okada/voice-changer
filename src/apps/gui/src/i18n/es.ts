@@ -361,6 +361,29 @@ export const es: Dict = {
     "Con el backend {backend}, el modo ligero 2 funciona igual que el modo ligero 1 (es para el backend de CPU).",
   liteMode2Model:
     "Este modelo se entrenó con un modelo de características distinto de ContentVec, por lo que el modo ligero 2 funciona igual que el modo ligero 1.",
+  noiseControl: "Control de ruido",
+  noiseControlHelp:
+    "Evita que el ruido de la entrada se convierta como si fuera voz. No afecta al paso directo.",
+  noiseFilter: "Filtro",
+  noiseFilterHelp:
+    "Elimina antes de la conversión los sonidos graves (aire acondicionado, vibración de la mesa, zumbido de la red) y los agudos.",
+  highpassHz: "Paso alto (Hz)",
+  lowpassHz: "Paso bajo (Hz)",
+  passbandHz: "Banda de paso (Hz)",
+  passbandHelp:
+    "Se elimina el sonido por debajo del control izquierdo y por encima del derecho. Con el control derecho en el extremo derecho (8000) no se eliminan los agudos (la conversión nunca usa el sonido por encima de 8 kHz). Bajar el control derecho reduce el ruido agudo, pero las consonantes pierden claridad.",
+  noiseGate: "Puerta de ruido",
+  noiseGateHelp:
+    "Mientras la entrada está por debajo del umbral, no se convierte nada y la salida es silencio. Durante ese tiempo la conversión casi no consume procesamiento.",
+  noiseGateDb: "Umbral (dB)",
+  noiseGateLevel: "Entrada ahora: {db} dB",
+  noiseGateClosed: "Cerrada",
+  levelMatch: "Ajuste de nivel",
+  levelMatchHelp:
+    "Hace que la salida siga el nivel de la entrada. Una entrada baja (ruido entre palabras) sale igual de baja.",
+  levelMatchRate: "Intensidad (%)",
+  levelMatchRateHelp:
+    "Con 100 la salida tiene el mismo nivel que la entrada. Con 0 no cambia nada (el nivel que produjo el modelo).",
   crossfadeHelpLite1:
     "En los modos ligeros 1 y 2, la salida se retiene durante esta longitud (el retardo no cambia) y la unión en sí dura 10 ms.",
   support: "Apoyar",

@@ -353,6 +353,29 @@ export const en = {
     "With the {backend} backend, lightweight mode 2 works the same as mode 1 (it is for the CPU backend).",
   liteMode2Model:
     "This model was trained with a feature model other than ContentVec, so lightweight mode 2 works the same as mode 1.",
+  noiseControl: "Noise control",
+  noiseControlHelp:
+    "Keeps noise in the input from being converted as if it were voice. Has no effect on passthrough.",
+  noiseFilter: "Filter",
+  noiseFilterHelp:
+    "Removes low sounds (air conditioning, desk rumble, mains hum) and high sounds before the conversion.",
+  highpassHz: "High-pass (Hz)",
+  lowpassHz: "Low-pass (Hz)",
+  passbandHz: "Passband (Hz)",
+  passbandHelp:
+    "Sound below the left handle and above the right handle is removed. With the right handle at the right end (8000) no high sound is removed (sound above 8 kHz is never used by the conversion). Lowering the right handle reduces high noise but blurs consonants.",
+  noiseGate: "Noise gate",
+  noiseGateHelp:
+    "While the input is below the threshold, nothing is converted and the output is silent. Conversion uses almost no processing time during that time.",
+  noiseGateDb: "Threshold (dB)",
+  noiseGateLevel: "Input now: {db} dB",
+  noiseGateClosed: "Closed",
+  levelMatch: "Level matching",
+  levelMatchHelp:
+    "Makes the output follow the level of the input. Quiet input (noise between words) comes out just as quiet.",
+  levelMatchRate: "Strength (%)",
+  levelMatchRateHelp:
+    "At 100 the output has the same level as the input. At 0 nothing changes (the level the model produced).",
   crossfadeHelpLite1:
     "In lightweight modes 1 and 2, the output is held back by this length (the delay does not change) and the join itself takes 10 ms.",
   support: "Support",

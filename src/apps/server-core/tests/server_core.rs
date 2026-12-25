@@ -248,6 +248,47 @@ fn model_store_and_settings() {
     server_core
         .patch_settings(&json!({"lite_mode": "lite1"}))
         .unwrap();
+    // ノイズ対策: 既定は無効。どの項目も即時に反映され、範囲外は受け付けない
+    assert!(s.global.noise_control && !s.global.noise_filter && !s.global.noise_gate);
+    assert!(!s.global.level_match);
+    assert_eq!(s.global.noise_config(), rvcn::NoiseConfig::default());
+    let (s, changed) = server_core
+        .patch_settings(&json!({"noise_filter": true, "noise_gate": true, "noise_gate_db": -45.0}))
+        .unwrap();
+    assert!(changed.iter().all(|(_, e)| *e == Effect::Immediate) && changed.len() == 3);
+    assert_eq!(
+        s.global.noise_config(),
+        rvcn::NoiseConfig {
+            highpass_hz: Some(100.0),
+            lowpass_hz: None,
+            gate_db: Some(-45.0),
+            level_match_rate: None,
+        }
+    );
+    let (s, _) = server_core
+        .patch_settings(&json!({"lowpass_hz": 4000.0, "noise_gate": false, "level_match": true, "level_match_rate": 0.25}))
+        .unwrap();
+    assert_eq!(
+        s.global.noise_config(),
+        rvcn::NoiseConfig {
+            highpass_hz: Some(100.0),
+            lowpass_hz: Some(4000.0),
+            gate_db: None,
+            level_match_rate: Some(0.25),
+        }
+    );
+    for bad in [
+        json!({"highpass_hz": 5.0}),
+        json!({"lowpass_hz": 9000.0}),
+        json!({"noise_gate_db": 1.0}),
+        json!({"level_match_rate": 1.5}),
+    ] {
+        assert!(server_core.patch_settings(&bad).is_err(), "{bad}");
+    }
+    let (s, _) = server_core
+        .patch_settings(&json!({"noise_control": false}))
+        .unwrap();
+    assert_eq!(s.global.noise_config(), rvcn::NoiseConfig::default());
     // 選択すると、そのモデルに保存されている設定が読み込まれる
     server_core.select_model(&meta.id).unwrap();
     let s = server_core.settings();
@@ -992,6 +1033,39 @@ fn port_stream_matches_offline_conversion_and_switches_models() {
     wait_blocks(&got, 3, 10);
     server_core
         .patch_settings(&json!({"passthrough": false}))
+        .unwrap();
+
+    // ノイズゲート: 無音の入力は、しばらくすると変換されなくなり、無音が出る。無効に戻すと、また変換される
+    server_core
+        .patch_settings(&json!({"noise_gate": true, "noise_gate_db": -50.0}))
+        .unwrap();
+    server_core.wait_settled(Duration::from_secs(10));
+    got.lock().unwrap().clear();
+    let silence = vec![0.0f32; 640 * 10];
+    assert!(port.push(id, &silence));
+    wait_blocks(&got, 10, 30);
+    let noise = server_core.status().noise;
+    assert!(noise.gate_closed && noise.gated_blocks >= 1, "{noise:?}");
+    assert!(noise.level_db <= -100.0);
+    assert!(
+        got.lock()
+            .unwrap()
+            .last()
+            .unwrap()
+            .samples
+            .iter()
+            .all(|v| *v == 0.0)
+    );
+    server_core
+        .patch_settings(&json!({"noise_control": false}))
+        .unwrap();
+    server_core.wait_settled(Duration::from_secs(10));
+    got.lock().unwrap().clear();
+    assert!(port.push(id, &silence[..640 * 2]));
+    wait_blocks(&got, 2, 30);
+    assert!(!server_core.status().noise.gate_closed);
+    server_core
+        .patch_settings(&json!({"noise_control": true, "noise_gate": false}))
         .unwrap();
 
     // 停止すると変換されない。接続が切れた後の push は false

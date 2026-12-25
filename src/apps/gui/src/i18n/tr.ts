@@ -354,6 +354,28 @@ export const tr: Dict = {
     "{backend} arka ucunda hafif mod 2, hafif mod 1 ile aynı şekilde çalışır (hafif mod 2, CPU arka ucu içindir).",
   liteMode2Model:
     "Bu model ContentVec dışında bir öznitelik modeliyle eğitildiğinden hafif mod 2, hafif mod 1 ile aynı şekilde çalışır.",
+  noiseControl: "Gürültü denetimi",
+  noiseControlHelp: "Girişteki gürültünün ses gibi dönüştürülmesini önler. Doğrudan geçişte etkisizdir.",
+  noiseFilter: "Süzgeç",
+  noiseFilterHelp:
+    "Dönüştürmeden önce pes sesleri (klima, masa titreşimi, şebeke uğultusu) ve tiz sesleri kaldırır.",
+  highpassHz: "Yüksek geçiren (Hz)",
+  lowpassHz: "Alçak geçiren (Hz)",
+  passbandHz: "Geçirme bandı (Hz)",
+  passbandHelp:
+    "Sol tutamağın altındaki ve sağ tutamağın üstündeki sesler kaldırılır. Sağ tutamak en sağdayken (8000) tiz sesler kaldırılmaz (8 kHz üstündeki ses dönüştürmede zaten kullanılmaz). Sağ tutamağı düşürmek tiz gürültüyü azaltır ama ünsüzleri bulanıklaştırır.",
+  noiseGate: "Gürültü kapısı",
+  noiseGateHelp:
+    "Giriş eşiğin altındayken dönüştürme yapılmaz ve çıkış sessizdir. Bu sırada dönüştürme neredeyse hiç işlem süresi harcamaz.",
+  noiseGateDb: "Eşik (dB)",
+  noiseGateLevel: "Şu anki giriş: {db} dB",
+  noiseGateClosed: "Kapalı",
+  levelMatch: "Düzey eşleme",
+  levelMatchHelp:
+    "Çıkışın düzeyini girişin düzeyine uydurur. Kısık giriş (sözcükler arasındaki gürültü) aynı ölçüde kısık çıkar.",
+  levelMatchRate: "Güç (%)",
+  levelMatchRateHelp:
+    "100'de çıkış, girişle aynı düzeydedir. 0'da hiçbir şey değişmez (modelin ürettiği düzey).",
   crossfadeHelpLite1:
     "Hafif mod 1 ve 2'de çıkış bu uzunluk kadar bekletilir (gecikme değişmez), birleştirmenin kendisi ise 10 ms sürer.",
   support: "Destek",

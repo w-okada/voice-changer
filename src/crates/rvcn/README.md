@@ -34,6 +34,7 @@ engine.output_bound(input.len());                // いまこの長さを渡す�
 engine.position();                               // input_samples, output_samples, chunks, input_end, buffered_input, pending_output
 let tail = engine.flush()?;                      // 入力の終わり: 残りを無音で押し出す
 engine.set_pitch_shift(3.0)?; engine.set_index(0.5, 0.5)?; engine.set_speaker_id(1)?;   // 即時 (次のチャンクから)
+engine.set_noise(&rvcn::NoiseConfig { gate_db: Some(-60.0), ..Default::default() })?;    // ノイズ対策 (即時。既定はすべて無効)
 engine.set_sample_rates(Some(44100), None)?;     // レートの変更 (モデルは作り直さない。状態は消える)
 engine.reset()?;                                 // 過去の音声に依存する状態を消す
 engine.times(); engine.index_ms(); engine.resample_ms();   // 直近のチャンクの時間 (ms)

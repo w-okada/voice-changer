@@ -13,7 +13,7 @@
 extern "C" {
 #endif
 
-#define RVCN_BACKEND_IFACE_VERSION 4
+#define RVCN_BACKEND_IFACE_VERSION 5
 
 typedef struct rvcn_backend_params {
   uint32_t struct_size;
@@ -59,6 +59,13 @@ typedef struct rvcn_backend_instance {
   /* times: hubert_ms, f0_ms, synth_ms (0 when the backend cannot separate the stages), index_ms */
   int (*process_window)(void* self, const float* window, float* out, double* times, char* err, size_t errn);
   int (*reset)(void* self, char* err, size_t errn);
+  /* The noise gate.  While it is closed the stream calls skip_window instead of process_window (same window, no
+   * output; times as in process_window), and resume before the first process_window afterwards.  Both run on the audio
+   * thread and must be quick: skip_window does only what the backend needs to follow the input, resume drops the
+   * history that depends on the windows that were not converted.
+   * NULL: skip_window does nothing, resume calls reset. */
+  int (*skip_window)(void* self, const float* window, double* times, char* err, size_t errn);
+  int (*resume)(void* self, char* err, size_t errn);
   int (*set_pitch)(void* self, float semitones);
   int (*set_speaker)(void* self, int32_t speaker, char* err, size_t errn);
   void (*destroy)(void* self);

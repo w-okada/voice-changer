@@ -173,6 +173,8 @@ class ThreadPool {
 #endif
   }
   int threads() const { return n_; }
+  // How long a worker busy-waits for the next job before it sleeps.  May be changed between run() calls.
+  void set_spin_us(int us) { spin_us_.store(us, std::memory_order_relaxed); }
   // false on macOS: the `cpus` list is ignored there.
   static constexpr bool affinity_supported() {
 #if defined(__APPLE__)
@@ -251,7 +253,7 @@ class ThreadPool {
         _mm_pause();
         if ((++spins & 1023) == 0) {
           auto dt = std::chrono::steady_clock::now() - t0;
-          if (dt > std::chrono::microseconds(spin_us_)) {
+          if (dt > std::chrono::microseconds(spin_us_.load(std::memory_order_relaxed))) {
             std::unique_lock<std::mutex> lk(m_);
             sleepers_.fetch_add(1);
             cv_.wait(lk, [&] { return epoch_.load() != seen; });
@@ -268,7 +270,8 @@ class ThreadPool {
     }
   }
 
-  int n_, spin_us_;
+  int n_;
+  std::atomic<int> spin_us_;
   std::vector<std::thread> workers_;
   Fn fn_ = nullptr;
   void* ctx_ = nullptr;

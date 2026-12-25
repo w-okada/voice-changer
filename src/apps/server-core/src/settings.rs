@@ -151,6 +151,23 @@ pub struct GlobalSettings {
     pub max_backlog_cs: u32,
     /// 変換せず素通し。 [即時]
     pub passthrough: bool,
+    /// ノイズ対策の全体の切り替え。false なら下の 3 つ (フィルタ / ノイズゲート / 音量調整) はどれも働かない。
+    /// 3 つとも既定は false なので、既定では何も働かない。素通しには効かない。 [即時]
+    pub noise_control: bool,
+    /// フィルタ: 変換の前の入力に、ハイパス (`highpass_hz`) とローパス (`lowpass_hz`) を掛ける。 [即時]
+    pub noise_filter: bool,
+    /// ハイパスの遮断周波数 (Hz)。これより低い音 (空調、机の振動、電源のハム音) を落とす。 [即時]
+    pub highpass_hz: f64,
+    /// ローパスの遮断周波数 (Hz)。8000 ではローパスを掛けない (8 kHz より上は、もともと変換に入らない)。 [即時]
+    pub lowpass_hz: f64,
+    /// ノイズゲート: 入力の音量が `noise_gate_db` より小さい間は、変換せずに無音を出す (その間は変換の負荷がかからない)。 [即時]
+    pub noise_gate: bool,
+    /// ノイズゲートのしきい値 (dBFS)。`status.noise.level_db` と比べる。 [即時]
+    pub noise_gate_db: f64,
+    /// 音量調整: 出力の音量を入力の音量に合わせる (小さい入力は小さく出る)。 [即時]
+    pub level_match: bool,
+    /// 音量調整で、モデルが出した音量を残す割合 (公式 RVC の rms_mix_rate)。0 で入力の音量どおり、1 で変化なし。 [即時]
+    pub level_match_rate: f64,
     /// 変換が動いている間 (開始〜停止)、システムのアイドルスリープを抑止する。 [即時]
     pub prevent_sleep: bool,
     /// GPU バックエンドのキャッシュ (TensorRT のプランなど) の上限 (GB)。超えたら古いものから消す。0 は使用中のものだけ残す。 [即時]
@@ -183,6 +200,14 @@ impl Default for GlobalSettings {
             monitor_gain_db: 0.0,
             max_backlog_cs: 40,
             passthrough: false,
+            noise_control: true,
+            noise_filter: false,
+            highpass_hz: 100.0,
+            lowpass_hz: 8000.0,
+            noise_gate: false,
+            noise_gate_db: -60.0,
+            level_match: false,
+            level_match_rate: 0.0,
             prevent_sleep: true,
             gpu_cache_max_gb: 4.0,
         }
@@ -198,6 +223,17 @@ impl GlobalSettings {
     }
     pub fn max_backlog_ms(&self) -> u32 {
         self.max_backlog_cs * 10
+    }
+    /// エンジンに渡すノイズ対策の設定 (`noise_control` と、その処理の切り替えの両方が true のものだけ有効)。
+    pub fn noise_config(&self) -> rvcn::NoiseConfig {
+        let on = |flag: bool| self.noise_control && flag;
+        rvcn::NoiseConfig {
+            highpass_hz: on(self.noise_filter).then_some(self.highpass_hz as f32),
+            lowpass_hz: (on(self.noise_filter) && self.lowpass_hz < 8000.0)
+                .then_some(self.lowpass_hz.min(7600.0) as f32),
+            gate_db: on(self.noise_gate).then_some(self.noise_gate_db as f32),
+            level_match_rate: on(self.level_match).then_some(self.level_match_rate as f32),
+        }
     }
     /// クロスフェードはチャンクより長くできない。
     pub fn effective_crossfade_ms(&self, chunk_ms: u32) -> u32 {
@@ -228,6 +264,26 @@ impl GlobalSettings {
                     "{what} must be within -60..24 dB"
                 )));
             }
+        }
+        if !(20.0..=1000.0).contains(&self.highpass_hz) {
+            return Err(ServerCoreError::invalid(
+                "highpass_hz must be within 20..1000",
+            ));
+        }
+        if !(1000.0..=8000.0).contains(&self.lowpass_hz) {
+            return Err(ServerCoreError::invalid(
+                "lowpass_hz must be within 1000..8000",
+            ));
+        }
+        if !(-100.0..=0.0).contains(&self.noise_gate_db) {
+            return Err(ServerCoreError::invalid(
+                "noise_gate_db must be within -100..0",
+            ));
+        }
+        if !(0.0..=1.0).contains(&self.level_match_rate) {
+            return Err(ServerCoreError::invalid(
+                "level_match_rate must be within 0..1",
+            ));
         }
         if !(0.0..=1024.0).contains(&self.gpu_cache_max_gb) {
             return Err(ServerCoreError::invalid(
@@ -264,7 +320,9 @@ impl GlobalSettings {
     pub fn effect(key: &str) -> Effect {
         match key {
             "input_gain_db" | "output_gain_db" | "monitor_gain_db" | "passthrough"
-            | "max_backlog_sec" | "prevent_sleep" | "gpu_cache_max_gb" => Effect::Immediate,
+            | "max_backlog_sec" | "prevent_sleep" | "gpu_cache_max_gb" | "noise_control"
+            | "noise_filter" | "highpass_hz" | "lowpass_hz" | "noise_gate" | "noise_gate_db"
+            | "level_match" | "level_match_rate" => Effect::Immediate,
             _ => Effect::Rebuild,
         }
     }

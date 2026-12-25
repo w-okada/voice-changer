@@ -176,7 +176,7 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 
 | ツール | 内容 | 使い方 |
 |---|---|---|
-| `rvcn_stream_tool` | コア API を C API だけで動かす (全バックエンド)。入力の分け方、入出力のレート、index、`flush`、処理時間、別の出力との SNR | `rvcn_stream_tool --backends`<br>`rvcn_stream_tool --backend cpu --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav --out out.f32` |
+| `rvcn_stream_tool` | コア API を C API だけで動かす (全バックエンド)。入力の分け方、入出力のレート、index、ノイズ対策、`flush`、処理時間、別の出力との SNR | `rvcn_stream_tool --backends`<br>`rvcn_stream_tool --backend cpu --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav --out out.f32` |
 | `rvcn_capi_test` | 純粋な C から静的ライブラリを呼ぶ確認 (低レベル API、エラーの返り方) | `rvcn_capi_test synth.pth hubert_base.pt [rmvpe.pt]` |
 | `rvcn_pth` | チェックポイントの中身 (設定、テンソルの一覧と要約値) を表示する | `rvcn_pth X.pth [--tensors] [--opaque]` |
 | `rvcn_index` | index ファイルの読み込みと検索の確認、検索の時間 | `rvcn_index --index X.index`<br>`rvcn_index --index X.index --queries q.f32 --out DIR` |

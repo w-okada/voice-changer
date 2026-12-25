@@ -219,6 +219,21 @@ class Pipeline {
     std::memset(cache_pitchf_, 0, sizeof(float) * kCache);
   }
 
+  // A window that is not converted (the noise gate is closed).  The causal HuBERT still takes its audio: its features
+  // depend on everything before them, and starting it afresh when the conversion comes back costs the first syllable.
+  // Nothing else runs.
+  void skip_window(const float* window) {
+    const double t0 = now_ms();
+    if (causal_) feed_causal(window);
+    ms_hubert = now_ms() - t0;
+    ms_f0 = ms_synth = ms_index = 0;
+  }
+  // Before the first window converted after skip_window(): the F0 caches hold the pitch of the audio before the pause.
+  void resume() {
+    std::memset(cache_pitch_, 0, sizeof(int32_t) * kCache);
+    std::memset(cache_pitchf_, 0, sizeof(float) * kCache);
+  }
+
   // Official get_f0_rmvpe post-processing + get_f0_post (coarse pitch), in the same precision:
   // interpolation and shift in fp64, mel quantisation in fp32.  f (Hz, 0 = unvoiced) is modified in place.
   static void post_f0(double* f, int n, double pitch_semitones, int32_t* pitch_out, float* pitchf_out) {
@@ -265,10 +280,8 @@ class Pipeline {
     double t0 = now_ms();
     int shift = 0, frames = hubert_frames;  // phone[t] = frame min((t + shift) / 2, frames - 1) of the window
     if (causal_) {
-      // the first window in full (the zeros before the stream included), then only what is new
-      const int W = opt.window_samples, B = opt.block_samples;
-      if (causal_->samples() == 0) causal_->feed(window, W);
-      else causal_->feed(window + (W - B), B);
+      const int W = opt.window_samples;
+      feed_causal(window);
       const int64_t slot = (causal_->samples() - W) / 160;  // 10 ms slot of the stream at which the window starts
       const int64_t first = slot >> 1;
       shift = int(slot & 1);
@@ -327,6 +340,12 @@ class Pipeline {
   }
 
  private:
+  // the first window in full (the zeros before the stream included), then only what is new
+  void feed_causal(const float* window) {
+    const int W = opt.window_samples, B = opt.block_samples;
+    if (causal_->samples() == 0) causal_->feed(window, W);
+    else causal_->feed(window + (W - B), B);
+  }
   void post_f0() { post_f0(f0_, f0_frames, opt.pitch, pitch_, pitchf_); }
   NormalRng rng_;
   void rng_seed(uint64_t seed) { rng_.seed(seed); }
