@@ -58,6 +58,13 @@ export const ja: Dict = {
   indexRatio: "インデックス比率",
   indexMissing: "このモデルにはインデックスがありません。",
   protect: "プロテクト (0.5 = 無効)",
+  quality: "品質",
+  qualityFast: "低遅延 (既定)",
+  qualityBalanced: "バランス",
+  qualityHigh: "高品質",
+  qualityCustom: "カスタム",
+  qualityHelp:
+    "チャンク長・コンテキスト長・つなぎ目の探索幅をまとめて設定します。品質を上げると遅延が増えます (バランスで約 0.1 秒、高品質で約 0.3 秒)。処理の負荷はほぼ変わりません。つなぎ目の探索幅は全モデル共通です。",
   chunkLength: "チャンク長 (秒)",
   contextLength: "コンテキスト長 (秒)",
   speakerId: "話者",

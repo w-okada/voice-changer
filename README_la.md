@@ -134,6 +134,7 @@ Nullum exemplar vocis inest. Alterutro modo unum para:
 | Mutatio toni | Vocem per semitonia tollit vel deprimit |
 | Ratio indicis | Quam valde color vocis ad data institutionis admoveatur. 0 quaestionem tollit |
 | Tutela | Quam valde soni sine voce (consonantes, spiritus) a quaestione defendantur. 0.5 eam tollit |
+| Qualitas | Longitudinem segmenti, longitudinem contextus et spatium iuncturae quaerendae simul constituit. Qualitas altior moram auget |
 | Longitudo segmenti | Longitudo quae una vice convertitur. Brevior moram minuit et onus auget |
 | Longitudo contextus | Quantum soni praecedentis conversio respiciat. Longior stabilior est et onus auget |
 

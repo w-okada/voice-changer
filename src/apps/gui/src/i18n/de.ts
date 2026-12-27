@@ -59,6 +59,13 @@ export const de: Dict = {
   indexRatio: "Index-Anteil",
   indexMissing: "Dieses Modell hat keinen Index.",
   protect: "Schutz (0.5 = aus)",
+  quality: "Qualität",
+  qualityFast: "Geringe Verzögerung (Standard)",
+  qualityBalanced: "Ausgewogen",
+  qualityHigh: "Hohe Qualität",
+  qualityCustom: "Benutzerdefiniert",
+  qualityHelp:
+    "Stellt Chunk-Länge, Kontextlänge und Suchbereich der Nahtstelle gemeinsam ein. Höhere Qualität erhöht die Verzögerung (etwa 0,1 s bei „Ausgewogen“, 0,3 s bei „Hohe Qualität“), die Rechenlast bleibt etwa gleich. Der Suchbereich gilt für alle Modelle.",
   chunkLength: "Chunk-Länge (s)",
   contextLength: "Kontextlänge (s)",
   speakerId: "Sprecher",

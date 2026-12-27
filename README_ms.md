@@ -134,6 +134,7 @@ Tiada model suara disertakan. Sediakan model dengan salah satu cara berikut:
 | Anjakan pic | Menaikkan atau menurunkan suara dalam unit semiton |
 | Nisbah indeks | Sejauh mana warna suara didekatkan kepada data latihan. 0 mematikan carian |
 | Perlindungan | Sejauh mana bunyi tak bersuara (konsonan, nafas) dilindungi daripada kesan carian. 0.5 mematikannya |
+| Kualiti | Menetapkan panjang cebisan, panjang konteks dan julat carian sambungan sekali gus. Kualiti lebih tinggi menambah kelewatan |
 | Panjang cebisan | Panjang yang ditukar pada satu-satu masa. Lebih pendek bermakna kurang kelewatan dan lebih beban |
 | Panjang konteks | Panjang audio sebelumnya yang dirujuk semasa penukaran. Lebih panjang lebih stabil dan lebih membebankan |
 

@@ -134,6 +134,7 @@ No se incluye ningún modelo de voz. Prepara uno de alguna de estas dos formas:
 | Cambio de tono | Sube o baja la voz en semitonos |
 | Proporción de índice | Con qué intensidad se acerca el timbre a los datos de entrenamiento. 0 desactiva la búsqueda |
 | Protección | Con qué intensidad se protegen de la búsqueda los sonidos sordos (consonantes, respiración). 0.5 la desactiva |
+| Calidad | Ajusta a la vez la duración del bloque, la del contexto y el rango de búsqueda de la unión. Más calidad añade retardo |
 | Duración del bloque | La duración que se convierte cada vez. Más corta significa menos retardo y más carga |
 | Duración del contexto | Cuánto audio anterior tiene en cuenta la conversión. Más larga es más estable y cuesta más |
 

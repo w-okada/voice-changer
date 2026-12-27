@@ -58,6 +58,13 @@ export const la: Dict = {
   indexRatio: "Ratio indicis",
   indexMissing: "Hoc exemplar indicem non habet.",
   protect: "Tutela (0.5 = nulla)",
+  quality: "Qualitas",
+  qualityFast: "Mora parva (praefinita)",
+  qualityBalanced: "Aequata",
+  qualityHigh: "Qualitas alta",
+  qualityCustom: "Propria",
+  qualityHelp:
+    "Longitudinem segmenti, longitudinem contextus et spatium iuncturae quaerendae simul constituit. Qualitas altior moram auget (circiter 0.1 s et 0.3 s), onus fere idem manet. Spatium iuncturae quaerendae ad omnia exemplaria pertinet.",
   chunkLength: "Longitudo segmenti (s)",
   contextLength: "Longitudo contextus (s)",
   speakerId: "Locutor",

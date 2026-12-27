@@ -135,6 +135,7 @@ Aucun modèle de voix n'est inclus. Préparez-en un de l'une des deux façons su
 | Décalage de hauteur | Monte ou descend la voix par demi-tons |
 | Taux d'index | Force avec laquelle le timbre est rapproché des données d'entraînement. 0 désactive la recherche |
 | Protection | Force avec laquelle les sons non voisés (consonnes, souffle) sont préservés de la recherche. 0.5 la désactive |
+| Qualité | Règle ensemble la durée de bloc, la durée de contexte et la plage de recherche du raccord. Une meilleure qualité ajoute du délai |
 | Durée de bloc | La durée convertie en une fois. Plus elle est courte, plus le délai diminue et plus la charge augmente |
 | Durée de contexte | La quantité d'audio précédent prise en compte par la conversion. Plus elle est longue, plus c'est stable et coûteux |
 
