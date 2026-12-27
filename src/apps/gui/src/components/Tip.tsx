@@ -29,7 +29,11 @@ export function Tip(props: { tip: ReactNode; children: ReactNode; className?: st
       if (!box.current?.contains(e.target as Node)) setPinned(false);
     };
     document.addEventListener("pointerdown", close);
-    return () => document.removeEventListener("pointerdown", close);
+    window.addEventListener("resize", place); // 開いたまま画面を回転したときなど
+    return () => {
+      document.removeEventListener("pointerdown", close);
+      window.removeEventListener("resize", place);
+    };
   }, [pinned]);
   return (
     <div
