@@ -402,7 +402,7 @@ async fn rest_flow_and_websocket_audio() {
         info["backends"][0],
         json!({"name": "cpu", "available": true, "packaged": true, "reason": ""})
     );
-    assert_eq!(info["backends"].as_array().unwrap().len(), 4);
+    assert_eq!(info["backends"].as_array().unwrap().len(), 5);
     assert_eq!(
         http(addr, "GET", "/api/v1/models", None).await.1["models"],
         json!([])

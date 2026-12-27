@@ -33,7 +33,7 @@ fn tone(n: usize) -> Vec<f32> {
 fn backends_and_probe() {
     assert_eq!(rvcn::abi_version(), 7);
     let list = rvcn::backends();
-    assert_eq!(list.len(), 4);
+    assert_eq!(list.len(), 5);
     assert!(list[0].available && list[0].backend == Backend::Cpu);
     for b in &list {
         assert!(b.available || !b.reason.is_empty(), "{b:?}");
