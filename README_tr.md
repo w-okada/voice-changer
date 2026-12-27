@@ -66,7 +66,7 @@ dönüşümü dâhildir). Dönüştürülen sesi duyana kadar geçen süre (geci
 - Bir parçanın dolmasını bekleme: 0 ile parça uzunluğu arası (burada 0–80 ms; parçanın ilk örnekleri en uzun süre bekler)
 - Çıkışın son bölümünün, bir sonraki parçayla çapraz geçiş yapılıp kesinleşene kadar bekletilmesi: çapraz geçiş ve SOLA uzunluklarının toplamı
   (varsayılan olarak 60 ms)
-- Örnekleme hızı dönüşümünün gecikmesi (48 kHz giriş ve çıkışta yaklaşık 3 ms)
+- Örnekleme hızı dönüşümünün gecikmesi (48 kHz giriş ve çıkışta yaklaşık 6 ms)
 - Ses aygıtlarının arabellekleri ve ağ üzerinden kullanımda iletim süresi
 
 - v1, Windows ve Mac'te dağıtılan çalıştırılabilir dosyalarla, Linux'ta ise kaynak koddan çalıştırılmıştır. Windows'ta v1 modeli, v1'in kendi
