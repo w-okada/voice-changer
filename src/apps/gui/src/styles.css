@@ -761,7 +761,7 @@ details.notice > summary {
   white-space: normal;
 }
 /* 選択肢の文字が長い行は、ほかの行より早めに 2 段にする */
-@container (max-width: 34em) {
+@container (max-width: 38em) {
   .row3[data-wide="true"] {
     row-gap: 2px;
   }
