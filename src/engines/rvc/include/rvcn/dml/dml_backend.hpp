@@ -208,10 +208,14 @@ struct Device {
     rotate();
     return fence_value;
   }
+  // Moves on to the next slot that is not pending (a list that is replayed keeps its slot for good).
   void rotate() {
-    cur_ = (cur_ + 1) % kSlots;
-    for (int i = 0; i < n_pending_; ++i)
-      if (pending_slot_[i] == cur_) throw std::runtime_error("command list slots exhausted");
+    int next = cur_, tried = 0;
+    do {
+      if (++tried > kSlots) throw std::runtime_error("command list slots exhausted");
+      next = (next + 1) % kSlots;
+    } while (slot_pending(next));
+    cur_ = next;
     if (!slot_alloc_[cur_]) {
       chk(d3d->CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_DIRECT, IID_PPV_ARGS(&slot_alloc_[cur_])), "CreateCommandAllocator");
       chk(d3d->CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_DIRECT, slot_alloc_[cur_], nullptr, IID_PPV_ARGS(&slot_list_[cur_])),
@@ -248,6 +252,11 @@ struct Device {
   }
   void drop_pending() { n_pending_ = 0; }
   int pending() const { return n_pending_; }
+  bool slot_pending(int slot) const {
+    for (int i = 0; i < n_pending_; ++i)
+      if (pending_slot_[i] == slot) return true;
+    return false;
+  }
   void wait(UINT64 value, bool spin = false) {
     if (spin) {
       while (fence->GetCompletedValue() < value) _mm_pause();
