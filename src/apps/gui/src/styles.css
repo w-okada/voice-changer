@@ -601,10 +601,6 @@ details.notice > summary {
   text-align: left;
   opacity: 1;
 }
-.tip[data-align="end"] {
-  left: auto;
-  right: 0;
-}
 .tip-host:hover > .tip,
 .tip-host:focus-visible > .tip,
 .tip-host[data-pinned="true"] > .tip {
@@ -763,6 +759,16 @@ details.notice > summary {
 }
 .row-mark > .tip {
   white-space: normal;
+}
+/* 選択肢の文字が長い行は、ほかの行より早めに 2 段にする */
+@container (max-width: 34em) {
+  .row3[data-wide="true"] {
+    row-gap: 2px;
+  }
+  .row3[data-wide="true"] > .row-control {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
 }
 /* 狭いとき (スライダーが短くなりすぎる幅): ラベル + 数値 / スライダー の 2 段 */
 @container (max-width: 25em) {

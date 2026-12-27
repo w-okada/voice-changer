@@ -29,11 +29,19 @@ function RowLabel(props: { id: string; label: string; note?: string; flash?: boo
   );
 }
 
-/** スライダー以外の操作 (プルダウンなど) を、同じ列に載せる行。数値の列は空。 */
-export function FieldRow(props: { label: string; note?: string; children: (labelId: string) => ReactNode }) {
+/**
+ * スライダー以外の操作 (プルダウンなど) を、同じ列に載せる行。数値の列は空。
+ * wide: 選択肢の文字が長い行。ほかの行より広い幅のうちから 2 段にして、文字が切れないようにする。
+ */
+export function FieldRow(props: {
+  label: string;
+  note?: string;
+  wide?: boolean;
+  children: (labelId: string) => ReactNode;
+}) {
   const id = useId();
   return (
-    <div className="row3">
+    <div className="row3" data-wide={props.wide ? "true" : undefined}>
       <RowLabel id={id} label={props.label} note={props.note} />
       <span className="row-control">{props.children(id)}</span>
     </div>
