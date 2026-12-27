@@ -135,6 +135,7 @@ Ein Stimmmodell ist nicht enthalten. Bereiten Sie eines auf einem der beiden Weg
 | Tonhöhenverschiebung | Hebt oder senkt die Stimme in Halbtonschritten |
 | Index-Anteil | Wie stark die Klangfarbe den Trainingsdaten angenähert wird. 0 schaltet die Suche aus |
 | Schutz | Wie stark stimmlose Laute (Konsonanten, Atem) vor der Suche geschützt werden. 0.5 schaltet ihn aus |
+| Qualität | Stellt Chunk-Länge, Kontextlänge und Suchbereich der Nahtstelle gemeinsam ein. Höhere Qualität erhöht die Verzögerung |
 | Chunk-Länge | Die Länge, die auf einmal umgewandelt wird. Kürzer bedeutet weniger Verzögerung und mehr Last |
 | Kontextlänge | Wie viel vorangehendes Audio die Umwandlung berücksichtigt. Länger ist stabiler und kostet mehr Last |
 

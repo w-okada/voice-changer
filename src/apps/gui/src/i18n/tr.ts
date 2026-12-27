@@ -65,7 +65,7 @@ export const tr: Dict = {
   qualityHigh: "Yüksek kalite",
   qualityCustom: "Özel",
   qualityHelp:
-    "Parça uzunluğunu, bağlam uzunluğunu ve birleştirme arama aralığını birlikte ayarlar. Kalite arttıkça gecikme de artar (Dengeli için yaklaşık 0,1 sn, Yüksek kalite için yaklaşık 0,3 sn), işlem yükü ise hemen hemen aynı kalır. Birleştirme arama aralığı tüm modeller için geçerlidir.",
+    "Parça uzunluğunu, bağlam uzunluğunu ve birleşim arama aralığını birlikte ayarlar. Kalite arttıkça gecikme de artar (Dengeli için yaklaşık 0,1 sn, Yüksek kalite için yaklaşık 0,3 sn), işlem yükü ise hemen hemen aynı kalır. Birleşim arama aralığı tüm modeller için geçerlidir.",
   chunkLength: "Parça uzunluğu (sn)",
   contextLength: "Bağlam uzunluğu (sn)",
   speakerId: "Konuşmacı",

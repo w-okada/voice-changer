@@ -136,6 +136,7 @@ Non è incluso alcun modello vocale. Prepararne uno in uno dei due modi seguenti
 | Trasposizione | Alza o abbassa la voce a passi di un semitono |
 | Rapporto dell'indice | Quanto il timbro viene avvicinato ai dati di addestramento. 0 disattiva la ricerca |
 | Protezione | Quanto i suoni sordi (consonanti, respiro) vengono protetti dalla ricerca. 0.5 la disattiva |
+| Qualità | Imposta insieme la lunghezza del blocco, quella del contesto e l'intervallo di ricerca della giunzione. Una qualità maggiore aggiunge ritardo |
 | Lunghezza del blocco | La lunghezza convertita in una volta. Più è breve, minore è il ritardo e maggiore il carico |
 | Lunghezza del contesto | Quanto audio precedente viene considerato dalla conversione. Più è lunga, più è stabile e maggiore è il carico |
 

@@ -64,7 +64,7 @@ export const la: Dict = {
   qualityHigh: "Qualitas alta",
   qualityCustom: "Propria",
   qualityHelp:
-    "Longitudinem partis, longitudinem contextus et spatium quaerendae iuncturae simul constituit. Qualitas altior moram auget (circiter 0.1 s et 0.3 s), onus fere idem manet. Spatium quaerendae iuncturae ad omnia exemplaria pertinet.",
+    "Longitudinem segmenti, longitudinem contextus et spatium iuncturae quaerendae simul constituit. Qualitas altior moram auget (circiter 0.1 s et 0.3 s), onus fere idem manet. Spatium iuncturae quaerendae ad omnia exemplaria pertinet.",
   chunkLength: "Longitudo segmenti (s)",
   contextLength: "Longitudo contextus (s)",
   speakerId: "Locutor",

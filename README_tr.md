@@ -133,6 +133,7 @@ Uygulamayla birlikte ses modeli gelmez. Aşağıdaki yollardan biriyle bir model
 | Perde kaydırma | Sesi yarım ton adımlarıyla inceltir veya kalınlaştırır |
 | İndeks oranı | Tınının eğitim verisine ne kadar yaklaştırılacağı. 0, aramayı kapatır |
 | Koruma | Ötümsüz seslerin (ünsüzler, nefes) aramadan ne kadar korunacağı. 0.5, korumayı kapatır |
+| Kalite | Parça uzunluğunu, bağlam uzunluğunu ve birleşim arama aralığını birlikte ayarlar. Kalite arttıkça gecikme de artar |
 | Parça uzunluğu | Tek seferde dönüştürülen uzunluk. Kısaldıkça gecikme azalır, yük artar |
 | Bağlam uzunluğu | Dönüştürmede dikkate alınan önceki sesin uzunluğu. Uzadıkça sonuç daha kararlı olur, yük artar |
 

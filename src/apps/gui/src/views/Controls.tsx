@@ -636,7 +636,7 @@ export function TuningCard() {
             flash={flash("protect")}
             onChange={(x) => void actions.patch({ protect: x })}
           />
-          <FieldRow label={t("quality")} note={t("qualityHelp")}>
+          <FieldRow wide label={t("quality")} note={`${t("qualityHelp")} ${t("rebuildNote")}`}>
             {(labelId) => (
               <select
                 value={quality ?? ""}
