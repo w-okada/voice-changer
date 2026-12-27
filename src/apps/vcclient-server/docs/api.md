@@ -532,7 +532,7 @@ Linux = logind の抑止ロック (`idle`、`block`。`systemd-inhibit` を子�
 `engine.sample_rate` は声のモデルのレート、`engine.in_sample_rate` / `out_sample_rate` はエンジンの入出力のレート
 (経路がデバイスならデバイスのレート、ws ならクライアントのレート。周波数変換はエンジン = コア API の中)。
 `engine.latency_sec` はエンジンが加える遅延 (秒) = クロスフェード + SOLA + 周波数変換の遅延 (`resample_delay_sec`。入力側 + 出力側。
-48 kHz 入出力・40 kHz モデルで 0.0028)。`perf.resample_ms_last` は直近ブロックでの周波数変換の時間 (`proc_ms` に含まれる)。
+48 kHz 入出力・40 kHz モデルで 0.0056)。`perf.resample_ms_last` は直近ブロックでの周波数変換の時間 (`proc_ms` に含まれる)。
 `engine.causal_hubert` は、特徴を因果的 HuBERT で計算しているか (`lite_mode` が `"lite2"` で、バックエンドが CPU、ContentVec のモデル、かつ因果的 HuBERT のファイルが使える状態のときだけ true)。
 `engine.index` はこのエンジンが読み込んでいる index (読み込んでいなければ null。モデルに index があっても、GPU バックエンドで `index_ratio` が
 0 の間は読み込まない): `memory_bytes` は保持しているメモリ、`load_ms` は読み込み時間 (`build_ms` に含まれる)、`queries_per_block` は 1 ブロックの
