@@ -61,9 +61,17 @@ target_link_libraries(rvcn_pth PRIVATE rvcn)
 add_executable(rvcn_resample tools/rvcn_resample.cpp)
 target_link_libraries(rvcn_resample PRIVATE rvcn)
 
+# Chunk join (SOLA + crossfade): synthetic signals, no model needed
+add_executable(rvcn_sola tools/rvcn_sola.cpp)
+target_link_libraries(rvcn_sola PRIVATE rvcn)
+
 # Feature index (faiss IVF Flat file): reader and search check
 add_executable(rvcn_index tools/rvcn_index.cpp)
 target_link_libraries(rvcn_index PRIVATE rvcn)
+
+# The frames protect acts on: synthetic pitch track and index, no model needed
+add_executable(rvcn_voicing tools/rvcn_voicing.cpp)
+target_link_libraries(rvcn_voicing PRIVATE rvcn)
 
 # C API smoke test: a pure C caller of the static library
 add_executable(rvcn_capi_test tools/rvcn_capi_test.c)

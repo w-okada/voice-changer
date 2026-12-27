@@ -77,7 +77,7 @@ class DmlPipeline {
   }
   // phone: [768][T], the output of the HuBERT graph of this call (process_window has already updated the F0)
   void edit_phone(float* phone) {
-    mixer.apply(phone, true, has_f0 ? last_pitchf_ : nullptr, *pool_);
+    mixer.apply(phone, true, has_f0, *pool_);
     ms_index = mixer.ms_last;
   }
 
@@ -182,6 +182,7 @@ class DmlPipeline {
   void reset() {
     std::fill(cache_pitch_.begin(), cache_pitch_.end(), 0);
     std::fill(cache_pitchf_.begin(), cache_pitchf_.end(), 0.f);
+    mixer.reset_voicing();
   }
 
   // window: window_samples floats; out: out_samples floats; rnd / noise: optional external noise (verification);
@@ -195,6 +196,8 @@ class DmlPipeline {
     if (has_f0) be.run_f0(rmvpe_->mel(), sal_.data());
     double t2 = now_ms();
     for (int t = 0; t < f0_frames; ++t) f0_raw[size_t(t)] = f0_[size_t(t)] = Rmvpe::decode(&sal_[size_t(t) * 360]);
+    // every call, also while the index is switched off (ratio 0): the history has to follow the F0 cache
+    if (has_f0 && mixer.index) mixer.set_voicing(f0_raw.data(), f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
     if (has_f0) Pipeline::post_f0(f0_.data(), f0_frames, opt.pitch, pitch_.data(), pitchf_.data());
     if (!has_f0) {
     } else if (opt.f0_mode == F0Mode::Rolling) {
@@ -365,9 +368,11 @@ class DmlSinglePipeline {
     mixer.index = std::move(ix);
     mixer.prepare(T, hubert_frames, opt.skip_head);
   }
-  // phone: [768][T] (output of g_h), pitchf: T values of this call (null for models without F0)
-  void edit_phone(float* phone, const float* pitchf) {
-    mixer.apply(phone, true, has_f0 ? pitchf : nullptr, *pool_);
+  // phone: [768][T] (output of g_h); f0_tail: pitchf[T] | coarse[T] | f0_raw[f0_frames] of this call, the end of the output
+  // of g (null for models without F0)
+  void edit_phone(float* phone, const float* f0_tail) {
+    if (f0_tail) mixer.set_voicing(f0_tail + 2 * T, f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
+    mixer.apply(phone, true, f0_tail != nullptr, *pool_);
     ms_index = mixer.ms_last;
   }
   // node index marks (for backends that choose a precision per node).  In `g`: [0, mark_hubert) HuBERT (non-split
