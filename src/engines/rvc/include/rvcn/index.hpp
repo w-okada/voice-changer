@@ -455,7 +455,7 @@ class IndexMixer {
     q_.assign(size_t(std::max(cap_, 1)) * FeatureIndex::D, 0.f);
     mix_.assign(q_.size(), 0.f);
     hits_.resize(size_t(std::max(cap_, 1)));
-    voiced_.assign(size_t(std::max(T_, 0)), 1);
+    voiced_.assign(size_t(std::max(T_, 0)), 0);
     if (index) index->prepare(cap_);
   }
 
@@ -473,11 +473,11 @@ class IndexMixer {
     for (int t = 0; t < T; ++t) {  // ascending: reads are never behind writes
       const int src = t - (T - k);
       if (src >= 0) voiced_[size_t(t)] = f0_raw[3 + src] > F(0);
-      else voiced_[size_t(t)] = t + shift < T ? voiced_[size_t(t + shift)] : 1;
+      else voiced_[size_t(t)] = t + shift < T ? voiced_[size_t(t + shift)] : 0;
     }
   }
-  // Forgets the frames of earlier calls (stream reset, or audio skipped by the noise gate).
-  void reset_voicing() { std::fill(voiced_.begin(), voiced_.end(), uint8_t(1)); }
+  // Forgets the frames of earlier calls (stream reset, or audio skipped by the noise gate): unvoiced, like the cleared F0 cache.
+  void reset_voicing() { std::fill(voiced_.begin(), voiced_.end(), uint8_t(0)); }
   const std::vector<uint8_t>& voicing() const { return voiced_; }  // [T]
 
   // phone: [T][768] (channel_major = false) or [768][T] (true), modified in place.

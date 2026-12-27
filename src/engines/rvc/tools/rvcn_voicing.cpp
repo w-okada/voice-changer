@@ -44,8 +44,8 @@ int main(int argc, char** argv) {
     ThreadPool pool(1, {}, 0);
     // 10 ms frames: voiced except every 20 frames for 7 frames
     auto truth = [](int frame) { return frame >= 0 && frame % 20 < 13; };
-    int bad = 0, unvoiced_seen = 0, interpolated_unvoiced = 0;
-    for (const int block : {4, 8, 16, 30}) {      // frames per chunk
+    int bad = 0, bad_start = 0, unvoiced_seen = 0, interpolated_unvoiced = 0;
+    for (const int block : {4, 8, 16, 25, 30}) {  // frames per chunk (25: the output also uses frames of earlier calls)
       for (const bool rolling : {true, false}) {
         const int T = 40 + block + 6, Th = T / 2, skip = 40;
         const int n = rolling ? 32 * ((block * 160 + 800 - 1) / 5120 + 1) : T + 1;
@@ -54,6 +54,19 @@ int main(int argc, char** argv) {
         m.ratio = 1.f;
         m.protect = 0.f;
         m.prepare(T, Th, skip);
+        // silence on a new stream and after a reset: every frame is protected, also those older than the estimate
+        for (int pass = 0; pass < 2; ++pass) {
+          const std::vector<double> silent(size_t(n), 0.0), tone(size_t(n), 200.0);
+          if (pass == 1) {
+            for (int i = 0; i < 20; ++i) m.set_voicing(tone.data(), n, rolling ? block : 0);
+            m.reset_voicing();
+          }
+          m.set_voicing(silent.data(), n, rolling ? block : 0);
+          std::vector<float> phone(size_t(T) * 768, 0.25f);
+          m.apply(phone.data(), false, true, pool);
+          for (int t = skip; t < T; ++t) bad_start += phone[size_t(t) * 768] != 0.25f;
+        }
+        m.reset_voicing();
         for (int call = 1; call <= 20; ++call) {
           const int end = 200 + call * block;  // frames of audio so far
           std::vector<double> f0(size_t(n), 0.0);
@@ -78,9 +91,9 @@ int main(int argc, char** argv) {
         }
       }
     }
-    std::printf("frames protected wrongly: %d | unvoiced frames checked: %d | unvoiced frames visible in the interpolated F0: %d\n",
-                bad, unvoiced_seen, interpolated_unvoiced);
-    return bad == 0 && unvoiced_seen > 0 ? 0 : 1;
+    std::printf("frames protected wrongly: %d | silent frames not protected at the start or after a reset: %d | unvoiced frames checked: %d | unvoiced frames visible in the interpolated F0: %d\n",
+                bad, bad_start, unvoiced_seen, interpolated_unvoiced);
+    return bad == 0 && bad_start == 0 && unvoiced_seen > 0 ? 0 : 1;
   } catch (const std::exception& e) {
     std::fprintf(stderr, "error: %s\n", e.what());
     return 1;

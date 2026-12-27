@@ -77,7 +77,6 @@ class DmlPipeline {
   }
   // phone: [768][T], the output of the HuBERT graph of this call (process_window has already updated the F0)
   void edit_phone(float* phone) {
-    if (has_f0) mixer.set_voicing(f0_raw.data(), f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
     mixer.apply(phone, true, has_f0, *pool_);
     ms_index = mixer.ms_last;
   }
@@ -197,6 +196,8 @@ class DmlPipeline {
     if (has_f0) be.run_f0(rmvpe_->mel(), sal_.data());
     double t2 = now_ms();
     for (int t = 0; t < f0_frames; ++t) f0_raw[size_t(t)] = f0_[size_t(t)] = Rmvpe::decode(&sal_[size_t(t) * 360]);
+    // every call, also while the index is switched off (ratio 0): the history has to follow the F0 cache
+    if (has_f0 && mixer.index) mixer.set_voicing(f0_raw.data(), f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
     if (has_f0) Pipeline::post_f0(f0_.data(), f0_frames, opt.pitch, pitch_.data(), pitchf_.data());
     if (!has_f0) {
     } else if (opt.f0_mode == F0Mode::Rolling) {
