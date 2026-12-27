@@ -82,6 +82,37 @@ int main(int argc, char** argv) {
     const rvcn::SolaJoin j = rvcn::sola_search(n, p, 4, 0);
     want(j.rho == 1.f && j.offset == 0, "silence is not corrected");
   }
+  // search and mix together, 10 ms crossfade and search
+  {
+    const int xf = kRate / 100, sola = kRate / 100;
+    std::vector<float> fade(size_t(xf), 0.f), prev(size_t(xf), 0.f), next(size_t(xf + sola), 0.f), out(size_t(xf), 0.f);
+    for (int i = 0; i < xf; ++i) {
+      const double s = std::sin(0.5 * kPi * (i + 0.5) / xf);
+      fade[size_t(i)] = float(s * s);
+    }
+    // the same waveform on both sides is not boosted, however quiet it is
+    for (double level : {-20.0, -60.0, -70.0, -80.0}) {
+      const double amp = std::sqrt(2.0) * std::pow(10.0, level / 20);
+      for (int i = 0; i < xf + sola; ++i) next[size_t(i)] = float(amp * std::sin(2 * kPi * 200 * i / kRate));
+      std::copy_n(next.begin(), xf, prev.begin());
+      const rvcn::SolaJoin j = rvcn::sola_search(next.data(), prev.data(), xf, sola);
+      rvcn::sola_mix(next.data() + j.offset, prev.data(), fade.data(), xf, j.rho, out.data());
+      double eo = 0, ep = 0;
+      for (int i = xf * 2 / 5; i < xf * 3 / 5; ++i) {
+        eo += double(out[size_t(i)]) * out[size_t(i)];
+        ep += double(prev[size_t(i)]) * prev[size_t(i)];
+      }
+      const double gain = 10 * std::log10(eo / ep);
+      std::printf("same waveform, %3.0f dBFS | level at the middle %+.2f dB\n", level, gain);
+      want(std::fabs(gain) < 0.05, "a quiet join of the same waveform is not boosted");
+    }
+    // the search ends on silence: the running energy has to leave no residue that counts as sound
+    std::fill(prev.begin(), prev.end(), 0.1f);
+    std::fill(next.begin(), next.end(), 0.f);
+    std::fill_n(next.begin(), xf, -0.1f);
+    const rvcn::SolaJoin j = rvcn::sola_search(next.data(), prev.data(), xf, sola);
+    want(j.offset == sola && j.rho == 1.f, "a join into silence found by the search is not corrected");
+  }
   if (check) std::printf("%s\n", ok ? "OK" : "NOT OK");
   return check && !ok ? 1 : 0;
 }

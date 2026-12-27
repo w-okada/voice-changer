@@ -41,14 +41,18 @@ inline SolaJoin sola_search(const float* next, const float* carry, int xfade, in
     if (score > best) {
       best = score;
       j.offset = cand;
-      // nothing to correct when the new side is silent (the level is meant to fall)
-      j.rho = energy > 1e-9f ? score : 1.f;
     }
     if (cand < sola) {
       energy += next[cand + xfade] * next[cand + xfade] - next[cand] * next[cand];
       if (energy < 0.f) energy = 0.f;
     }
   }
+  // The score only ranks the candidates: its 1e-8 pulls it towards 0 for quiet sound, and `energy` carries the rounding
+  // of the running update.  The level correction needs the correlation itself, computed anew at the chosen position.
+  const float* seg = next + j.offset;
+  const float e = sola_dot(seg, seg, xfade);
+  // nothing to correct when the new side is silent (the level is meant to fall)
+  if (e > 1e-9f) j.rho = float(sola_dot(seg, carry, xfade) / std::sqrt(double(e) * ce));
   j.rho = j.rho < 0.f ? 0.f : j.rho > 1.f ? 1.f : j.rho;
   return j;
 }
