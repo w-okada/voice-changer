@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
 /**
  * 小さなツールチップ。マウスを載せたとき、キーボードでフォーカスしたとき、押したとき (タッチ) に出る。
- * 画面の右端で切れないよう、出したときに位置を確かめて、はみ出すなら右寄せにする。
+ * 画面の端で切れないよう、出すときに位置を決める: 左寄せ。右にはみ出すなら右寄せ。それで左にはみ出すなら画面の左端から。
  */
 export function Tip(props: { tip: ReactNode; children: ReactNode; className?: string; testId?: string }) {
   const [pinned, setPinned] = useState(false);
-  const [alignEnd, setAlignEnd] = useState(false);
+  const [left, setLeft] = useState(0);
   const box = useRef<HTMLDivElement>(null);
   const bubble = useRef<HTMLDivElement>(null);
   const id = useId();
@@ -14,8 +14,14 @@ export function Tip(props: { tip: ReactNode; children: ReactNode; className?: st
     const b = bubble.current;
     const host = box.current;
     if (!b || !host) return;
-    // 左寄せで置いたときの右端が画面を超えるなら右寄せ
-    setAlignEnd(host.getBoundingClientRect().left + b.offsetWidth > document.documentElement.clientWidth - 8);
+    // まだ表示されていないと幅が 0 になるので、測る間だけ表示する
+    b.style.display = "block";
+    const width = b.offsetWidth;
+    b.style.display = "";
+    const margin = 8;
+    const h = host.getBoundingClientRect();
+    const overflows = h.left + width > document.documentElement.clientWidth - margin;
+    setLeft(Math.max(margin, overflows ? h.right - width : h.left) - h.left);
   };
   useEffect(() => {
     if (!pinned) return;
@@ -44,7 +50,7 @@ export function Tip(props: { tip: ReactNode; children: ReactNode; className?: st
       }}
     >
       {props.children}
-      <div ref={bubble} id={id} role="tooltip" className="tip" data-align={alignEnd ? "end" : "start"}>
+      <div ref={bubble} id={id} role="tooltip" className="tip" style={{ left }}>
         {props.tip}
       </div>
     </div>
