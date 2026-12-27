@@ -65,7 +65,7 @@ conversion). It is not the delay before you hear the converted voice (the latenc
 - Waiting for a chunk to fill: 0 to the chunk length (0 to 80 ms here; the first samples of a chunk wait the longest)
 - Holding back the tail of the output, which is not final until it is crossfaded with the next chunk: the crossfade plus SOLA length
   (60 ms by default)
-- The delay of sample-rate conversion (about 3 ms with 48 kHz input and output)
+- The delay of sample-rate conversion (about 6 ms with 48 kHz input and output)
 - The buffers of the audio devices and, over a network, the transmission time
 
 - v1 ran from the distributed executables on Windows and Mac, and from source on Linux. On Windows, the v1 model was exported to ONNX

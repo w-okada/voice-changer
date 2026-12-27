@@ -67,7 +67,7 @@ d'entendre la voix convertie (la latence). La latence est ce temps plus les él�
   longtemps)
 - Retenue de la fin de la sortie, qui n'est définitive qu'après le fondu enchaîné avec le bloc suivant : durée du fondu
   enchaîné plus celle de SOLA (60 ms par défaut)
-- Délai de la conversion de fréquence d'échantillonnage (environ 3 ms avec une entrée et une sortie à 48 kHz)
+- Délai de la conversion de fréquence d'échantillonnage (environ 6 ms avec une entrée et une sortie à 48 kHz)
 - Tampons des périphériques audio et, par le réseau, temps de transmission
 
 - La v1 a été exécutée à partir des exécutables distribués sous Windows et Mac, et à partir des sources sous Linux. Sous Windows, le

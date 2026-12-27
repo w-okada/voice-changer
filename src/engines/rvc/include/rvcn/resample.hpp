@@ -20,28 +20,43 @@
 namespace rvcn {
 
 struct ResampleQuality {
-  int zeros = 32;         // zero crossings of the sinc on each side (at the lower of the two rates)
+  int zeros = 64;         // zero crossings of the sinc on each side (at the lower of the two rates)
   double beta = 10.0;     // Kaiser window parameter
-  double cutoff = 0.90;   // -6 dB point relative to the lower Nyquist frequency
+  double cutoff = 0.95;   // -6 dB point relative to the lower Nyquist frequency
 };
 
 class Resampler {
  public:
   Resampler() = default;
-  Resampler(int from, int to, const ResampleQuality& q = ResampleQuality()) { init(from, to, q); }
+  Resampler(int from, int to) { init(from, to); }
+  Resampler(int from, int to, const ResampleQuality& q) { init(from, to, q); }
 
-  void init(int from, int to, const ResampleQuality& q = ResampleQuality()) {
+  static constexpr size_t kMaxTable = size_t(1) << 24;  // coefficients (64 MB)
+  // Coefficients the pair needs (0: equal rates, no filter).
+  static size_t table_size(int from, int to, int zeros) {
+    const uint64_t g = gcd(uint64_t(from), uint64_t(to));
+    const size_t l = size_t(uint64_t(to) / g), m = size_t(uint64_t(from) / g);
+    return l == 1 && m == 1 ? 0 : l * 2 * half_for(l, m, zeros);
+  }
+  // The normal quality.  Nearly coprime rates (e.g. 191999 -> 16000) would need a table above the limit; they get a
+  // filter of half the length with a narrower passband instead, which fits for every pair the core API accepts.
+  static ResampleQuality default_quality(int from, int to) {
+    ResampleQuality q;
+    if (from > 0 && to > 0 && table_size(from, to, q.zeros) > kMaxTable) {
+      q.zeros = 32;
+      q.cutoff = 0.90;
+    }
+    return q;
+  }
+
+  void init(int from, int to) { init(from, to, default_quality(from, to)); }
+  void init(int from, int to, const ResampleQuality& q) {
     if (from <= 0 || to <= 0) throw std::runtime_error("resampler: invalid sample rate");
     from_ = from;
     to_ = to;
-    uint64_t a = uint64_t(from), b = uint64_t(to);
-    while (b) {
-      const uint64_t t = a % b;
-      a = b;
-      b = t;
-    }
-    l_ = size_t(uint64_t(to) / a);
-    m_ = size_t(uint64_t(from) / a);
+    const uint64_t g = gcd(uint64_t(from), uint64_t(to));
+    l_ = size_t(uint64_t(to) / g);
+    m_ = size_t(uint64_t(from) / g);
     table_.clear();
     half_ = 0;
     taps_ = 0;
@@ -50,9 +65,9 @@ class Resampler {
       return;
     }
     const double scale = m_ > l_ ? double(m_) / double(l_) : 1.0;
-    half_ = size_t(std::ceil(double(q.zeros) * scale));
+    half_ = half_for(l_, m_, q.zeros);
     taps_ = 2 * half_;
-    if (l_ * taps_ > (size_t(1) << 24)) throw std::runtime_error("resampler: this pair of sample rates needs a coefficient table of more than 64 MB");
+    if (l_ * taps_ > kMaxTable) throw std::runtime_error("resampler: this pair of sample rates needs a coefficient table of more than 64 MB");
     const double fc = q.cutoff / scale;  // relative to the input Nyquist frequency
     const double i0b = bessel_i0(q.beta);
     const double pi = 3.14159265358979323846;
@@ -131,6 +146,17 @@ class Resampler {
   }
 
  private:
+  static uint64_t gcd(uint64_t a, uint64_t b) {
+    while (b) {
+      const uint64_t t = a % b;
+      a = b;
+      b = t;
+    }
+    return a;
+  }
+  static size_t half_for(size_t l, size_t m, int zeros) {
+    return size_t(std::ceil(double(zeros) * (m > l ? double(m) / double(l) : 1.0)));
+  }
   static double bessel_i0(double x) {
     double sum = 1.0, term = 1.0;
     for (double k = 1.0; term > 1e-13 * sum; k += 1.0) {

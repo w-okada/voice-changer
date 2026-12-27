@@ -158,7 +158,7 @@ SOLA、index 検索) はコア API の中で行われ、設定項目の名前と
 - **index 検索**: HuBERT の特徴のうち出力に届くフレーム (既定の形状で 1 ブロックあたり 6 本) それぞれについて、index から近い 8 本を探し、
   距離の 2 乗の逆数の 2 乗で重み付けした平均を作って、`index_ratio × 検索結果 + (1 − index_ratio) × 元の特徴` に置き換える
   (公式 RVC のリアルタイム変換と同じ計算)。`index_ratio` が 0 のときは検索を一切行わず、出力は index なしと同じ。
-- **protect**: 無声フレーム (F0 が 0) の特徴を `protect × 検索後 + (1 − protect) × 検索前` にする (公式 RVC のオフライン変換と同じ定義)。
+- **protect**: 無声フレーム (RMVPE の推定が 0。合成に渡す F0 は無声部を補間で埋めてあるので、補間する前の値で判定する) の特徴を `protect × 検索後 + (1 − protect) × 検索前` にする (公式 RVC のオフライン変換と同じ定義)。
   **0 で無声部を検索前に完全に戻し、0.5 で無効 (検索後のまま)**。0.49 では約半分だけ戻るので、0.5 との間に段差がある (公式と同じ)。
   index 検索が効いていないとき (index なし / `index_ratio` 0) と F0 なしのモデルでは何もしない。
   公式のリアルタイム変換には protect が無いので、リアルタイムでの protect はこの実装の拡張。
@@ -532,7 +532,7 @@ Linux = logind の抑止ロック (`idle`、`block`。`systemd-inhibit` を子�
 `engine.sample_rate` は声のモデルのレート、`engine.in_sample_rate` / `out_sample_rate` はエンジンの入出力のレート
 (経路がデバイスならデバイスのレート、ws ならクライアントのレート。周波数変換はエンジン = コア API の中)。
 `engine.latency_sec` はエンジンが加える遅延 (秒) = クロスフェード + SOLA + 周波数変換の遅延 (`resample_delay_sec`。入力側 + 出力側。
-48 kHz 入出力・40 kHz モデルで 0.0028)。`perf.resample_ms_last` は直近ブロックでの周波数変換の時間 (`proc_ms` に含まれる)。
+48 kHz 入出力・40 kHz モデルで 0.0056)。`perf.resample_ms_last` は直近ブロックでの周波数変換の時間 (`proc_ms` に含まれる)。
 `engine.causal_hubert` は、特徴を因果的 HuBERT で計算しているか (`lite_mode` が `"lite2"` で、バックエンドが CPU、ContentVec のモデル、かつ因果的 HuBERT のファイルが使える状態のときだけ true)。
 `engine.index` はこのエンジンが読み込んでいる index (読み込んでいなければ null。モデルに index があっても、GPU バックエンドで `index_ratio` が
 0 の間は読み込まない): `memory_bytes` は保持しているメモリ、`load_ms` は読み込み時間 (`build_ms` に含まれる)、`queries_per_block` は 1 ブロックの

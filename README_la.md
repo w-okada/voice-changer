@@ -67,7 +67,7 @@ tempus additis his.
   exspectat)
 - Retentio finis exitus, qui non est certus donec cum segmento sequenti misceatur: longitudo transitus mixti et SOLA
   (60 ms nisi mutatur)
-- Mora conversionis frequentiae exemplorum (circiter 3 ms cum initu et exitu 48 kHz)
+- Mora conversionis frequentiae exemplorum (circiter 6 ms cum initu et exitu 48 kHz)
 - Receptacula instrumentorum soni et, per rete, tempus transmissionis
 
 - v1 in Windows et Mac ex fasciculis exsecutabilibus distributis cucurrit, in Linux ex fonte. In Windows exemplar v1 in ONNX
