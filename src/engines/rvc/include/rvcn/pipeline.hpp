@@ -217,6 +217,7 @@ class Pipeline {
     std::memset(win_, 0, sizeof(float) * size_t(opt.window_samples));
     std::memset(cache_pitch_, 0, sizeof(int32_t) * kCache);
     std::memset(cache_pitchf_, 0, sizeof(float) * kCache);
+    mixer.reset_voicing();
   }
 
   // A window that is not converted (the noise gate is closed).  The causal HuBERT still takes its audio: its features
@@ -232,6 +233,7 @@ class Pipeline {
   void resume() {
     std::memset(cache_pitch_, 0, sizeof(int32_t) * kCache);
     std::memset(cache_pitchf_, 0, sizeof(float) * kCache);
+    mixer.reset_voicing();
   }
 
   // Official get_f0_rmvpe post-processing + get_f0_post (coarse pitch), in the same precision:

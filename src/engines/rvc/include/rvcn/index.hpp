@@ -476,6 +476,8 @@ class IndexMixer {
       else voiced_[size_t(t)] = t + shift < T ? voiced_[size_t(t + shift)] : 1;
     }
   }
+  // Forgets the frames of earlier calls (stream reset, or audio skipped by the noise gate).
+  void reset_voicing() { std::fill(voiced_.begin(), voiced_.end(), uint8_t(1)); }
   const std::vector<uint8_t>& voicing() const { return voiced_; }  // [T]
 
   // phone: [T][768] (channel_major = false) or [768][T] (true), modified in place.

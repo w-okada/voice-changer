@@ -183,6 +183,7 @@ class DmlPipeline {
   void reset() {
     std::fill(cache_pitch_.begin(), cache_pitch_.end(), 0);
     std::fill(cache_pitchf_.begin(), cache_pitchf_.end(), 0.f);
+    mixer.reset_voicing();
   }
 
   // window: window_samples floats; out: out_samples floats; rnd / noise: optional external noise (verification);
