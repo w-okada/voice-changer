@@ -36,7 +36,7 @@ Si possono usare anche i modelli addestrati con Applio che usano come estrattore
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML richiede una GPU compatibile con Direct3D 12 (di qualsiasi produttore) |
 | macOS 14 o successivo | Metal | Chip Apple |
-| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 o successivo, ALSA. TensorRT richiede una GPU NVIDIA e il relativo driver |
+| Linux (x86-64) | CPU, TensorRT, ROCm | AVX2, glibc 2.39 o successivo, ALSA. TensorRT richiede una GPU NVIDIA e il relativo driver. ROCm richiede una GPU AMD e ROCm (sperimentale) |
 
 La finestra richiede il runtime WebView2 su Windows (incluso in Windows 11) e WebKitGTK 4.1 su Linux.
 Nessuno dei due è necessario se si avvia solo il server e si usa un browser.
@@ -159,6 +159,11 @@ Scegliere il backend in «Altre opzioni» → «Impostazioni avanzate». Sono el
   Inoltre, il download per Linux non include il plugin TensorRT (`librvcn_trt.so`). Senza il plugin, TensorRT non
   compare tra i backend. Per usare TensorRT, creare il plugin come descritto in
   [Plugin TensorRT per Linux](#plugin-tensorrt-per-linux) e metterlo nella cartella del pacchetto scaricato.
+- **Linux (ROCm, per GPU AMD; sperimentale)** richiede ROCm di AMD (il runtime HIP), da installare manualmente. La libreria viene cercata,
+  nell'ordine, nel percorso di ricerca delle librerie, in `$ROCM_PATH/lib` e in `/opt/rocm/lib`; se viene trovata, rocm compare tra i
+  backend. Non c'è compilazione per ogni modello, quindi l'avvio richiede pochi secondi. Funziona in fp32 qualunque sia l'impostazione
+  della precisione. È stato provato solo su una Radeon RX 7900 XTX (Ubuntu 24.04 su WSL2, ROCm 10.0.0). Nello stesso ambiente, ROCm 10.1
+  e 10.2 si sono bloccati durante il trasferimento dei dati alla GPU.
 
 La modifica di un'impostazione ricostruisce il motore per la GPU, il che può richiedere alcuni secondi.
 
@@ -198,7 +203,7 @@ Tutto ciò che fa l'interfaccia è disponibile tramite l'API REST, e l'audio pu�
 
 | Cartella | Contenuto |
 |---|---|
-| `src/engines/rvc` | Motore di inferenza (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/engines/rvc` | Motore di inferenza (C++): CPU (AVX2 / NEON), DirectML, TensorRT, ROCm, Metal |
 | `src/crates/rvcn` | Wrapper Rust del motore |
 | `src/apps/server-core` | Gestione dei modelli, impostazioni, instradamento dell'audio, thread di conversione |
 | `src/apps/vcclient-server` | Server REST + WebSocket |

@@ -37,7 +37,7 @@ yaklaşık 360 MB'lık dosya, böyle bir model seçtiğinizde indirilir). Applio
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML için Direct3D 12 destekli bir GPU gerekir (üretici fark etmez) |
 | macOS 14 veya üzeri | Metal | Apple silicon |
-| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 veya üzeri, ALSA. TensorRT için NVIDIA GPU ve sürücüsü gerekir |
+| Linux (x86-64) | CPU, TensorRT, ROCm | AVX2, glibc 2.39 veya üzeri, ALSA. TensorRT için NVIDIA GPU ve sürücüsü gerekir. ROCm için AMD GPU ve ROCm gerekir (deneysel) |
 
 Uygulama penceresi, Windows'ta WebView2 çalışma zamanını (Windows 11 ile birlikte gelir), Linux'ta ise WebKitGTK 4.1'i gerektirir.
 Yalnızca sunucuyu başlatıp tarayıcı kullanıyorsanız ikisine de gerek yoktur.
@@ -156,6 +156,11 @@ Arka ucu "Diğer seçenekler" → "Gelişmiş ayarlar" bölümünden seçin. Yal
   Ayrıca Linux indirmesinde TensorRT eklentisi (`librvcn_trt.so`) bulunmaz. Eklenti olmadan TensorRT, arka uç olarak
   listelenmez. TensorRT'yi kullanmak için eklentiyi [Linux için TensorRT eklentisi](#linux-için-tensorrt-eklentisi) bölümünde anlatıldığı gibi derleyip
   indirdiğiniz klasöre koyun.
+- **Linux (ROCm, AMD GPU'lar için; deneysel)**, AMD'nin ROCm'unu (HIP çalışma zamanı) gerektirir; bunu kendiniz kurmanız gerekir. Kitaplık
+  sırasıyla kitaplık arama yolunda, `$ROCM_PATH/lib` içinde ve `/opt/rocm/lib` içinde aranır; bulunursa rocm arka uç olarak listelenir.
+  Model başına derleme yapılmadığından birkaç saniyede başlar. Hassasiyet ayarından bağımsız olarak fp32 ile çalışır.
+  Yalnızca Radeon RX 7900 XTX üzerinde denenmiştir (WSL2'de Ubuntu 24.04, ROCm 10.0.0). Aynı ortamda ROCm 10.1 ve 10.2, GPU'ya veri
+  aktarılırken takıldı.
 
 Bir ayarı değiştirmek, motorun GPU için yeniden oluşturulmasına yol açar; bu birkaç saniye sürebilir.
 
@@ -195,7 +200,7 @@ Ekranda yapılan her şey REST API üzerinden de yapılabilir; ses, WebSocket ü
 
 | Klasör | İçerik |
 |---|---|
-| `src/engines/rvc` | Çıkarım motoru (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/engines/rvc` | Çıkarım motoru (C++): CPU (AVX2 / NEON), DirectML, TensorRT, ROCm, Metal |
 | `src/crates/rvcn` | Motorun Rust sarmalayıcısı |
 | `src/apps/server-core` | Model deposu, ayarlar, ses yönlendirme, dönüştürme iş parçacığı |
 | `src/apps/vcclient-server` | REST + WebSocket sunucusu |

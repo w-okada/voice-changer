@@ -36,7 +36,7 @@
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU، DirectML | AVX2. يحتاج DirectML إلى GPU يدعم Direct3D 12 (من أي مصنّع) |
 | macOS 14 أو أحدث | Metal | Apple silicon |
-| Linux (x86-64) | CPU، TensorRT | AVX2، glibc 2.39 أو أحدث، ALSA. يحتاج TensorRT إلى GPU من NVIDIA وبرنامج تشغيله |
+| Linux (x86-64) | CPU، TensorRT، ROCm | AVX2، glibc 2.39 أو أحدث، ALSA. يحتاج TensorRT إلى GPU من NVIDIA وبرنامج تشغيله. يحتاج ROCm إلى GPU من AMD وإلى ROCm (تجريبي) |
 
 تحتاج النافذة إلى WebView2 runtime على Windows (مضمَّن في Windows 11) وإلى WebKitGTK 4.1 على Linux.
 ولا حاجة إلى أي منهما عند تشغيل الخادم فقط واستخدام متصفح.
@@ -154,6 +154,10 @@
   تنزيلها يعني أنك توافق على تراخيص NVIDIA؛ وروابط التراخيص بجوار الزر.
   كذلك لا تتضمن حزمة Linux إضافة TensorRT (`librvcn_trt.so`). من دونها لا يظهر TensorRT ضمن الواجهات الخلفية. لاستخدام
   TensorRT، ابنِ الإضافة كما هو موضَّح في [إضافة TensorRT لنظام Linux](#إضافة-tensorrt-لنظام-linux) وضعها في مجلد الحزمة.
+- **Linux (ROCm، لوحدات GPU من AMD؛ تجريبي)** يحتاج إلى ROCm من AMD (بيئة تشغيل HIP) الذي تثبّته بنفسك. يُبحث عن المكتبة
+  في مسار البحث عن المكتبات، ثم في `$ROCM_PATH/lib`، ثم في `/opt/rocm/lib`، وعند العثور عليها يظهر rocm ضمن الواجهات الخلفية.
+  لا يوجد تجميع خاص بكل نموذج، لذا يبدأ خلال ثوانٍ. يعمل دائمًا بدقة fp32 مهما كان إعداد الدقة.
+  لم يُختبر إلا على Radeon RX 7900 XTX (Ubuntu 24.04 على WSL2، و ROCm 10.0.0). وفي البيئة نفسها توقّف ROCm 10.1 و 10.2 عن الاستجابة أثناء نقل البيانات إلى GPU.
 
 تغيير أحد الإعدادات يعيد بناء المحرك لـ GPU، وقد يستغرق ذلك بضع ثوانٍ.
 
@@ -193,7 +197,7 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 | المجلد | المحتويات |
 |---|---|
-| `src/engines/rvc` | محرك الاستدلال (C++): CPU (AVX2 / NEON)، DirectML، TensorRT، Metal |
+| `src/engines/rvc` | محرك الاستدلال (C++): CPU (AVX2 / NEON)، DirectML، TensorRT، ROCm، Metal |
 | `src/crates/rvcn` | مغلِّف Rust للمحرك |
 | `src/apps/server-core` | مخزن النماذج، الإعدادات، توجيه الصوت، خيط التحويل |
 | `src/apps/vcclient-server` | خادم REST + WebSocket |

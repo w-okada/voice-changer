@@ -36,7 +36,7 @@ Exemplaria in Applio instituta, quae extractore proprietatum HuBERT Sinico, Iapo
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML GPU requirit quae Direct3D 12 sustinet (cuiusvis fabricatoris) |
 | macOS 14 vel recentior | Metal | Apple silicon |
-| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 vel recentior, ALSA. TensorRT GPU NVIDIA et agitatorem eius requirit |
+| Linux (x86-64) | CPU, TensorRT, ROCm | AVX2, glibc 2.39 vel recentior, ALSA. TensorRT GPU NVIDIA et agitatorem eius requirit. ROCm GPU AMD et ROCm requirit (experimentale) |
 
 Fenestra in Windows WebView2 runtime requirit (in Windows 11 inest), in Linux WebKitGTK 4.1.
 Neutrum requiritur cum servum solum incipis et navigatro uteris.
@@ -157,6 +157,11 @@ Machinam computandi elige in «Plures optiones» → «Optiones provectae». Eae
   Praeterea sarcina Linux additamentum TensorRT (`librvcn_trt.so`) non continet. Sine eo TensorRT inter machinas
   computandi non ostenditur. Ut TensorRT utaris, additamentum aedifica sicut in
   [Additamentum TensorRT pro Linux](#additamentum-tensorrt-pro-linux) describitur et in capsa sarcinae pone.
+- **Linux (ROCm, pro GPU AMD; experimentale)** ROCm ab AMD factum (HIP runtime) requirit, quod ipse instituere debes. Bibliotheca hoc
+  ordine quaeritur: in via quaerendarum bibliothecarum, in `$ROCM_PATH/lib`, in `/opt/rocm/lib`; si invenitur, rocm inter machinas
+  computandi ostenditur. Nulla compilatio pro singulis exemplaribus fit; itaque paucis secundis incipit. Semper fp32 utitur, quaecumque
+  subtilitas electa est. In sola Radeon RX 7900 XTX probatum est (Ubuntu 24.04 in WSL2, ROCm 10.0.0). In eodem ambitu ROCm 10.1 et 10.2,
+  dum data ad GPU transferuntur, haeserunt.
 
 Optione mutata machina pro GPU reficitur, quod pauca secunda poscere potest.
 
@@ -196,7 +201,7 @@ Quidquid pagina facit, per API REST praesto est, et sonus per WebSocket mitti et
 
 | Capsa | Contenta |
 |---|---|
-| `src/engines/rvc` | Machina inferendi (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/engines/rvc` | Machina inferendi (C++): CPU (AVX2 / NEON), DirectML, TensorRT, ROCm, Metal |
 | `src/crates/rvcn` | Involucrum Rust machinae |
 | `src/apps/server-core` | Repositorium exemplarium, optiones, via soni, filum conversionis |
 | `src/apps/vcclient-server` | Servus REST + WebSocket |

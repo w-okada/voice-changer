@@ -36,7 +36,7 @@ Les modèles entraînés avec Applio dont l'extracteur de caractéristiques est 
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML nécessite un GPU compatible Direct3D 12 (tout fabricant) |
 | macOS 14 ou ultérieur | Metal | Puce Apple |
-| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 ou ultérieur, ALSA. TensorRT nécessite un GPU NVIDIA et son pilote |
+| Linux (x86-64) | CPU, TensorRT, ROCm | AVX2, glibc 2.39 ou ultérieur, ALSA. TensorRT nécessite un GPU NVIDIA et son pilote. ROCm nécessite un GPU AMD et ROCm (expérimental) |
 
 La fenêtre nécessite le runtime WebView2 sous Windows (inclus dans Windows 11) et WebKitGTK 4.1 sous Linux.
 Aucun des deux n'est nécessaire si vous démarrez uniquement le serveur et utilisez un navigateur.
@@ -158,6 +158,11 @@ Choisissez le backend dans « Plus d'options » → « Paramètres avancés ». 
   De plus, le téléchargement pour Linux n'inclut pas le plugin TensorRT (`librvcn_trt.so`). Sans lui, TensorRT
   n'apparaît pas parmi les backends. Pour utiliser TensorRT, compilez le plugin comme indiqué dans
   [Plugin TensorRT pour Linux](#plugin-tensorrt-pour-linux) et placez-le dans le dossier du téléchargement.
+- **Linux (ROCm, pour les GPU AMD ; expérimental)** nécessite ROCm d'AMD (l'environnement d'exécution HIP), à installer vous-même. La
+  bibliothèque est recherchée, dans cet ordre, dans le chemin de recherche des bibliothèques, dans `$ROCM_PATH/lib` et dans `/opt/rocm/lib` ;
+  si elle est trouvée, rocm apparaît parmi les backends. Il n'y a pas de compilation par modèle, le démarrage prend donc quelques secondes.
+  Le calcul se fait en fp32, quel que soit le réglage de précision. Testé uniquement sur une Radeon RX 7900 XTX (Ubuntu 24.04 sous WSL2,
+  ROCm 10.0.0). Dans le même environnement, ROCm 10.1 et 10.2 se sont bloqués lors du transfert vers le GPU.
 
 La modification d'un paramètre reconstruit le moteur pour le GPU, ce qui peut prendre quelques secondes.
 
@@ -197,7 +202,7 @@ Tout ce que fait l'interface est disponible via l'API REST, et l'audio peut êtr
 
 | Dossier | Contenu |
 |---|---|
-| `src/engines/rvc` | Moteur d'inférence (C++) : CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/engines/rvc` | Moteur d'inférence (C++) : CPU (AVX2 / NEON), DirectML, TensorRT, ROCm, Metal |
 | `src/crates/rvcn` | Wrapper Rust du moteur |
 | `src/apps/server-core` | Gestion des modèles, paramètres, routage audio, thread de conversion |
 | `src/apps/vcclient-server` | Serveur REST + WebSocket |

@@ -36,7 +36,7 @@ Model yang dilatih dengan Applio menggunakan HuBERT bahasa Cina, Jepun atau Kore
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML memerlukan GPU Direct3D 12 (mana-mana pengeluar) |
 | macOS 14 atau lebih baharu | Metal | Apple silicon |
-| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 atau lebih baharu, ALSA. TensorRT memerlukan GPU dan pemacu NVIDIA |
+| Linux (x86-64) | CPU, TensorRT, ROCm | AVX2, glibc 2.39 atau lebih baharu, ALSA. TensorRT memerlukan GPU dan pemacu NVIDIA. ROCm memerlukan GPU AMD dan ROCm (eksperimen) |
 
 Tetingkap memerlukan masa jalan WebView2 pada Windows (disertakan dalam Windows 11) dan WebKitGTK 4.1 pada Linux.
 Kedua-duanya tidak diperlukan jika anda hanya memulakan pelayan dan menggunakan pelayar.
@@ -157,6 +157,11 @@ Pilih backend dalam "Pilihan lain" → "Tetapan lanjutan". Hanya backend yang di
   Selain itu, muat turun Linux tidak menyertakan pemalam TensorRT (`librvcn_trt.so`). Tanpanya, TensorRT tidak
   disenaraikan sebagai backend. Untuk menggunakan TensorRT, bina pemalam itu seperti yang diterangkan dalam
   [Pemalam TensorRT untuk Linux](#pemalam-tensorrt-untuk-linux) dan letakkannya dalam folder muat turun.
+- **Linux (ROCm, untuk GPU AMD; eksperimen)** memerlukan ROCm daripada AMD (masa jalan HIP), yang perlu anda pasang sendiri. Pustaka
+  dicari mengikut turutan dalam laluan carian pustaka, `$ROCM_PATH/lib` dan `/opt/rocm/lib`; jika dijumpai, rocm disenaraikan sebagai
+  backend. Tiada kompilasi bagi setiap model, jadi ia bermula dalam beberapa saat. Ia berjalan dalam fp32 tanpa mengira tetapan
+  kepersisan. Ia hanya diuji pada Radeon RX 7900 XTX (Ubuntu 24.04 pada WSL2, ROCm 10.0.0). Dalam persekitaran yang sama, ROCm 10.1 dan
+  10.2 tergantung semasa memindahkan data ke GPU.
 
 Mengubah tetapan akan membina semula enjin untuk GPU, dan ini boleh mengambil masa beberapa saat.
 
@@ -196,7 +201,7 @@ Semua yang dilakukan oleh skrin boleh dilakukan melalui API REST, dan audio bole
 
 | Folder | Kandungan |
 |---|---|
-| `src/engines/rvc` | Enjin inferens (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/engines/rvc` | Enjin inferens (C++): CPU (AVX2 / NEON), DirectML, TensorRT, ROCm, Metal |
 | `src/crates/rvcn` | Pembalut Rust bagi enjin |
 | `src/apps/server-core` | Stor model, tetapan, penghalaan audio, bebenang penukaran |
 | `src/apps/vcclient-server` | Pelayan REST + WebSocket |

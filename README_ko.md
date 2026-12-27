@@ -36,7 +36,7 @@ Applio로 학습한 모델 중 특징 추출기로 중국어·일본어·한국�
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML은 Direct3D 12를 지원하는 GPU 필요 (제조사 무관) |
 | macOS 14 이상 | Metal | Apple 실리콘 |
-| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 이상, ALSA. TensorRT는 NVIDIA GPU와 드라이버 필요 |
+| Linux (x86-64) | CPU, TensorRT, ROCm | AVX2, glibc 2.39 이상, ALSA. TensorRT는 NVIDIA GPU와 드라이버 필요. ROCm은 AMD GPU와 ROCm 필요 (실험적) |
 
 창을 표시하려면 Windows에서는 WebView2 런타임 (Windows 11에는 포함), Linux에서는 WebKitGTK 4.1이 필요합니다.
 서버만 실행하고 브라우저로 사용하는 경우에는 둘 다 필요하지 않습니다.
@@ -154,6 +154,10 @@ Applio로 학습한 모델 중 특징 추출기로 중국어·일본어·한국�
   또한 Linux용 배포 파일에는 TensorRT 플러그인 (`librvcn_trt.so`)이 포함되어 있지 않습니다. 플러그인이 없으면 백엔드에
   TensorRT가 표시되지 않습니다. TensorRT를 사용하려면 [Linux용 TensorRT 플러그인](#linux용-tensorrt-플러그인)의 절차대로
   플러그인을 빌드하여 배포 파일의 폴더에 넣으세요.
+- **Linux (ROCm, AMD GPU용. 실험적)** 는 AMD의 ROCm (HIP 런타임)을 직접 설치해야 합니다. 라이브러리 검색 경로,
+  `$ROCM_PATH/lib`, `/opt/rocm/lib` 순서로 찾으며, 발견되면 백엔드에 rocm이 표시됩니다. 모델별 컴파일이 없어 몇 초 만에 시작됩니다.
+  정밀도 설정과 관계없이 fp32로 동작합니다.
+  동작을 확인한 것은 Radeon RX 7900 XTX (WSL2의 Ubuntu 24.04, ROCm 10.0.0)뿐입니다. 같은 환경의 ROCm 10.1 / 10.2에서는 GPU로 전송하는 중에 멈췄습니다.
 
 설정을 변경하면 GPU용 엔진을 다시 빌드하므로 몇 초가 걸릴 수 있습니다.
 
@@ -193,7 +197,7 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 | 폴더 | 내용 |
 |---|---|
-| `src/engines/rvc` | 추론 엔진 (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/engines/rvc` | 추론 엔진 (C++): CPU (AVX2 / NEON), DirectML, TensorRT, ROCm, Metal |
 | `src/crates/rvcn` | 엔진의 Rust 래퍼 |
 | `src/apps/server-core` | 모델 저장소, 설정, 오디오 라우팅, 변환 스레드 |
 | `src/apps/vcclient-server` | REST + WebSocket 서버 |

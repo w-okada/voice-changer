@@ -36,7 +36,7 @@ Models trained with Applio using the Chinese, Japanese or Korean HuBERT, SPIN or
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU, DirectML | AVX2. DirectML needs a Direct3D 12 GPU (any vendor) |
 | macOS 14 or later | Metal | Apple silicon |
-| Linux (x86-64) | CPU, TensorRT | AVX2, glibc 2.39 or later, ALSA. TensorRT needs an NVIDIA GPU and driver |
+| Linux (x86-64) | CPU, TensorRT, ROCm | AVX2, glibc 2.39 or later, ALSA. TensorRT needs an NVIDIA GPU and driver. ROCm needs an AMD GPU and ROCm (experimental) |
 
 The window needs the WebView2 runtime on Windows (included in Windows 11) and WebKitGTK 4.1 on Linux.
 Neither is needed when you start only the server and use a browser.
@@ -155,6 +155,11 @@ Choose the backend in "More options" → "Advanced settings". Only the backends 
   Also, the Linux download does not include the TensorRT plugin (`librvcn_trt.so`). Without it, TensorRT is not listed as a
   backend. To use TensorRT, build the plugin as described in [TensorRT plugin for Linux](#tensorrt-plugin-for-linux) and put it
   in the folder of the download.
+- **Linux (ROCm, for AMD GPUs; experimental)** needs AMD's ROCm (the HIP runtime), which you install yourself. The library is
+  looked up in the library search path, `$ROCM_PATH/lib` and `/opt/rocm/lib`, in this order, and rocm is listed as a backend when it is
+  found. There is no per-model compilation, so it starts within seconds. It runs in fp32 regardless of the precision setting.
+  It has only been tested on a Radeon RX 7900 XTX (Ubuntu 24.04 on WSL2, ROCm 10.0.0). In the same environment, ROCm 10.1 and 10.2
+  hung while transferring data to the GPU.
 
 Changing a setting rebuilds the engine for the GPU, which can take a few seconds.
 
@@ -194,7 +199,7 @@ Everything the screen does is available through the REST API, and audio can be s
 
 | Folder | Contents |
 |---|---|
-| `src/engines/rvc` | Inference engine (C++): CPU (AVX2 / NEON), DirectML, TensorRT, Metal |
+| `src/engines/rvc` | Inference engine (C++): CPU (AVX2 / NEON), DirectML, TensorRT, ROCm, Metal |
 | `src/crates/rvcn` | Rust wrapper of the engine |
 | `src/apps/server-core` | Model store, settings, audio routing, conversion thread |
 | `src/apps/vcclient-server` | REST + WebSocket server |

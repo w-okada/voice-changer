@@ -36,7 +36,7 @@ Applio で学習したモデルのうち、特徴抽出に中国語・日本語�
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU、DirectML | AVX2。DirectML は Direct3D 12 対応の GPU (メーカーは問いません) |
 | macOS 14 以降 | Metal | Apple シリコン |
-| Linux (x86-64) | CPU、TensorRT | AVX2、glibc 2.39 以降、ALSA。TensorRT は NVIDIA の GPU とドライバ |
+| Linux (x86-64) | CPU、TensorRT、ROCm | AVX2、glibc 2.39 以降、ALSA。TensorRT は NVIDIA の GPU とドライバ。ROCm は AMD の GPU と ROCm (実験的) |
 
 ウィンドウの表示には、Windows では WebView2 ランタイム (Windows 11 には付属)、Linux では WebKitGTK 4.1 が必要です。
 サーバだけを起動してブラウザから使う場合は要りません。
@@ -192,7 +192,7 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 | フォルダ | 内容 |
 |---|---|
-| `src/engines/rvc` | 推論エンジン (C++)。CPU (AVX2 / NEON)、DirectML、TensorRT、Metal |
+| `src/engines/rvc` | 推論エンジン (C++)。CPU (AVX2 / NEON)、DirectML、TensorRT、ROCm、Metal |
 | `src/crates/rvcn` | エンジンの Rust ラッパー |
 | `src/apps/server-core` | モデル管理、設定、音声の経路、変換スレッド |
 | `src/apps/vcclient-server` | REST + WebSocket のサーバ |

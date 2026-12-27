@@ -36,7 +36,7 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
 |---|---|---|
 | Windows 10 / 11 (x64) | CPU、DirectML | AVX2。DirectML 需要支持 Direct3D 12 的 GPU (不限厂商) |
 | macOS 14 或更高版本 | Metal | Apple 芯片 |
-| Linux (x86-64) | CPU、TensorRT | AVX2、glibc 2.39 或更高版本、ALSA。TensorRT 需要 NVIDIA GPU 和驱动程序 |
+| Linux (x86-64) | CPU、TensorRT、ROCm | AVX2、glibc 2.39 或更高版本、ALSA。TensorRT 需要 NVIDIA GPU 和驱动程序。ROCm 需要 AMD GPU 和 ROCm (实验性) |
 
 显示窗口时，Windows 上需要 WebView2 运行时 (Windows 11 已自带)，Linux 上需要 WebKitGTK 4.1。
 只启动服务器并通过浏览器使用时，两者都不需要。
@@ -153,6 +153,10 @@ v3 是重写的版本，与 v2 及更早版本的设置、数据和 API 不兼�
   下载即表示您同意 NVIDIA 的许可证；许可证的链接在按钮旁边。
   此外，Linux 版下载包不包含 TensorRT 插件 (`librvcn_trt.so`)。没有该插件时，后端中不会列出 TensorRT。
   要使用 TensorRT，请按 [Linux 的 TensorRT 插件](#linux-的-tensorrt-插件) 中的步骤构建插件，并将其放入下载包的文件夹。
+- **Linux (ROCm，用于 AMD GPU，实验性)** 需要自行安装 AMD 的 ROCm (HIP 运行时)。程序按库搜索路径、`$ROCM_PATH/lib`、
+  `/opt/rocm/lib` 的顺序查找，找到后会在后端中列出 rocm。无需为每个模型编译，几秒即可启动。
+  无论精度如何设置，都以 fp32 运行。
+  仅在 Radeon RX 7900 XTX (WSL2 的 Ubuntu 24.04、ROCm 10.0.0) 上确认过可以运行。在同一环境中，ROCm 10.1 / 10.2 在向 GPU 传输数据时停住。
 
 更改设置后会为 GPU 重新构建引擎，可能需要几秒钟。
 
@@ -192,7 +196,7 @@ vcclient-server --listen 0.0.0.0 --allow-lan --https
 
 | 文件夹 | 内容 |
 |---|---|
-| `src/engines/rvc` | 推理引擎 (C++): CPU (AVX2 / NEON)、DirectML、TensorRT、Metal |
+| `src/engines/rvc` | 推理引擎 (C++): CPU (AVX2 / NEON)、DirectML、TensorRT、ROCm、Metal |
 | `src/crates/rvcn` | 引擎的 Rust 封装 |
 | `src/apps/server-core` | 模型存储、设置、音频路由、转换线程 |
 | `src/apps/vcclient-server` | REST + WebSocket 服务器 |
