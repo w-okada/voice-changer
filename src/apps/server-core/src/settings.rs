@@ -119,7 +119,7 @@ impl ModelSettings {
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct GlobalSettings {
-    /// "cpu" / "tensorrt" / "directml" / "metal" [作り直し]
+    /// "cpu" / "tensorrt" / "directml" / "metal" / "rocm" [作り直し]
     pub backend: String,
     /// "default" / "fp32" / "fp16" [作り直し]
     pub precision: String,
@@ -292,7 +292,7 @@ impl GlobalSettings {
         }
         if rvcn::Backend::from_name(&self.backend).is_none() {
             return Err(ServerCoreError::invalid(
-                "backend must be one of cpu / tensorrt / directml / metal",
+                "backend must be one of cpu / tensorrt / directml / metal / rocm",
             ));
         }
         if rvcn::Precision::from_name(&self.precision).is_none() {

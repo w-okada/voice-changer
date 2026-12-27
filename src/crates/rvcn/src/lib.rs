@@ -32,14 +32,17 @@ pub enum Backend {
     TensorRt,
     DirectMl,
     Metal,
+    /// ROCm (HIP)。Linux + AMD の GPU。モデルごとのコンパイルをしない。
+    Rocm,
 }
 
 impl Backend {
-    pub const ALL: [Backend; 4] = [
+    pub const ALL: [Backend; 5] = [
         Backend::Cpu,
         Backend::TensorRt,
         Backend::DirectMl,
         Backend::Metal,
+        Backend::Rocm,
     ];
     pub fn id(self) -> i32 {
         match self {
@@ -47,15 +50,17 @@ impl Backend {
             Backend::TensorRt => 1,
             Backend::DirectMl => 2,
             Backend::Metal => 3,
+            Backend::Rocm => 4,
         }
     }
-    /// "cpu" / "tensorrt" / "directml" / "metal"
+    /// "cpu" / "tensorrt" / "directml" / "metal" / "rocm"
     pub fn name(self) -> &'static str {
         match self {
             Backend::Cpu => "cpu",
             Backend::TensorRt => "tensorrt",
             Backend::DirectMl => "directml",
             Backend::Metal => "metal",
+            Backend::Rocm => "rocm",
         }
     }
     pub fn from_name(name: &str) -> Option<Backend> {

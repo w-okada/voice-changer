@@ -94,6 +94,18 @@ target_link_libraries(rvcn_graph_check PRIVATE rvcn)
 add_executable(rvcn_graph_check2 tools/rvcn_graph_check2.cpp tools/alloc_counter.cpp)
 target_link_libraries(rvcn_graph_check2 PRIVATE rvcn)
 
+# ROCm backend (Linux + AMD GPU): a separate shared library that librvcn loads at run time.  Needs no ROCm to build (its
+# libraries are loaded at run time).  tools/build_rocm.sh builds the same targets without CMake.
+option(RVCN_ROCM "build the ROCm backend library (librvcn_rocm.so) and its operator check" OFF)
+if(RVCN_ROCM)
+  add_library(rvcn_rocm SHARED src/rvcn_rocm_plugin.cpp)
+  target_link_libraries(rvcn_rocm PRIVATE rvcn ${CMAKE_DL_LIBS})
+  target_link_options(rvcn_rocm PRIVATE -static-libstdc++ -static-libgcc -Wl,--exclude-libs,ALL)
+  set_target_properties(rvcn_rocm PROPERTIES CXX_VISIBILITY_PRESET hidden VISIBILITY_INLINES_HIDDEN ON)
+  add_executable(rvcn_rocm_optest tools/rvcn_rocm_optest.cpp)
+  target_link_libraries(rvcn_rocm_optest PRIVATE rvcn ${CMAKE_DL_LIBS})
+endif()
+
 # TensorRT backend (Linux + NVIDIA GPU).  Off by default: needs TensorRT-RTX 1.7.x and the CUDA 12.9 runtime headers /
 # libraries, both unpacked somewhere (nothing system-wide).  tools/build_trt.sh builds the same targets without CMake.
 #   cmake -DRVCN_TENSORRT=ON -DTENSORRT_RTX_ROOT=<...>/TensorRT-RTX-1.7.1.116 -DRVCN_CUDA_ROOT=<...>/cuda-12.9 ..

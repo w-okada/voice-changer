@@ -2,7 +2,7 @@
 // このディレクトリ (src/api) は画面に依存しない: fetch と WebSocket だけを使う REST クライアントとして切り出せる。
 
 export type EngineState = "stopped" | "loading" | "running" | "error";
-export type BackendName = "cpu" | "tensorrt" | "directml" | "metal";
+export type BackendName = "cpu" | "tensorrt" | "directml" | "metal" | "rocm";
 export type Precision = "default" | "fp32" | "fp16";
 export type InputKind = "mic" | "ws";
 export type OutputKind = "speaker" | "ws";

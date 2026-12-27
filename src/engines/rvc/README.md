@@ -117,6 +117,17 @@ cmake --build build -j
 - Linux の `librvcn.so` は libstdc++ / libgcc を静的に含む。
 - CMake でできる `librvcn` に入るのは CPU バックエンドだけ (TensorRT は下。DirectML / Metal は Rust の crate からビルドする)。
 
+### ROCm バックエンド (Linux、AMD の GPU。実験的)
+
+- `tools/build_rocm.sh` で `build-rocm/` に `librvcn_rocm.so`、演算ごとの確認 `rvcn_rocm_optest` ができる
+  (CMake なら `-DRVCN_ROCM=ON`)。ROCm はビルドには要らない。実行時に HIP と hipRTC だけを読み込む。
+- グラフをコンパイルしない。IR のグラフをカーネル呼び出しの列にして、チャンクごとに順に実行する (`include/rvcn/rocm/rocm_backend.hpp`)。
+  カーネル (`include/rvcn/rocm/kernels.hpp`) は形を引数で受け取るので、コンパイルはプロセスごとに 1 回 (約 0.5 秒) で済む。
+  畳み込みは、入力を窓ごとに並べてから行列積にする。
+- fp16 は無い (fp32 で動く)。`RVCN_ROCM_PROFILE=1` で、演算の種類ごとの時間を最後に出す (1 つずつ待つので、合計は実際より長い)。
+- 測定 (Radeon RX 7900 XTX、WSL2、80 ms チャンク、40k・F0 あり): 1 回 P50 11.2 ms (80 ms 間隔では 18.5 ms)、ストリームの作成 約 1.8 秒、
+  HuBERT / RMVPE を使いまわすモデルの切り替え 約 0.4 秒。CPU バックエンドとの差は SNR 94 dB (SOLA なし)。
+
 ### TensorRT バックエンド (Linux)
 
 要るもの: TensorRT-RTX 1.7.x (CUDA 12.9 向け) と CUDA 12.9 のランタイム (ヘッダとライブラリ)。どちらも展開して置くだけでよく、

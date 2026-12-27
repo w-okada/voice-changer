@@ -4,6 +4,7 @@
 //     backends
 //   - CPU backend: here (rvcn::Pipeline)
 //   - TensorRT: loaded at run time from librvcn_trt.so (src/rvcn_trt_plugin.cpp)
+//   - ROCm: loaded at run time from librvcn_rocm.so (src/rvcn_rocm_plugin.cpp)
 //   - DirectML / Metal: compiled in when RVCN_WITH_DIRECTML / RVCN_WITH_METAL is defined
 // Every entry point catches all exceptions.  Clean-room.
 #include <algorithm>
@@ -189,61 +190,73 @@ int cpu_create(const rvcn_backend_params* p, rvcn_backend_instance* out, char* e
 }
 
 // ---------------------------------------------------------------- run-time loaded backends
-// TensorRT lives in librvcn_trt.so.  Search order: $RVCN_BACKEND_DIR, the directory of the module that contains this
-// code (the executable when librvcn.a is linked statically, librvcn.so otherwise), then the dynamic loader's own search.
+// TensorRT lives in librvcn_trt.so, ROCm in librvcn_rocm.so.  Search order: $RVCN_BACKEND_DIR, the directory of
+// the module that contains this code (the executable when librvcn.a is linked statically, librvcn.so otherwise), then the
+// dynamic loader's own search.
 struct Plugin {
-  bool tried = false;
+  const char* backend;  // name of the backend: tensorrt / rocm
+  const char* file;
+  const char* prefix;  // of the exported functions: <prefix>_iface_version, <prefix>_create and, if there is one, <prefix>_probe
+  const char* needs;
   void* handle = nullptr;
   rvcn_backend_create_fn create = nullptr;
   std::string error;
 };
 std::mutex g_plugin_mutex;
-Plugin g_trt;
+Plugin g_trt{"tensorrt", "librvcn_trt.so", "rvcn_trt", "the TensorRT-RTX and CUDA runtime libraries"};
+Plugin g_rocm{"rocm", "librvcn_rocm.so", "rvcn_rocm", "the HIP runtime of ROCm and an AMD GPU"};
 
 // Returns a copy: the state may be rewritten by a later attempt on another thread.
-Plugin trt_plugin() {
+Plugin load_plugin(Plugin& g) {
   std::lock_guard<std::mutex> lock(g_plugin_mutex);
   // A failed attempt is repeated on the next call: the runtime libraries the backend library needs may have been
   // made available in the meantime (loaded into the process by the application).
-  if (g_trt.create) return g_trt;
-  g_trt.tried = true;
-  g_trt.error.clear();
+  if (g.create) return g;
+  g.error.clear();
 #if defined(_WIN32) || defined(__APPLE__)
-  g_trt.error = "the tensorrt backend is not part of this build";
+  g.error = std::string("the ") + g.backend + " backend is not part of this build";
 #else
   // TF32 off: TensorRT-RTX reads this variable when CUDA / TensorRT start, and a plan is tied to its value
-  setenv("NVIDIA_TF32_OVERRIDE", "0", 1);
-  const char* name = "librvcn_trt.so";
+  if (&g == &g_trt) setenv("NVIDIA_TF32_OVERRIDE", "0", 1);
   std::vector<std::string> cand;
   if (const char* d = std::getenv("RVCN_BACKEND_DIR"))
-    if (*d) cand.push_back(std::string(d) + "/" + name);
+    if (*d) cand.push_back(std::string(d) + "/" + g.file);
   Dl_info di{};
   if (dladdr(reinterpret_cast<void*>(&rvcn_stream_config_init), &di) && di.dli_fname) {
     std::string f = di.dli_fname;
     const size_t s = f.rfind('/');
-    if (s != std::string::npos) cand.push_back(f.substr(0, s + 1) + name);
+    if (s != std::string::npos) cand.push_back(f.substr(0, s + 1) + g.file);
   }
-  cand.push_back(name);
+  cand.push_back(g.file);
   std::string errs;
+  const std::string prefix = g.prefix;
   for (const std::string& c : cand) {
-    if (void* h = dlopen(c.c_str(), RTLD_NOW | RTLD_LOCAL)) {
-      auto ver = reinterpret_cast<int (*)(void)>(dlsym(h, "rvcn_trt_iface_version"));
-      auto cr = reinterpret_cast<rvcn_backend_create_fn>(dlsym(h, "rvcn_trt_create"));
+    void* h = g.handle ? g.handle : dlopen(c.c_str(), RTLD_NOW | RTLD_LOCAL);
+    if (h) {
+      auto ver = reinterpret_cast<int (*)(void)>(dlsym(h, (prefix + "_iface_version").c_str()));
+      auto cr = reinterpret_cast<rvcn_backend_create_fn>(dlsym(h, (prefix + "_create").c_str()));
       if (ver && cr && ver() == RVCN_BACKEND_IFACE_VERSION) {
-        g_trt.handle = h;
-        g_trt.create = cr;
-        return g_trt;
+        g.handle = h;
+        // a library that loads its runtime itself says here whether it can work
+        auto probe = reinterpret_cast<int (*)(char*, size_t)>(dlsym(h, (prefix + "_probe").c_str()));
+        char why[1000] = "";
+        if (!probe || probe(why, sizeof why) == RVCN_OK) {
+          g.create = cr;
+          return g;
+        }
+        g.error = std::string("the ") + g.backend + " backend cannot be used: " + why;
+        return g;
       }
-      errs += c + ": not a matching rvc-native TensorRT backend library; ";
+      errs += c + ": not a matching rvc-native " + g.backend + " backend library; ";
       dlclose(h);
     } else {
       const char* e = dlerror();
       errs += std::string(e ? e : c + ": dlopen failed") + "; ";
     }
   }
-  g_trt.error = "the tensorrt backend library (librvcn_trt.so, which needs the TensorRT-RTX and CUDA runtime libraries) could not be loaded: " + errs;
+  g.error = std::string("the ") + g.backend + " backend library (" + g.file + ", which needs " + g.needs + ") could not be loaded: " + errs;
 #endif
-  return g_trt;
+  return g;
 }
 
 // 1: usable, 0: not (why)
@@ -253,8 +266,9 @@ int backend_status(int backend, std::string& why, rvcn_backend_create_fn* fn) {
     case RVCN_BACKEND_CPU:
       f = cpu_create;
       break;
-    case RVCN_BACKEND_TENSORRT: {
-      const Plugin p = trt_plugin();
+    case RVCN_BACKEND_TENSORRT:
+    case RVCN_BACKEND_ROCM: {
+      const Plugin p = load_plugin(backend == RVCN_BACKEND_TENSORRT ? g_trt : g_rocm);
       if (!p.create) why = p.error;
       f = p.create;
       break;
@@ -687,6 +701,7 @@ const char* rvcn_backend_name(int32_t backend) {
     case RVCN_BACKEND_TENSORRT: return "tensorrt";
     case RVCN_BACKEND_DIRECTML: return "directml";
     case RVCN_BACKEND_METAL: return "metal";
+    case RVCN_BACKEND_ROCM: return "rocm";
     default: return nullptr;
   }
 }

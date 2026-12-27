@@ -76,20 +76,21 @@ pub fn default_data_dir() -> Option<PathBuf> {
     base.map(|b| b.join("vcclient"))
 }
 
-/// この計算機で勧めるバックエンド (使えるものの中から)。Windows: directml、macOS: metal、Linux: tensorrt、無ければ cpu。
+/// この計算機で勧めるバックエンド (使えるものの中から)。Windows: directml、macOS: metal、Linux: tensorrt、次に rocm。
+/// 無ければ cpu。
 pub fn recommended_backend(available: &[String]) -> &'static str {
-    let preferred = if cfg!(windows) {
-        "directml"
+    let preferred: &[&'static str] = if cfg!(windows) {
+        &["directml"]
     } else if cfg!(target_os = "macos") {
-        "metal"
+        &["metal"]
     } else {
-        "tensorrt"
+        &["tensorrt", "rocm"]
     };
-    if available.iter().any(|b| b == preferred) {
-        preferred
-    } else {
-        "cpu"
-    }
+    preferred
+        .iter()
+        .find(|p| available.iter().any(|b| b == *p))
+        .copied()
+        .unwrap_or("cpu")
 }
 
 /// 変換スレッドの優先度の指定。

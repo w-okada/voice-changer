@@ -6,6 +6,7 @@
 #           無い機械では VCCLIENT_SKIP_TRT=1 で、プラグインなし = CPU だけの配布物になる)。
 # NVIDIA のライブラリ (TensorRT-RTX / CUDA のランタイム) は入れない。入れるのは自作のプラグイン librvcn_trt.so だけで、
 # それには開発機の場所 (rpath) を入れない (自分のフォルダと OS の検索パスからランタイムを探す)。
+# AMD の GPU 用のプラグイン (librvcn_rocm.so) は ROCm が無くてもビルドできるので、いつも入れる。ROCm は入れない。
 # 環境変数: VCCLIENT_SKIP_GUI=1 (既にある dist を使う)、VCCLIENT_SKIP_TRT=1、VCCLIENT_BUILD_PREFIX (ビルドの前に付ける
 #           コマンド。例: "taskset -c 0-3")
 source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
@@ -28,6 +29,9 @@ if [ "${VCCLIENT_SKIP_TRT:-}" != 1 ]; then
     exit 1
   fi
 fi
+RVCN_ROCM_BUILD_DIR="$OUT/build-rocm" $RUN "$ENGINE/tools/build_rocm.sh" librvcn_rocm
+cp "$OUT/build-rocm/librvcn_rocm.so" "$STAGE/"
+strip --strip-debug "$STAGE/librvcn_rocm.so"
 strip --strip-debug "$STAGE/vcclient-server" "$STAGE/vcclient-app"
 chmod +x "$STAGE/vcclient-server" "$STAGE/vcclient-app"
 # NVIDIA のファイルが紛れ込んでいないこと

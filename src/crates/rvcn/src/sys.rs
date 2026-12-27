@@ -15,7 +15,7 @@ pub const RVCN_F0_FULL: i32 = 1;
 pub const RVCN_LITE_MODE_ORIGINAL: i32 = 0;
 pub const RVCN_LITE_MODE_1: i32 = 1;
 pub const RVCN_LITE_MODE_2: i32 = 2;
-pub const RVCN_BACKEND_COUNT: i32 = 4;
+pub const RVCN_BACKEND_COUNT: i32 = 5;
 
 #[repr(C)]
 pub struct rvcn_engine {

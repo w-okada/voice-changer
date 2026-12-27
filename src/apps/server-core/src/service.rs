@@ -411,12 +411,18 @@ pub struct BuildStatus {
     pub measured: bool,
 }
 
+/// HuBERT / RMVPE の段をストリームの間で使いまわすバックエンドか。
+fn reuses_stages(backend: &str) -> bool {
+    matches!(backend, "tensorrt" | "rocm")
+}
+
 /// 見込みの初期値 (ms)。同じ条件での実績がまだ無いときに使う、控えめな値。
 fn default_build_ms(backend: &str, cached: bool) -> u64 {
     match (backend, cached) {
         ("cpu", _) => 500,
         ("tensorrt", true) => 2000,
         ("tensorrt", false) => 9000,
+        ("rocm", _) => 2000,
         ("directml", _) => 3000,
         ("metal", _) => 5000,
         _ => 3000,
@@ -2229,12 +2235,12 @@ impl EngineKey {
     }
 
     /// 新しいエンジン `next` が、このエンジンの HuBERT / RMVPE (コンパイル済みの段) を使いまわせるか。
-    /// TensorRT バックエンドは、GPU・精度が同じで、長さ (HuBERT: 推論窓、RMVPE: F0 の入力長) が同じ段を、
+    /// TensorRT / ROCm バックエンドは、GPU・精度が同じで、長さ (HuBERT: 推論窓、RMVPE: F0 の入力長) が同じ段を、
     /// 生きているストリームから引き継ぐ (`src/engines/rvc/src/rvcn_trt_plugin.cpp`、`src/engines/rvc/docs/core_api.md` 4 節)。
     /// どちらの長さも違うなら何も引き継げないので、残さない (GPU メモリが二重になるだけ)。
     fn shares_stages(&self, next: &EngineKey) -> bool {
         // HuBERT は精度によらず fp32。RMVPE は精度 (fp16 では畳み込み部が fp16) ごと。
-        self.backend == "tensorrt"
+        reuses_stages(&self.backend)
             && self.backend == next.backend
             && self.gpu == next.gpu
             && (self.same_lengths(next)
@@ -3749,7 +3755,7 @@ mod tests {
             "lite1"
         );
         assert_eq!(engine_lite_mode(mode, "cpu", "spin-v2", true), "lite1");
-        for backend in ["tensorrt", "directml", "metal"] {
+        for backend in ["tensorrt", "directml", "metal", "rocm"] {
             assert_eq!(engine_lite_mode(mode, backend, "contentvec", true), "lite1");
             assert!(!uses_causal_hubert(mode, backend, "contentvec"));
         }

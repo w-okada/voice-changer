@@ -4,7 +4,7 @@
  *
  * 1. THE CORE API ("コア API"): the streaming API, rvcn_stream_* (plus rvcn_backend_*, rvcn_probe_*), in the second
  *    half of this file.  It is the conversion engine layer and nothing else: audio in, converted audio out, the same
- *    calls for the CPU / TensorRT / DirectML / Metal backends.  Sample-rate conversion on both sides, splitting the
+ *    calls for the CPU / TensorRT / DirectML / Metal / ROCm backends.  Sample-rate conversion on both sides, splitting the
  *    input into chunks, the inference window, SOLA and the crossfade are inside.  Audio devices, networking and the
  *    management of a model list are NOT part of it.  The Rust wrapper (src/crates/rvcn) and other language
  *    bindings expose this API in the same shape, and every application (the server included) converts through it.
@@ -130,7 +130,7 @@ RVCN_API const char* rvcn_last_error(const rvcn_engine* e);
  * Threading: calls on one stream must not overlap; a stream may be moved between threads between calls, but GPU
  * backends are best created and used on one thread.  No C++ exception crosses the boundary.
  * =================================================================================================================== */
-enum { RVCN_BACKEND_CPU = 0, RVCN_BACKEND_TENSORRT = 1, RVCN_BACKEND_DIRECTML = 2, RVCN_BACKEND_METAL = 3, RVCN_BACKEND_COUNT = 4 };
+enum { RVCN_BACKEND_CPU = 0, RVCN_BACKEND_TENSORRT = 1, RVCN_BACKEND_DIRECTML = 2, RVCN_BACKEND_METAL = 3, RVCN_BACKEND_ROCM = 4, RVCN_BACKEND_COUNT = 5 };
 /* DEFAULT: the safe configuration of the backend.  GPU backends: everything in fp32.  CPU: fp32 arithmetic, weights of
  *          HuBERT and RMVPE stored in fp16 (lossless: those checkpoints are fp16).
  * FP32   : everything in fp32 (CPU: fp32 weight storage too).

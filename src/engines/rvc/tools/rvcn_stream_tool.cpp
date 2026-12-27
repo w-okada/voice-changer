@@ -1,6 +1,6 @@
 // rvc-native: exercises the core API (rvcn_stream_*) on any backend; C API only (links librvcn).
 //   rvcn_stream_tool --backends
-//   rvcn_stream_tool --backend cpu|tensorrt|directml|metal --synth X.pth --hubert hubert_base.pt [--rmvpe rmvpe.pt] --wav in.wav
+//   rvcn_stream_tool --backend cpu|tensorrt|directml|metal|rocm --synth X.pth --hubert hubert_base.pt [--rmvpe rmvpe.pt] --wav in.wav
 //     --wav: PCM16 mono WAV or raw float32 (.f32); the samples are taken to be at --in-rate
 //     [--in-rate HZ --out-rate HZ]   sample rates of the input / output (default: 16000 / the rate of the model)
 //     [--chunk-sec 0.08 --context-sec 0.4 --crossfade-sec 0.05 --sola-sec 0.01] [--f0 rolling|full]

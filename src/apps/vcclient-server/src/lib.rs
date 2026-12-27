@@ -562,7 +562,7 @@ pub async fn bind_port(
 }
 
 /// この配布物に入っているバックエンドか (入っていないものは、画面の選択肢に出さない)。
-/// 入っていない = このビルドに含まれない (ほかの OS 用)、または TensorRT のライブラリ (librvcn_trt.so) が同梱されていない。
+/// 入っていない = このビルドに含まれない (ほかの OS 用)、または TensorRT / ROCm のプラグイン (librvcn_trt.so / librvcn_rocm.so) が同梱されていない。
 /// 同梱されているが動かない (ドライバが無いなど) ものは「入っている」として、理由つきで見せる。
 fn backend_packaged(name: &str, available: bool, reason: &str) -> bool {
     // macOS では CPU を選択肢に出さない (Metal が必ず使え、CPU だけでは実時間の変換に間に合わない)。API からは指定できる
@@ -575,17 +575,19 @@ fn backend_packaged(name: &str, available: bool, reason: &str) -> bool {
     if reason.contains("not part of this build") {
         return false;
     }
-    if name == "tensorrt" {
+    let plugin = match name {
+        "tensorrt" => "librvcn_trt.so",
+        "rocm" => "librvcn_rocm.so",
+        _ => "",
+    };
+    if !plugin.is_empty() {
         let dirs = [
             std::env::var_os("RVCN_BACKEND_DIR").map(std::path::PathBuf::from),
             std::env::current_exe()
                 .ok()
                 .and_then(|p| p.parent().map(|d| d.to_path_buf())),
         ];
-        return dirs
-            .into_iter()
-            .flatten()
-            .any(|d| d.join("librvcn_trt.so").is_file());
+        return dirs.into_iter().flatten().any(|d| d.join(plugin).is_file());
     }
     true
 }
