@@ -66,7 +66,7 @@ Kependaman ialah masa ini ditambah dengan perkara berikut.
 - Menunggu cebisan terisi: 0 hingga panjang cebisan (0 hingga 80 ms di sini; bunyi di awal cebisan menunggu paling lama)
 - Menahan hujung output, yang belum muktamad sehingga dipudar silang dengan cebisan seterusnya: panjang pudar silang
   ditambah SOLA (60 ms secara lalai)
-- Lengah penukaran kadar sampel (kira-kira 3 ms dengan input dan output 48 kHz)
+- Lengah penukaran kadar sampel (kira-kira 6 ms dengan input dan output 48 kHz)
 - Penimbal peranti audio dan, melalui rangkaian, masa penghantaran
 
 - v1 dijalankan daripada fail boleh laku yang diedarkan pada Windows dan Mac, dan daripada kod sumber pada Linux. Pada Windows, model v1

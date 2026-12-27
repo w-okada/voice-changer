@@ -334,31 +334,32 @@ int rvcn_stream_process(rvcn_stream* s, const float* in, int32_t n_in,
   (サンプルをそのまま複製。フィルタなし、遅延なし)。
 - 対応レート: 8000〜192000 Hz の任意の整数 (44100 ↔ 16000 など非整数比を含む)。
 - 方式 (`include/rvcn/resample.hpp`): 有理比 L/M (L = 変換先 / gcd、M = 変換元 / gcd) の**多相 FIR**。係数は Kaiser 窓 (β = 10) の
-  sinc で、出力の位相ごとに 1 行。片側の零交差は低い方のレートで 32 個。遮断 (−6 dB) は低い方のナイキスト周波数の 0.90 倍。
+  sinc で、出力の位相ごとに 1 行。片側の零交差は低い方のレートで 64 個。遮断 (−6 dB) は低い方のナイキスト周波数の 0.95 倍。
   位置は整数 (入力の番号 + 位相 / L) で持つので、誤差がたまらず、分け方にもよらない。
 - 状態を持つストリーミング処理で、チャンクの境目に継ぎ目は出ない。`reset` と `set_sample_rates` で状態を消す。
 - n サンプル入れた時点の出力数は正確に ceil(n × L / M)。レートが 100 の倍数なら、10 ms の倍数の塊は毎回同じ数になる。
 - **遅延** (因果的な線形位相 FIR。群遅延は正確にフィルタ長の半分):
-  - 入力側: 入力レート ≥ 16 kHz なら **2.0 ms** (16 kHz の 32 サンプル分。44.1 kHz は 89 サンプル = 2.018 ms)。8 kHz 入力は 4.0 ms。
-  - 出力側: 低い方のレートの 32 サンプル分。40 kHz → 48 kHz は **0.8 ms**、32 kHz → 48 kHz は 1.0 ms、48 kHz → 44.1 kHz は 0.73 ms、
-    48 kHz → 16 kHz は 2.0 ms。
+  - 入力側: 入力レート ≥ 16 kHz なら **4.0 ms** (16 kHz の 64 サンプル分。44.1 kHz は 177 サンプル = 4.014 ms)。8 kHz 入力は 8.0 ms。
+  - 出力側: 低い方のレートの 64 サンプル分。40 kHz → 48 kHz は **1.6 ms**、32 kHz → 48 kHz は 2.0 ms、48 kHz → 44.1 kHz は 1.46 ms、
+    48 kHz → 16 kHz は 4.0 ms。
   - 両方とも `info.resample_delay_*_sec` に出て、`latency_sec` に含まれる。
 - **特性** (fn = 低い方のナイキスト周波数。レートの組によらずほぼ同じ。`rvcn_resample` で確かめられる):
 
   | 項目 | 値 |
   |---|---|
   | 通過域リップル (0〜0.80 fn) | ±0.0001 dB |
-  | 通過域の端 | −0.1 dB: 0.833 fn、−1 dB: 0.862 fn、−3 dB: 0.883 fn (48k → 16k なら 6.66 / 6.90 / 7.06 kHz。40k → 48k なら 16.7 / 17.2 / 17.7 kHz) |
-  | 阻止域 (fn 以上 = 折り返し / イメージの抑圧) | **−98.5 dB 以下** (fn ちょうどで −104〜−121 dB) |
-  | 正弦波の SNR (理想の遅延正弦波との比較) | 103〜150 dB |
+  | 通過域の端 | −0.1 dB: 0.917 fn、−1 dB: 0.931 fn、−3 dB: 0.942 fn (48k → 16k なら 7.34 / 7.45 / 7.54 kHz。40k → 48k なら 18.4 / 18.6 / 18.8 kHz) |
+  | 阻止域 (fn 以上 = 折り返し / イメージの抑圧) | **−98.5 dB 以下** (fn ちょうどで −104〜−115 dB) |
+  | 正弦波の SNR (理想の遅延正弦波との比較) | 109〜149 dB |
   | 折り返し (48k → 16k、8.16〜15.2 kHz の正弦波の残り) | −100 dB 以下 |
 
 - **処理時間**: 1 チャンクあたり 1 ms に満たず、モデルの実行 (数 ms〜数十 ms) に対して無視できる。
   チャンクごとの値は `rvcn_stream_resample_ms` で読める。
-- 係数表の大きさは L × (1 位相のタップ数) × 4 バイト。一般的なレートでは 1〜60 kB。互いに素に近いレート (例: 44101 → 16000) では
-  10 MB を超え、作成にも時間がかかる。64 MB を超える組はエラー。
-- 通過域が 0.83 fn までなのは、遅延 (フィルタ長) と阻止域の深さを優先した設計上の釣り合い。入力側では 6.7〜8 kHz、
-  出力側 (40k → 48k) では 16.7〜20 kHz が落ちる。品質の定数は `rvcn::ResampleQuality` の 1 か所 (API では選べない)。
+- 係数表の大きさは L × (1 位相のタップ数) × 4 バイト。一般的なレートでは 1〜230 kB。互いに素に近いレート (例: 44101 → 16000) では
+  20 MB を超え、作成にも時間がかかる。64 MB を超える組 (131 kHz を超える半端なレートの一部。例: 191999 → 16000) では、
+  代わりに半分の長さのフィルタ (零交差 32 個、遮断 0.90 倍。通過域は 0.83 fn まで、遅延は半分) を使う。
+- 通過域が 0.92 fn までなのは、遅延 (フィルタ長) と阻止域の深さとの設計上の釣り合い。入力側では 7.3〜8 kHz、
+  出力側 (40k → 48k) では 18.4〜20 kHz が落ちる。品質の定数は `rvcn::ResampleQuality` の 1 か所 (API では選べない)。
 
 ## 8. 状態の消去 (`reset`)
 
@@ -377,11 +378,11 @@ F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の�
 | チャンクがたまるのを待つ時間 | 0〜`chunk_sec` (チャンクの先頭の音ほど長く待つ) | 0〜80 ms |
 | 変換の処理時間 | バックエンドと設定による (`rvcn_times.total_ms`) | 数 ms〜数十 ms |
 | クロスフェード + SOLA (保留する末尾) | `crossfade_sec + sola_sec` (SOLA が選んだずれの分だけ短くなることがある)。`lite_mode` によらない | 60 ms |
-| 入力側の周波数変換 | `resample_delay_in_sec` | 2.0 ms |
-| 出力側の周波数変換 | `resample_delay_out_sec` | 0.8 ms |
+| 入力側の周波数変換 | `resample_delay_in_sec` | 4.0 ms |
+| 出力側の周波数変換 | `resample_delay_out_sec` | 1.6 ms |
 | (API の外) デバイスのバッファ、ネットワーク | アプリ層による | — |
 
-`info.latency_sec` は 3〜5 行目の和 (既定の例で 62.8 ms)。1〜2 行目は呼び出し方と計算機で決まるので含めない。
+`info.latency_sec` は 3〜5 行目の和 (既定の例で 65.6 ms)。1〜2 行目は呼び出し方と計算機で決まるので含めない。
 
 ## 10. スレッド規則
 
@@ -462,7 +463,7 @@ F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の�
 | 軽量化モード 1 の計算の削減が出力を変えないこと (CPU、HiFi-GAN) | `rvcn_tail_check --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav` (`tools/rvcn_tail_check.cpp`。末尾を省いた計算と、全部計算した場合の同じ区間がビット一致すること) |
 | 軽量化モード 2 の逐次計算が、まとめて計算した場合と一致すること | `rvcn_causal_check --causal contentvec_causal.pt --wav in.wav` (`tools/rvcn_causal_check.cpp`) |
 | チャンクのつなぎ目 (音量と波形のずれ) | `rvcn_sola --check` (モデル不要) |
-| 周波数変換の特性 | `rvcn_resample --from HZ --to HZ` (`tools/rvcn_resample.cpp`) |
+| 周波数変換の特性 | `rvcn_resample --from HZ --to HZ` (`tools/rvcn_resample.cpp`)。対応レートをすべて変換できることは `rvcn_resample --check` |
 | index ファイルの読み込みと検索 | `rvcn_index --index X.index` (`tools/rvcn_index.cpp`) |
 | protect が効くフレーム | `rvcn_voicing 一時ファイル` (モデル不要) |
 | 低レベル API (C からの呼び出し、エラーの返り方) | `rvcn_capi_test synth.pth hubert_base.pt [rmvpe.pt]` |
@@ -481,7 +482,7 @@ c.in_sample_rate = 48000; c.out_sample_rate = 48000;       /* デバイスのレ
 c.chunk_sec = 0.08; c.context_sec = 0.4; c.pitch_shift = 3.0f; c.index_ratio = 0.0f;
 rvcn_stream* s;
 if (rvcn_stream_create(&c, &s) != RVCN_OK) { puts(rvcn_last_error(NULL)); return 1; }
-rvcn_stream_info info; rvcn_stream_get_info(s, &info);      /* chunk_in_samples = 3840, latency_sec = 0.0628 */
+rvcn_stream_info info; rvcn_stream_get_info(s, &info);      /* chunk_in_samples = 3840, latency_sec = 0.0656 */
 float out[4096]; int32_t n;
 for (;;) {                                                  /* 変換スレッド */
   const float* in = read_from_device(info.chunk_in_samples);   /* 任意の長さでよい */

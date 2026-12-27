@@ -1,7 +1,7 @@
-//! 素通し (passthrough) 専用のサンプルレート変換 (モノラル)。有理比 L/M の多相 FIR (Kaiser 窓の sinc)。
+//! 素通し (passthrough) とモニター出力用のサンプルレート変換 (モノラル)。有理比 L/M の多相 FIR (Kaiser 窓の sinc)。
 //!
 //! 変換の経路の周波数変換はコア API (エンジン、`rvcn/resample.hpp`) の中で行う。この実装が残っているのは、
-//! 素通し (入力をそのまま出力へ流す確認用の動作) がエンジンを通らないため。設計値 (零交差 32、β 10、遮断 0.90) は
+//! 素通し (入力をそのまま出力へ流す確認用の動作) と、モニターのデバイスに合わせる変換がエンジンを通らないため。設計値 (零交差 64、β 10、遮断 0.95) は
 //! エンジンのものと同じにしてある。
 //! 入力 n サンプルに対する出力数は整数演算で決まり、n * L が M で割り切れる塊 (10 ms 単位など) では
 //! 毎回ちょうど n * L / M 個になる。群遅延は `delay_out()` (出力サンプル数)。
@@ -38,7 +38,9 @@ pub struct Resampler {
 
 impl Resampler {
     /// 片側の零交差数 (エンジンの変換器と同じ設計値)。
-    const ZEROS: usize = 32;
+    const ZEROS: usize = 64;
+    /// 遮断 (−6 dB)。低い方のナイキスト周波数に対する比 (エンジンの変換器と同じ設計値)。
+    const CUTOFF: f64 = 0.95;
 
     pub fn new(from: u32, to: u32) -> Resampler {
         assert!(from > 0 && to > 0);
@@ -48,7 +50,7 @@ impl Resampler {
         let scale = if m > l { m as f64 / l as f64 } else { 1.0 };
         let half = (Self::ZEROS as f64 * scale).ceil() as usize;
         let taps = 2 * half;
-        let cutoff = 0.90 / scale; // 入力のナイキストに対する比 (少し内側)
+        let cutoff = Self::CUTOFF / scale; // 入力のナイキストに対する比 (少し内側)
         let beta = 10.0;
         let i0b = bessel_i0(beta);
         let mut table = vec![0f32; l * taps];
@@ -202,6 +204,18 @@ mod tests {
                 assert_eq!(out, input);
             }
         }
+    }
+
+    /// 通過域はエンジンの変換器と同じ 0.92 fn まで (40 kHz → 48 kHz なら 18.4 kHz)。
+    #[test]
+    fn passband_matches_the_engine() {
+        let input = sine(40000, 18000.0, 40000);
+        let mut out = Vec::new();
+        Resampler::new(40000, 48000).process(&input, &mut out);
+        let body = &out[4800..];
+        let power = body.iter().map(|v| (*v as f64).powi(2)).sum::<f64>() / body.len() as f64;
+        let gain_db = 10.0 * (power / 0.5).log10();
+        assert!(gain_db.abs() < 0.1, "18 kHz: {gain_db:.2} dB");
     }
 
     #[test]

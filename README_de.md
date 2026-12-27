@@ -67,7 +67,7 @@ Die Latenz ist diese Zeit plus Folgendes.
   längsten)
 - Zurückhalten des Endes der Ausgabe, das erst nach dem Crossfade mit dem nächsten Chunk feststeht: Länge von Crossfade
   plus SOLA (standardmäßig 60 ms)
-- Verzögerung der Abtastratenwandlung (etwa 3 ms bei Ein- und Ausgabe mit 48 kHz)
+- Verzögerung der Abtastratenwandlung (etwa 6 ms bei Ein- und Ausgabe mit 48 kHz)
 - Puffer der Audiogeräte und, über ein Netzwerk, die Übertragungszeit
 
 - v1 lief unter Windows und auf dem Mac mit den verteilten ausführbaren Dateien, unter Linux aus dem Quellcode. Unter Windows wurde das
