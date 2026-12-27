@@ -1,8 +1,9 @@
 // rvc-native: the sample-rate converter of the core API (include/rvcn/resample.hpp) on its own: characteristics,
 // measured tone quality, independence from the call pattern, speed, and file conversion.
-//   rvcn_resample --from HZ --to HZ [--zeros 64 --beta 10 --cutoff 0.95]
+//   rvcn_resample --from HZ --to HZ [--zeros 64 --beta 10 --cutoff 0.95]   (default: what the core API uses for the pair)
 //     [--in in.f32 --out out.f32]   convert a raw float32 file (the output starts with the filter delay, as in the stream)
 //     [--brief]                     one summary line only
+//   rvcn_resample --check           every rate the core API accepts can be converted (exit code 1 if not)
 // Frequencies are given relative to fn = min(from, to) / 2 (the Nyquist frequency of the lower rate).
 #include <algorithm>
 #include <chrono>
@@ -21,6 +22,43 @@ static double now_ms() {
 }
 static const double kPi = 3.14159265358979323846;
 
+// Model rates 32 / 40 / 48 kHz, input and output rates 8000..192000 Hz.
+static int check() {
+  bool ok = true;
+  auto want = [&](bool c, const char* what, int from, int to) {
+    if (!c) std::printf("FAILED: %s (%d -> %d)\n", what, from, to), ok = false;
+  };
+  const rvcn::ResampleQuality normal;
+  int pairs = 0, narrow = 0;
+  auto pair = [&](int from, int to) {
+    const rvcn::ResampleQuality q = rvcn::Resampler::default_quality(from, to);
+    ++pairs;
+    want(rvcn::Resampler::table_size(from, to, q.zeros) <= rvcn::Resampler::kMaxTable, "the table fits", from, to);
+    if (q.zeros == normal.zeros) return;
+    ++narrow;
+    want(from % 100 != 0 || to % 100 != 0, "multiples of 100 Hz get the normal quality", from, to);
+  };
+  for (int rate = 8000; rate <= 192000; ++rate) {
+    pair(rate, 16000);
+    for (int model : {32000, 40000, 48000}) pair(model, rate);
+  }
+  std::printf("%d pairs, %d of them with the shorter filter\n", pairs, narrow);
+  // the converters themselves: the longest tables, and the highest common rate
+  struct Case { int from, to, zeros; };
+  for (const Case& c : {Case{191999, 16000, 32}, Case{40000, 191999, 32}, Case{192000, 16000, 64}, Case{40000, 192000, 64}}) {
+    try {
+      const rvcn::Resampler r(c.from, c.to);
+      const double delay = double(c.zeros) / std::min(c.from, c.to);
+      want(std::fabs(r.delay_sec() - delay) <= 1.0 / c.from, "the delay is that of the expected filter", c.from, c.to);
+      std::printf("%6d -> %6d | taps %4zu table %8.1f kB delay %.3f ms\n", c.from, c.to, r.taps(), double(r.table_bytes()) / 1000.0, r.delay_sec() * 1e3);
+    } catch (const std::exception& e) {
+      want(false, e.what(), c.from, c.to);
+    }
+  }
+  std::printf("%s\n", ok ? "OK" : "NOT OK");
+  return ok ? 0 : 1;
+}
+
 int main(int argc, char** argv) {
   std::map<std::string, std::string> a;
   for (int i = 1; i < argc; ++i) {
@@ -30,12 +68,13 @@ int main(int argc, char** argv) {
     if (i + 1 < argc && std::strncmp(argv[i + 1], "--", 2) != 0) a[k] = argv[++i];
     else a[k] = "1";
   }
+  if (a.count("check")) return check();
   if (!a.count("from") || !a.count("to")) {
     std::fprintf(stderr, "usage: see the head of tools/rvcn_resample.cpp\n");
     return 2;
   }
   const int from = std::atoi(a["from"].c_str()), to = std::atoi(a["to"].c_str());
-  rvcn::ResampleQuality q;
+  rvcn::ResampleQuality q = rvcn::Resampler::default_quality(from, to);
   if (a.count("zeros")) q.zeros = std::atoi(a["zeros"].c_str());
   if (a.count("beta")) q.beta = std::atof(a["beta"].c_str());
   if (a.count("cutoff")) q.cutoff = std::atof(a["cutoff"].c_str());
