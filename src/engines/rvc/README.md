@@ -112,7 +112,7 @@ cmake --build build -j
 ```
 
 - できるもの: `librvcn.a`、`librvcn.so` (macOS は `librvcn.dylib`。公開するシンボルは `rvcn_*` だけ)、確認ツール
-  (`rvcn_stream_tool`、`rvcn_capi_test`、`rvcn_pth`、`rvcn_index`、`rvcn_resample`、`rvcn_tail_check`、`rvcn_graph_check`、`rvcn_graph_check2`)。
+  (`rvcn_stream_tool`、`rvcn_capi_test`、`rvcn_pth`、`rvcn_index`、`rvcn_resample`、`rvcn_voicing`、`rvcn_tail_check`、`rvcn_graph_check`、`rvcn_graph_check2`)。
 - `-DRVCN_ARCH_FLAGS="-march=native"` のように命令セットを変えられる。
 - Linux の `librvcn.so` は libstdc++ / libgcc を静的に含む。
 - CMake でできる `librvcn` に入るのは CPU バックエンドだけ (TensorRT は下。DirectML / Metal は Rust の crate からビルドする)。
@@ -190,6 +190,7 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 | `rvcn_stream_tool` | コア API を C API だけで動かす (全バックエンド)。入力の分け方、入出力のレート、index、ノイズ対策、`flush`、処理時間、別の出力との SNR | `rvcn_stream_tool --backends`<br>`rvcn_stream_tool --backend cpu --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav --out out.f32` |
 | `rvcn_capi_test` | 純粋な C から静的ライブラリを呼ぶ確認 (低レベル API、エラーの返り方) | `rvcn_capi_test synth.pth hubert_base.pt [rmvpe.pt]` |
 | `rvcn_pth` | チェックポイントの中身 (設定、テンソルの一覧と要約値) を表示する | `rvcn_pth X.pth [--tensors] [--opaque]` |
+| `rvcn_voicing` | protect が無声フレームだけに効くことを確かめる。モデル不要 | `rvcn_voicing /tmp/tiny.index` |
 | `rvcn_index` | index ファイルの読み込みと検索の確認、検索の時間 | `rvcn_index --index X.index`<br>`rvcn_index --index X.index --queries q.f32 --out DIR` |
 | `rvcn_resample` | 周波数変換だけを動かす (特性、呼び出しの分け方によらないこと、速さ、ファイルの変換) | `rvcn_resample --from 48000 --to 16000 [--in in.f32 --out out.f32]` |
 | `rvcn_tail_check` | 軽量化モード 1 の計算の削減 (CPU の synth が末尾の計算を省く `skip_tail`) を、全部計算した場合と比べる (HiFi-GAN ではビット一致)。synth の時間も出す | `rvcn_tail_check --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav [--skip-tail 4]` |

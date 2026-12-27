@@ -59,6 +59,7 @@ struct RocmSingle : dml::SingleBackend {
     if (p.off_phone >= 0) std::memcpy(out + p.off_phone, eh->out_host(), eh->out_elems * 4);
   }
   void reset_state() override {
+    p.mixer.reset_voicing();
     cx.use();
     if (ea && p.slot[P::U_STATE].graph >= 0) ea->zero_input(p.slot[P::U_STATE].index);
     cx.sync();
