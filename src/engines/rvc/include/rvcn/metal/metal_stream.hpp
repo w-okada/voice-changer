@@ -157,6 +157,7 @@ struct MetalSingle : dml::SingleBackend {
     if (p.off_phone >= 0) std::memcpy(out + p.off_phone, ph, eh->out_elems * 4);
   }
   void reset_state() override {
+    p.mixer.reset_voicing();
     if (ea && p.slot[P::U_STATE].graph >= 0) ea->zero_input(p.slot[P::U_STATE].index);
   }
   std::vector<float> phone_buf_;
