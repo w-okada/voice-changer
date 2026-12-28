@@ -22,7 +22,7 @@ cpal = "0.18"
 ureq = { version = "2", default-features = false, features = ["tls", "native-certs"] }
 sha2 = "0.10"
 # GPU 用ライブラリの取得 (NVIDIA の wheel = zip からライブラリを取り出す)
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 alsa = "0.11"
