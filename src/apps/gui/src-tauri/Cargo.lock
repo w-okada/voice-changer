@@ -3381,7 +3381,7 @@ dependencies = [
 
 [[package]]
 name = "vcclient-app"
-version = "3.0.4"
+version = "3.0.5"
 dependencies = [
  "serde",
  "tauri",
