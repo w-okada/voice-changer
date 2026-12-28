@@ -1,7 +1,7 @@
 //! vcclient-server の動作確認ツール (Linux / Windows / macOS 共通。シェルや curl / jq に頼らない)。
 //! サーバを子プロセスとして 127.0.0.1 の指定ポートで起動し、REST で操作して結果を標準出力に書き、最後に必ず止める。
 //!
-//!   server_check <mode> --server <vcclient-server の実行ファイル> --data-dir DIR --hubert PATH [--rmvpe PATH] [オプション]
+//!   server_check <mode> --server <vcclient-server の実行ファイル> --data-dir DIR --hubert PATH [--astraf0 PATH] [--rmvpe PATH] [オプション]
 //!
 //! mode:
 //!   info      `GET /info` の要約 (OS、バックエンド、優先度) と音声デバイスの一覧
@@ -24,7 +24,7 @@
 //!             GET /cache の要約と所要時間を出す。--cache-max-gb で上限を先に設定する。最後に先頭のモデルを削除し、
 //!             DELETE /cache で残りを消す
 //!
-//!   shared    共用モデル (HuBERT / RMVPE) の自動取得を見る: --hubert / --rmvpe を付けずに起動し、status.shared_models が
+//!   shared    共用モデル (HuBERT / AstraF0) の自動取得を見る: --hubert / --astraf0 を付けずに起動し、status.shared_models が
 //!             落ち着くまで進み具合を出す。**実際の配布元から約 360 MB を取得する** (取得先は <data-dir>/data/shared)
 //!
 //! 共通のオプション:
@@ -230,6 +230,9 @@ fn main() {
     if let Some(h) = arg("--hubert") {
         cmd.args(["--hubert", &h]);
     }
+    if let Some(a) = arg("--astraf0") {
+        cmd.args(["--astraf0", &a]);
+    }
     if let Some(r) = arg("--rmvpe") {
         cmd.args(["--rmvpe", &r]);
     }
@@ -423,20 +426,20 @@ fn main() {
             loop {
                 let sm = sv.status()["shared_models"].clone();
                 let line = format!(
-                    "hubert {} {} / {} | rmvpe {} {} / {}",
+                    "hubert {} {} / {} | astraf0 {} {} / {}",
                     sm["hubert"]["state"],
                     sm["hubert"]["bytes"],
                     sm["hubert"]["total"],
-                    sm["rmvpe"]["state"],
-                    sm["rmvpe"]["bytes"],
-                    sm["rmvpe"]["total"]
+                    sm["astraf0"]["state"],
+                    sm["astraf0"]["bytes"],
+                    sm["astraf0"]["total"]
                 );
                 let state = |n: &str| sm[n]["state"].as_str().unwrap_or("").to_string();
                 let busy = |n: &str| matches!(state(n).as_str(), "downloading" | "verifying");
                 let settled = !busy("hubert")
-                    && !busy("rmvpe")
+                    && !busy("astraf0")
                     && state("hubert") != "missing"
-                    && state("rmvpe") != "missing";
+                    && state("astraf0") != "missing";
                 if settled || t.elapsed().as_secs() % 5 == 0 && line != last {
                     println!("{:6.1} s  {line}", t.elapsed().as_secs_f64());
                     last = line;
@@ -444,7 +447,7 @@ fn main() {
                 if settled {
                     println!(
                         "errors: {} / {}",
-                        sm["hubert"]["error"], sm["rmvpe"]["error"]
+                        sm["hubert"]["error"], sm["astraf0"]["error"]
                     );
                     break;
                 }

@@ -1,8 +1,6 @@
 // rvc-native: RMVPE pitch estimator (log-mel front end, deep U-Net, BiGRU, 360-bin salience, F0 decode).
 // Clean-room implementation of the inference path.  The mathematical definition follows
-// infer/rmvpe.py of the official RVC (MIT); the mel filter bank follows the published
-// definition of librosa.filters.mel(htk=True, norm="slaney").  No code was copied.
-// The FFT is written for this project (no third-party FFT).
+// infer/rmvpe.py of the official RVC (MIT); the log-mel front end is logmel.hpp.  No code was copied.
 //
 // 2-D activations are stored as a 1-D channels-last sequence: pixel (t, f) of an H x W image is
 // row t*(W+1)+f, i.e. one shared zero column separates consecutive image rows.  A 3x3
@@ -11,6 +9,7 @@
 //
 // Shapes are fixed at construction (number of 16 kHz samples); `infer()` allocates nothing.
 #pragma once
+#include "logmel.hpp"
 #include "nn.hpp"
 
 namespace rvcn {
@@ -86,112 +85,14 @@ class Rmvpe {
  private:
   // ============================ mel front end ============================
   void build_mel() {
-    const int n2 = kFft / 2;
-    win_ = ar_.floats(kFft);
-    for (int n = 0; n < kFft; ++n) win_[n] = float(0.5 - 0.5 * std::cos(2.0 * M_PI * n / kFft));
-    tw_ = static_cast<double*>(ar_.raw(sizeof(double) * size_t(n2)));      // e^{-2 pi i k / 512}, k < 256
-    for (int k = 0; k < n2 / 2; ++k) {
-      tw_[2 * k] = std::cos(2.0 * M_PI * k / n2);
-      tw_[2 * k + 1] = -std::sin(2.0 * M_PI * k / n2);
-    }
-    tw2_ = static_cast<double*>(ar_.raw(sizeof(double) * size_t(kFft + 2)));  // e^{-2 pi i k / 1024}, k <= 512
-    for (int k = 0; k <= n2; ++k) {
-      tw2_[2 * k] = std::cos(2.0 * M_PI * k / kFft);
-      tw2_[2 * k + 1] = -std::sin(2.0 * M_PI * k / kFft);
-    }
-    rev_ = static_cast<int*>(ar_.raw(sizeof(int) * size_t(n2)));
-    for (int i = 0; i < n2; ++i) {
-      int r = 0;
-      for (int b = 0; b < 9; ++b) r |= ((i >> b) & 1) << (8 - b);
-      rev_[i] = r;
-    }
-    // mel filter bank: sr 16000, n_fft 1024, 128 mels, 30..8000 Hz, HTK scale, Slaney normalisation
-    const int nb = n2 + 1;
-    auto hz2mel = [](double f) { return 2595.0 * std::log10(1.0 + f / 700.0); };
-    auto mel2hz = [](double m) { return 700.0 * (std::pow(10.0, m / 2595.0) - 1.0); };
-    const double m0 = hz2mel(30.0), m1 = hz2mel(8000.0);
-    std::vector<double> pts(kMel + 2);
-    for (int i = 0; i < kMel + 2; ++i) pts[size_t(i)] = mel2hz(m0 + (m1 - m0) * i / (kMel + 1));
-    mel_lo_ = static_cast<int*>(ar_.raw(sizeof(int) * kMel));
-    mel_n_ = static_cast<int*>(ar_.raw(sizeof(int) * kMel));
-    mel_w_ = ar_.floats(size_t(kMel) * nb);
-    for (int m = 0; m < kMel; ++m) {
-      int lo = nb, hi = -1;
-      for (int k = 0; k < nb; ++k) {
-        const double f = 16000.0 * k / kFft;
-        const double lower = (f - pts[size_t(m)]) / (pts[size_t(m) + 1] - pts[size_t(m)]);
-        const double upper = (pts[size_t(m) + 2] - f) / (pts[size_t(m) + 2] - pts[size_t(m) + 1]);
-        double v = lower < upper ? lower : upper;
-        if (v < 0) v = 0;
-        v *= 2.0 / (pts[size_t(m) + 2] - pts[size_t(m)]);
-        mel_w_[size_t(m) * nb + k] = float(v);
-        if (v > 0) {
-          if (k < lo) lo = k;
-          hi = k;
-        }
-      }
-      mel_lo_[m] = lo <= hi ? lo : 0;
-      mel_n_[m] = lo <= hi ? hi - lo + 1 : 0;
-    }
+    LogMel::Config c;  // 30..8000 Hz, HTK scale, Slaney normalisation
+    c.fmin = 30.0;
+    c.slaney_scale = false;
+    lm_.build(ar_, samples, c);
     MEL_ = ar_.floats(size_t(Tm) * kMel);
   }
-
-  // |rfft| of one windowed frame (1024 real samples) through a 512-point complex FFT.
-  void frame_mag(const float* wave, int frame, double* z, float* mag) {
-    const int n2 = kFft / 2;
-    const int base = frame * kHop - n2;
-    for (int n = 0; n < kFft; ++n) {
-      int idx = base + n;
-      if (idx < 0) idx = -idx;
-      if (idx >= samples) idx = 2 * (samples - 1) - idx;
-      const double v = double(wave[idx]) * double(win_[n]);
-      const int j = rev_[n >> 1];
-      z[2 * j + (n & 1)] = v;  // z[j] = x[2m] + i x[2m+1], bit-reversed
-    }
-    for (int len = 2; len <= n2; len <<= 1) {
-      const int half = len >> 1, step = n2 / len;
-      for (int i = 0; i < n2; i += len)
-        for (int k = 0; k < half; ++k) {
-          const double wr = tw_[2 * k * step], wi = tw_[2 * k * step + 1];
-          double* a = z + 2 * (i + k);
-          double* b = z + 2 * (i + k + half);
-          const double tr = b[0] * wr - b[1] * wi, ti = b[0] * wi + b[1] * wr;
-          b[0] = a[0] - tr;
-          b[1] = a[1] - ti;
-          a[0] += tr;
-          a[1] += ti;
-        }
-    }
-    // X[k] = (Z[k] + conj(Z[N/2-k]))/2 + e^{-2 pi i k/N} * (Z[k] - conj(Z[N/2-k])) / (2i)
-    for (int k = 0; k <= n2; ++k) {
-      const int ka = k & (n2 - 1), kb = (n2 - k) & (n2 - 1);
-      const double ar = z[2 * ka], ai = z[2 * ka + 1], br = z[2 * kb], bi = -z[2 * kb + 1];
-      const double er = 0.5 * (ar + br), ei = 0.5 * (ai + bi);          // even part spectrum
-      const double dr = 0.5 * (ar - br), di = 0.5 * (ai - bi);          // (Z - conj Z')/2
-      const double orr = di, oi = -dr;                                  // divide by i
-      const double wr = tw2_[2 * k], wi = tw2_[2 * k + 1];
-      const double xr = er + orr * wr - oi * wi, xi = ei + orr * wi + oi * wr;
-      mag[k] = float(std::sqrt(xr * xr + xi * xi));
-    }
-  }
-
   void mel_spectrogram(const float* wave) {
-    const int nb = kFft / 2 + 1;
-    par_range(*ex_.pool, frames, 4, [&](int a, int b) {
-      for (int t = a; t < b; ++t) {
-        alignas(64) double z[kFft];
-        alignas(64) float mag[kFft / 2 + 8];
-        frame_mag(wave, t, z, mag);
-        float* out = MEL_ + size_t(t) * kMel;
-        for (int m = 0; m < kMel; ++m) {
-          const float* wv = mel_w_ + size_t(m) * nb + mel_lo_[m];
-          const float* mg = mag + mel_lo_[m];
-          float s = 0.f;
-          for (int k = 0; k < mel_n_[m]; ++k) s += wv[k] * mg[k];
-          out[m] = std::log(s < 1e-5f ? 1e-5f : s);
-        }
-      }
-    });
+    lm_.run(*ex_.pool, wave, frames, MEL_);
     for (int t = frames; t < Tm; ++t) std::memset(MEL_ + size_t(t) * kMel, 0, sizeof(float) * kMel);
   }
 
@@ -577,9 +478,8 @@ class Rmvpe {
   Weights w_;
   bool half_ = false;
   // mel
-  float *win_ = nullptr, *mel_w_ = nullptr, *MEL_ = nullptr;
-  double *tw_ = nullptr, *tw2_ = nullptr;
-  int *rev_ = nullptr, *mel_lo_ = nullptr, *mel_n_ = nullptr;
+  LogMel lm_;
+  float* MEL_ = nullptr;
   // net
   float in_scale_ = 1.f, in_shift_ = 0.f;
   Level lv_[5];

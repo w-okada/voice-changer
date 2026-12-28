@@ -5,7 +5,7 @@ function mb(n: number): string {
   return (n / 1048576).toFixed(1);
 }
 
-function FileRow(props: { name: string; file: SharedFile; path: string | undefined }) {
+function FileRow(props: { name: string; file: SharedFile; path: string | undefined; url?: string }) {
   const t = useT();
   const f = props.file;
   const label = {
@@ -35,6 +35,12 @@ function FileRow(props: { name: string; file: SharedFile; path: string | undefin
       {f.state === "missing" || f.state === "error" ? (
         <span className="muted small" style={{ overflowWrap: "anywhere" }}>
           {props.path}
+          {props.url ? (
+            <>
+              <br />
+              {t("sharedSource")}: {props.url}
+            </>
+          ) : null}
         </span>
       ) : null}
     </div>
@@ -56,14 +62,18 @@ export function SharedModelsCard() {
     const g = s.settings?.global;
     return g && g.backend === "cpu" && g.lite_mode === "lite2" ? g.lite_mode : null;
   });
+  const estimator = useStore((s) => s.settings?.global.f0_estimator ?? "rmvpe");
   if (!shared || !files) return null;
+  // 音高の推定: 選ばれているほうだけ (古いサーバでは RMVPE)
+  const f0File = estimator === "astraf0" && shared.astraf0 ? shared.astraf0 : shared.rmvpe;
+  const f0Index = files.sources.findIndex((s) => s.name === (f0File === shared.rmvpe ? "rmvpe" : "astraf0"));
   const extra = embedder ? (shared.embedders?.find((e) => e.name === embedder) ?? null) : null;
   const extraIndex = files.sources.findIndex((s) => s.name === embedder);
   const causal =
     liteMode && !embedder ? (shared.causal_huberts?.find((e) => e.name === liteMode) ?? null) : null;
   const causalSource = files.sources.find((s) => s.name === liteMode);
   const causalIndex = files.sources.findIndex((s) => s.name === liteMode);
-  const all = [shared.hubert, shared.rmvpe, ...(extra ? [extra] : []), ...(causal ? [causal] : [])];
+  const all = [shared.hubert, f0File, ...(extra ? [extra] : []), ...(causal ? [causal] : [])];
   if (all.every((f) => f.state === "ready")) return null;
   const busy = all.some((f) => f.state === "downloading" || f.state === "verifying");
   const failed = all.some((f) => f.state === "error");
@@ -73,7 +83,12 @@ export function SharedModelsCard() {
       <h2>{t("sharedModels")}</h2>
       <p className="muted">{t("sharedIntro", { license: files.license })}</p>
       <FileRow name="hubert_base.pt" file={shared.hubert} path={files.paths[0]} />
-      <FileRow name="rmvpe.pt" file={shared.rmvpe} path={files.paths[1]} />
+      <FileRow
+        name={files.sources[f0Index]?.file ?? "rmvpe.pt"}
+        file={f0File}
+        path={files.paths[f0Index]}
+        url={files.sources[f0Index]?.url}
+      />
       {extra && embedder ? (
         <>
           <p className="muted">

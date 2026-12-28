@@ -143,7 +143,7 @@ pub struct Config {
     /// HuBERT base の重み: fairseq の hubert_base.pt (ContentVec)、または transformers の pytorch_model.bin。
     /// 声のモデルが学習に使ったもの ([`ModelInfo::embedder`]) を渡す。
     pub hubert: PathBuf,
-    /// rmvpe.pt。F0 なしのモデルでは不要。
+    /// 音高の推定: rmvpe.pt または astraf0.pt (エンジンが中身で見分ける)。F0 なしのモデルでは不要。
     pub rmvpe: Option<PathBuf>,
     /// GPU バックエンドがコンパイル結果を置く場所 (None: キャッシュしない)。
     pub cache_dir: Option<PathBuf>,

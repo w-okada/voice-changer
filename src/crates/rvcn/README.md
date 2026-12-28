@@ -87,9 +87,9 @@ RVCN_TEST_ASSETS=/path/to/test-assets cargo test --release
 エンジンを動かすテストはスキップする。
 
 - `models/rvc/test_voice_v2_*.pth` (`32k` / `40k` / `48k` と、F0 なしの `*_nof0`)
-- `downloads/hf/hubert_base.pt`、`downloads/hf/rmvpe.pt`
+- `downloads/hf/hubert_base.pt`、`downloads/hf/rmvpe.pt`、`downloads/hf/astraf0.pt` (任意。無ければ AstraF0 のテストはスキップ)
 - `index/test_10k.index` (任意。faiss IVF Flat、768 次元。無ければ index のテストはスキップ)
 
-GPU バックエンドをコア API 経由で確かめるテスト (`gpu_backend_through_the_core_api`) は、環境変数で指定したときだけ動く:
+GPU バックエンドをコア API 経由で確かめるテスト (`gpu_backend_through_the_core_api` など) は、環境変数で指定したときだけ動く:
 `RVCN_TEST_BACKEND=tensorrt|metal|directml` (TensorRT は `RVCN_BACKEND_DIR` と、任意で `RVCN_TEST_CACHE` も)。
 

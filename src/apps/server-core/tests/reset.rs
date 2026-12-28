@@ -24,6 +24,7 @@ fn open(data: &PathBuf, assets: &PathBuf) -> ServerCore {
         data_dir: data.clone(),
         hubert: assets.join("downloads/hf/hubert_base.pt"),
         rmvpe: assets.join("downloads/hf/rmvpe.pt"),
+        astraf0: Some(assets.join("downloads/hf/astraf0.pt")),
         causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
@@ -251,9 +252,13 @@ fn shared_models_are_removed_without_a_new_download() {
     let specs = vec![
         spec("hubert_base.pt", b"hubert"),
         spec("rmvpe.pt", b"rmvpe!"),
+        spec("astraf0.pt", b"astra!"),
     ];
     std::fs::create_dir_all(d.join("shared")).unwrap();
-    for (s, body) in specs.iter().zip([&b"hubert"[..], &b"rmvpe!"[..]]) {
+    for (s, body) in specs
+        .iter()
+        .zip([&b"hubert"[..], &b"rmvpe!"[..], &b"astra!"[..]])
+    {
         std::fs::write(d.join("shared").join(&s.file), body).unwrap();
         std::fs::write(
             d.join("shared").join(format!("{}.sha256", s.file)),
@@ -266,6 +271,7 @@ fn shared_models_are_removed_without_a_new_download() {
         data_dir: d.clone(),
         hubert: d.join("shared/hubert_base.pt"),
         rmvpe: d.join("shared/rmvpe.pt"),
+        astraf0: None,
         causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
@@ -291,10 +297,11 @@ fn shared_models_are_removed_without_a_new_download() {
     assert!(r.failed.is_empty(), "{:?}", r.failed);
     assert_eq!(
         (r.done[0].items, r.done[0].files, r.done[0].bytes > 12),
-        (2, 4, true)
+        (3, 6, true)
     );
     assert!(!d.join("shared/hubert_base.pt").exists());
     assert!(!d.join("shared/rmvpe.pt.sha256").exists());
+    assert!(!d.join("shared/astraf0.pt").exists());
     assert!(d.join("shared/other.pt").is_file());
     // 取得は始まらない: しばらく待っても missing のまま
     std::thread::sleep(Duration::from_millis(600));

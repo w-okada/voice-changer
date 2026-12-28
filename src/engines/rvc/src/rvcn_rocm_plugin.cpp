@@ -210,7 +210,8 @@ __attribute__((visibility("default"))) int rvcn_rocm_create(const rvcn_backend_p
     if (sp.T != T) throw std::runtime_error("internal error (frames)");
     if (po.speaker < 0 || po.speaker >= sp.n_speakers) throw std::runtime_error("speaker id out of range for this model");
     const bool f0 = sp.has_f0;
-    if (f0) {
+    const bool astra = f0 && sp.astra;  // runs on the CPU: no RMVPE stage
+    if (f0 && !astra) {
       const std::string key = "rmvpe|" + file_fingerprint(p->rmvpe_path) + "|" + std::to_string(sp.f0_samples);
       b->rmvpe = stage_for(dev + key, gpu, &reused_r, [&] {
         auto part = dml::make_rmvpe_part(p->rmvpe_path, sp.f0_samples);
@@ -257,8 +258,8 @@ __attribute__((visibility("default"))) int rvcn_rocm_create(const rvcn_backend_p
     out->samples_per_frame = sp.sr / 100;
     out->speaker_needs_rebuild = 1;
     out->build_ms = wall_ms() - t0;
-    std::snprintf(out->description, sizeof out->description, "rocm %s%s [%.48s] rmvpe=%s flow+generator=fp32%s reused=%s", f0 ? "4-graphs" : "2-graphs",
-                  with_index ? "+cpu-index" : "", cx.device_name.c_str(), f0 ? "fp32" : "-",
+    std::snprintf(out->description, sizeof out->description, "rocm %s%s [%.48s] %s flow+generator=fp32%s reused=%s", astra ? "3-graphs" : f0 ? "4-graphs" : "2-graphs",
+                  with_index ? "+cpu-index" : "", cx.device_name.c_str(), !f0 ? "rmvpe=-" : astra ? "astraf0=fp32(cpu)" : "rmvpe=fp32",
                   p->precision == RVCN_PRECISION_FP16 ? " (fp16 requested: not offered, running fp32)" : "",
                   reused_h && reused_r ? "hubert+rmvpe" : reused_h ? "hubert" : reused_r ? "rmvpe" : "none");
     out->process_window = m_process;

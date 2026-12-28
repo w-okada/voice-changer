@@ -39,6 +39,8 @@ pub struct ServerCoreOptions {
     /// 共用モデル。
     pub hubert: PathBuf,
     pub rmvpe: PathBuf,
+    /// AstraF0 (`astraf0.pt`) の場所を明示する。None なら `<data-dir>/shared/astraf0.pt` (自動で取得する)。
+    pub astraf0: Option<PathBuf>,
     /// 因果的 HuBERT のファイル (軽量化モード 2 が使う) の場所を明示する。None なら、軽量化モード 2 が選ばれたときに
     /// 自動で取得する (`<data-dir>/shared/causal_hubert/`)。明示したファイルは取得も照合もせず、データの初期化の対象にも
     /// しない。明示した場所にファイルが無ければ、軽量化モード 2 は選べない。
@@ -53,10 +55,21 @@ pub struct ServerCoreOptions {
     pub thread_priority: ThreadPriority,
     /// プロセスの優先度 (Windows)。既定の auto は、CPU バックエンドで変換している間だけ HIGH にする。
     pub process_priority: ProcessPriority,
-    /// 共用モデル (HuBERT / RMVPE) の自動取得など。
+    /// 共用モデル (HuBERT / AstraF0 / RMVPE) の自動取得など。
     pub shared: SharedOptions,
     /// Linux: デバイスの一覧に、機器ごとの「共有 / 直接」に加えて ALSA の PCM をすべて出す (上級者向け)。
     pub all_audio_devices: bool,
+}
+
+/// エンジンに渡す音高の推定方法。選ばれたほう (`f0_estimator`) のファイルがまだ使えない間 (取得中、取得の失敗) は、
+/// もう一方が使えればそれにする。
+fn engine_f0_estimator(selected: &str, astraf0_ready: bool, rmvpe_ready: bool) -> &'static str {
+    match (selected == "rmvpe", astraf0_ready, rmvpe_ready) {
+        (true, true, false) => "astraf0",
+        (false, false, true) => "rmvpe",
+        (true, ..) => "rmvpe",
+        (false, ..) => "astraf0",
+    }
 }
 
 /// 軽量化モード 2 (`lite_mode` = "lite2") を選べるか。
@@ -82,6 +95,25 @@ impl Shared {
             self.desired.lock().unwrap().generation += 1;
             self.wake.notify_all();
         }
+    }
+
+    /// 音高の推定に使うファイルが使えるかを写す。変わったら、変換スレッドに構成を見直させる
+    /// (取得が終われば、もう一方で動いていたエンジンを、選ばれた推定方法で作り直す)。
+    fn note_f0(&self, sm: &SharedStatus) {
+        let ready = [&sm.astraf0, &sm.rmvpe].map(|f| f.state == SharedState::Ready);
+        let mut now = self.f0_ready.lock().unwrap();
+        if *now != ready {
+            *now = ready;
+            drop(now);
+            self.desired.lock().unwrap().generation += 1;
+            self.wake.notify_all();
+        }
+    }
+
+    /// エンジンに渡す音高の推定方法 ([`engine_f0_estimator`])。
+    fn f0_estimator(&self, selected: &str) -> &'static str {
+        let [astraf0, rmvpe] = *self.f0_ready.lock().unwrap();
+        engine_f0_estimator(selected, astraf0, rmvpe)
     }
 
     /// `lite_mode` の因果的 HuBERT の場所 (明示した場所、または自動で取得する場所)。ほかのモードでは None。
@@ -116,6 +148,13 @@ impl Shared {
 }
 
 impl ServerCoreOptions {
+    /// AstraF0 のファイルの場所 (明示した場所、または自動で取得する場所)。
+    pub fn astraf0_path(&self) -> PathBuf {
+        self.astraf0
+            .clone()
+            .unwrap_or_else(|| self.data_dir.join("shared").join("astraf0.pt"))
+    }
+
     /// 軽量化モード 2 を選べるか。場所を明示しているときは、呼ぶたびにファイルの有無を見る。
     pub fn lite2_status(&self) -> Lite2Status {
         let (reason, message) = match &self.causal_hubert {
@@ -266,6 +305,9 @@ pub struct EngineStatus {
     /// 特徴を因果的 HuBERT で計算しているか。`lite_mode` が "lite2" でも、ContentVec 以外の特徴抽出モデルで
     /// 学習された声のモデルと、GPU バックエンドでは false (軽量化モード 1 と同じ動作)。
     pub causal_hubert: bool,
+    /// 音高の推定に使っているもの ("astraf0" / "rmvpe"。F0 なしのモデルでは null)。選ばれたほうのファイルがまだ使えない間は、
+    /// 設定 `f0_estimator` と違うことがある。
+    pub f0_estimator: Option<String>,
     /// このエンジンが読み込んでいる index (読み込んでいなければ null。モデルに index があっても、GPU バックエンドで
     /// `index_ratio` が 0 の間は読み込まない)。
     pub index: Option<EngineIndexStatus>,
@@ -371,7 +413,7 @@ pub struct Status {
     pub sleep_inhibited: bool,
     /// 抑止を取れなかったときの警告 (変換は続ける)。
     pub sleep_inhibit_warning: Option<String>,
-    /// 共用モデル (HuBERT / RMVPE) の状態 (取得の進み具合)。
+    /// 共用モデル (HuBERT / AstraF0 / RMVPE) の状態 (取得の進み具合)。
     pub shared_models: SharedStatus,
     /// 開いているモニタ出力のデバイス (モニタなし、または開けなかったときは null)。
     pub monitor_device: Option<String>,
@@ -523,6 +565,8 @@ struct Shared {
     opts: ServerCoreOptions,
     /// 自動で取得する因果的 HuBERT が使える状態か。共用モデルの状態が変わるたびに写す。
     causal_ready: AtomicBool,
+    /// AstraF0 / RMVPE のファイルが使える状態か。同じく写す。
+    f0_ready: Mutex<[bool; 2]>,
     store: ModelStore,
     port: Arc<StreamPort>,
     desired: Mutex<Desired>,
@@ -1090,7 +1134,8 @@ impl ServerCore {
             sleep_inhibit_warning: None,
             shared_models: SharedStatus {
                 hubert: placeholder.clone(),
-                rmvpe: placeholder,
+                rmvpe: placeholder.clone(),
+                astraf0: placeholder,
                 embedders: Vec::new(),
                 causal_huberts: Vec::new(),
             },
@@ -1116,6 +1161,7 @@ impl ServerCore {
         let shared = Arc::new(Shared {
             opts,
             causal_ready: AtomicBool::new(false),
+            f0_ready: Mutex::new([false; 2]),
             store,
             port: Arc::new(StreamPort::new()),
             desired: Mutex::new(Desired {
@@ -1161,9 +1207,11 @@ impl ServerCore {
             .causal_hubert_dir
             .get_or_insert_with(|| crate::shared::causal_hubert_dir(&shared.opts.data_dir));
         shared_opts.causal_hubert_explicit = shared.opts.causal_hubert.clone();
+        shared_opts.astraf0_explicit = shared.opts.astraf0.is_some();
         let shared_models = SharedModels::new(
             shared.opts.hubert.clone(),
             shared.opts.rmvpe.clone(),
+            shared.opts.astraf0_path(),
             shared_opts,
             Box::new(move |sm: &SharedStatus| {
                 if let Some(shared) = for_status.upgrade() {
@@ -1173,12 +1221,14 @@ impl ServerCore {
                         st.revision += 1;
                     }
                     shared.note_causal_huberts(sm);
+                    shared.note_f0(sm);
                 }
             }),
         );
         let sm = shared_models.status();
         shared.status.lock().unwrap().shared_models = sm.clone();
         shared.note_causal_huberts(&sm);
+        shared.note_f0(&sm);
         let saver = shared.clone();
         let saver = std::thread::Builder::new()
             .name("vc-save".into())
@@ -1201,7 +1251,21 @@ impl ServerCore {
             let _ = core.embedder_ready(&meta);
         }
         core.want_causal_hubert();
+        core.want_f0();
         Ok(core)
+    }
+
+    /// 設定で選ばれている音高の推定方法のファイルの取得を頼む (自動取得が無効なら「必要」の印だけが付く)。
+    fn want_f0(&self) {
+        let name = self
+            .shared
+            .desired
+            .lock()
+            .unwrap()
+            .global
+            .f0_estimator
+            .clone();
+        self.shared_models.want_f0(&name);
     }
 
     /// いまの設定が因果的 HuBERT を使うなら ([`uses_causal_hubert`])、その取得を頼む (自動取得が無効なら「必要」の印だけ
@@ -1802,6 +1866,7 @@ impl ServerCore {
             Ok(())
         })?;
         self.want_causal_hubert();
+        self.want_f0();
         Ok((self.settings(), changed))
     }
 
@@ -1907,6 +1972,7 @@ impl ServerCore {
             log_dir: crate::logging::options().and_then(|l| l.dir),
             hubert_explicit: o.shared.hubert_explicit,
             rmvpe_explicit: o.shared.rmvpe_explicit,
+            astraf0_explicit: o.astraf0.is_some(),
         }
     }
 
@@ -2056,36 +2122,41 @@ impl ServerCore {
     }
 
     pub fn start(&self) -> ServerCoreResult<()> {
-        // 共用モデルがそろうまでは始めない: HuBERT は必ず要る。RMVPE は F0 ありのモデルに要る。
-        // 取得や照合の途中は、どのモデルでも断る (途中のファイルを読ませない)。
+        // 共用モデルがそろうまでは始めない: HuBERT は必ず要る。F0 ありのモデルには、AstraF0 か RMVPE のどちらかも要る
+        // (選ばれたほうがまだ使えなくても、もう一方が使えれば始められる。engine_f0_estimator)。
         let sm = self.shared_models.status();
-        let selected = {
+        let (selected, estimator) = {
             let d = self.shared.desired.lock().unwrap();
-            d.model
+            let selected = d
+                .model
                 .as_deref()
-                .and_then(|id| self.shared.store.get(id).ok())
+                .and_then(|id| self.shared.store.get(id).ok());
+            (selected, d.global.f0_estimator.clone())
         };
-        let needs_rmvpe = selected.as_ref().is_none_or(|m| m.has_f0);
+        let ready = |f: &crate::shared::SharedFileStatus| f.state == SharedState::Ready;
+        let lacks_f0 =
+            selected.as_ref().is_none_or(|m| m.has_f0) && !ready(&sm.astraf0) && !ready(&sm.rmvpe);
         // ContentVec 以外の特徴抽出モデルで学習されたモデルは、hubert_base.pt の代わりにそれを使う
         let own_embedder = selected
             .as_ref()
             .is_some_and(|m| m.embedder_name() != "contentvec");
-        if sm.busy() {
+        if sm.hubert.busy() || (lacks_f0 && sm.f0(&estimator).busy()) {
             return Err(ServerCoreError::new(
                 "conflict",
-                "the shared models (HuBERT / RMVPE) are still being downloaded or verified",
+                "the shared models (HuBERT / AstraF0 / RMVPE) are still being downloaded or verified",
             ));
         }
         if let Some(meta) = selected.as_ref().filter(|_| own_embedder) {
             self.embedder_ready(meta)?;
         }
-        if (!own_embedder && sm.hubert.state != SharedState::Ready)
-            || (needs_rmvpe && sm.rmvpe.state != SharedState::Ready)
-        {
-            let which = if !own_embedder && sm.hubert.state != SharedState::Ready {
+        let lacks_hubert = !own_embedder && !ready(&sm.hubert);
+        if lacks_hubert || lacks_f0 {
+            let which = if lacks_hubert {
                 "hubert_base.pt"
-            } else {
+            } else if estimator == "rmvpe" {
                 "rmvpe.pt"
+            } else {
+                "astraf0.pt"
             };
             return Err(ServerCoreError::new(
                 "conflict",
@@ -2195,6 +2266,8 @@ struct EngineKey {
     backend: String,
     precision: String,
     f0_mode: String,
+    /// エンジンに渡す音高の推定方法 ([`engine_f0_estimator`])。
+    f0_estimator: String,
     /// エンジンに渡す軽量化モード ([`engine_lite_mode`])。
     lite_mode: String,
     chunk_ms: u32,
@@ -2237,14 +2310,17 @@ impl EngineKey {
     /// 新しいエンジン `next` が、このエンジンの HuBERT / RMVPE (コンパイル済みの段) を使いまわせるか。
     /// TensorRT / ROCm バックエンドは、GPU・精度が同じで、長さ (HuBERT: 推論窓、RMVPE: F0 の入力長) が同じ段を、
     /// 生きているストリームから引き継ぐ (`src/engines/rvc/src/rvcn_trt_plugin.cpp`、`src/engines/rvc/docs/core_api.md` 4 節)。
-    /// どちらの長さも違うなら何も引き継げないので、残さない (GPU メモリが二重になるだけ)。
+    /// AstraF0 は CPU で動くので、引き継ぐものは無い。どちらの長さも違うなら何も引き継げないので、残さない (GPU メモリが二重になるだけ)。
     fn shares_stages(&self, next: &EngineKey) -> bool {
         // HuBERT は精度によらず fp32。RMVPE は精度 (fp16 では畳み込み部が fp16) ごと。
         reuses_stages(&self.backend)
             && self.backend == next.backend
             && self.gpu == next.gpu
             && (self.same_lengths(next)
-                || (self.precision == next.precision && self.f0_samples() == next.f0_samples()))
+                || (self.f0_estimator == "rmvpe"
+                    && next.f0_estimator == "rmvpe"
+                    && self.precision == next.precision
+                    && self.f0_samples() == next.f0_samples()))
     }
 }
 
@@ -2903,6 +2979,7 @@ impl Worker {
             backend: g.backend.clone(),
             precision: g.precision.clone(),
             f0_mode: g.f0_mode.clone(),
+            f0_estimator: self.shared.f0_estimator(&g.f0_estimator).to_string(),
             lite_mode: engine_lite_mode(
                 &g.lite_mode,
                 &g.backend,
@@ -2970,6 +3047,11 @@ impl Worker {
                     .join(format!("{name}.bin"))
             }
         };
+        let f0_file = if key.f0_estimator == "rmvpe" {
+            o.rmvpe.clone()
+        } else {
+            o.astraf0_path()
+        };
         // 因果的 HuBERT: 軽量化モード 2 のときだけ渡す
         let lite_mode = rvcn::LiteMode::from_name(&key.lite_mode).unwrap_or_default();
         let causal_hubert = self.shared.causal_hubert_path(lite_mode.name());
@@ -2978,7 +3060,8 @@ impl Worker {
                 .ok_or_else(|| ServerCoreError::invalid("unknown backend"))?,
             synth,
             hubert,
-            rmvpe: o.rmvpe.is_file().then(|| o.rmvpe.clone()),
+            // エンジンは、渡されたファイルの中身で AstraF0 か RMVPE かを見分ける (F0 なしのモデルでは無くてよい)
+            rmvpe: Some(f0_file).filter(|p| p.is_file()),
             cache_dir: (key.backend != "cpu").then_some(cache),
             // レートは経路と接続で決まるので、作成後に sync_rates が設定する
             in_sample_rate: None,
@@ -3180,7 +3263,11 @@ impl Worker {
                     "{}|{}|f0:{}|index:{}|cache:{}{}",
                     key.backend,
                     key.precision,
-                    has_f0,
+                    match (has_f0, key.f0_estimator.as_str()) {
+                        (true, "rmvpe") => "true",
+                        (true, name) => name,
+                        (false, _) => "false",
+                    },
                     key.index.is_some(),
                     if key.backend == "tensorrt" {
                         if cached { "hit" } else { "miss" }
@@ -3266,6 +3353,7 @@ impl Worker {
                         ),
                         chunk_sec: key.chunk_ms as f64 / 1000.0,
                         causal_hubert: info.causal_hubert,
+                        f0_estimator: info.has_f0.then(|| key.f0_estimator.clone()),
                         index: info.index_loaded.then(|| EngineIndexStatus {
                             vectors: info.index_vectors,
                             lists: info.index_lists,
@@ -3276,12 +3364,13 @@ impl Worker {
                     };
                     log_info!(
                         "engine",
-                        "built model={:?} backend={} precision={} lite_mode={} causal_hubert={} build_ms={:.0} previous_kept={} cache_entries_in_use={} index={} description={:?}",
+                        "built model={:?} backend={} precision={} lite_mode={} causal_hubert={} f0_estimator={} build_ms={:.0} previous_kept={} cache_entries_in_use={} index={} description={:?}",
                         es.model,
                         es.backend,
                         key.precision,
                         key.lite_mode,
                         es.causal_hubert,
+                        es.f0_estimator.as_deref().unwrap_or("none"),
                         es.build_ms,
                         reuse,
                         self.shared.cache_in_use.lock().unwrap().len(),
@@ -3766,5 +3855,23 @@ mod tests {
             "original"
         );
         assert!(!uses_causal_hubert("lite1", "cpu", "contentvec"));
+    }
+
+    /// 選ばれた推定方法のファイルがまだ使えない間だけ、もう一方で動く。
+    #[test]
+    fn f0_estimator_falls_back_to_the_other_one() {
+        for (selected, other) in [("astraf0", "rmvpe"), ("rmvpe", "astraf0")] {
+            let f = |own: bool, other_ready: bool| {
+                if selected == "astraf0" {
+                    engine_f0_estimator(selected, own, other_ready)
+                } else {
+                    engine_f0_estimator(selected, other_ready, own)
+                }
+            };
+            assert_eq!(f(true, true), selected);
+            assert_eq!(f(true, false), selected);
+            assert_eq!(f(false, true), other);
+            assert_eq!(f(false, false), selected);
+        }
     }
 }

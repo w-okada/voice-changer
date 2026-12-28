@@ -2,2884 +2,2892 @@
   "app": "MIT License\n\nCopyright (c) 2026 w-okada\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE.",
   "packages": [
     {
+      "name": "AstraF0",
+      "version": "",
+      "license": "MIT",
+      "url": "https://github.com/KdaiP/AstraF0",
+      "text": 0
+    },
+    {
       "name": "LLVM runtime: libc++ / compiler-rt / libunwind (Windows)",
       "version": "",
       "license": "Apache-2.0 WITH LLVM-exception",
       "url": "https://llvm.org/",
-      "text": 0
+      "text": 1
     },
     {
       "name": "MinGW-w64 runtime (Windows)",
       "version": "",
       "license": "ZPL-2.1 AND others",
       "url": "https://www.mingw-w64.org/",
-      "text": 1
+      "text": 2
     },
     {
       "name": "NVIDIA CUDA Runtime (Linux, downloaded on request, not bundled)",
       "version": "12.9.79",
       "license": "NVIDIA CUDA Toolkit EULA (proprietary)",
       "url": "https://pypi.org/project/nvidia-cuda-runtime-cu12/12.9.79/",
-      "text": 2
+      "text": 3
     },
     {
       "name": "NVIDIA TensorRT for RTX (Linux, downloaded on request, not bundled)",
       "version": "1.7.1.116",
       "license": "NVIDIA Software License Agreement (proprietary)",
       "url": "https://pypi.org/project/tensorrt-rtx-cu12-libs/1.7.1.116/",
-      "text": 3
+      "text": 4
     },
     {
       "name": "Retrieval-based-Voice-Conversion-WebUI",
       "version": "",
       "license": "MIT",
       "url": "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
-      "text": 4
+      "text": 5
     },
     {
       "name": "winpthreads (Windows)",
       "version": "",
       "license": "MIT AND BSD-3-Clause",
       "url": "https://www.mingw-w64.org/",
-      "text": 5
+      "text": 6
     },
     {
       "name": "adler2",
       "version": "2.0.1",
       "license": "0BSD OR MIT OR Apache-2.0",
       "url": "https://github.com/oyvindln/adler2",
-      "text": 6
+      "text": 7
     },
     {
       "name": "aho-corasick",
       "version": "1.1.5",
       "license": "Unlicense OR MIT",
       "url": "https://github.com/BurntSushi/aho-corasick",
-      "text": 7
+      "text": 8
     },
     {
       "name": "alloc-no-stdlib",
       "version": "3.0.0",
       "license": "BSD-3-Clause",
       "url": "https://github.com/dropbox/rust-alloc-no-stdlib",
-      "text": 8
+      "text": 9
     },
     {
       "name": "alloc-stdlib",
       "version": "0.3.0",
       "license": "BSD-3-Clause",
       "url": "https://github.com/dropbox/rust-alloc-no-stdlib",
-      "text": 8
+      "text": 9
     },
     {
       "name": "alsa",
       "version": "0.11.0",
       "license": "Apache-2.0/MIT",
       "url": "https://github.com/diwic/alsa-rs",
-      "text": 9
+      "text": 10
     },
     {
       "name": "alsa-sys",
       "version": "0.4.0",
       "license": "MIT",
       "url": "https://github.com/diwic/alsa-sys",
-      "text": 10
+      "text": 11
     },
     {
       "name": "android_system_properties",
       "version": "0.1.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/nical/android_system_properties",
-      "text": 11
+      "text": 12
     },
     {
       "name": "anyhow",
       "version": "1.0.105",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/anyhow",
-      "text": 12
+      "text": 13
     },
     {
       "name": "arbitrary",
       "version": "1.5.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-fuzz/arbitrary/",
-      "text": 13
+      "text": 14
     },
     {
       "name": "arc-swap",
       "version": "1.9.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/vorner/arc-swap",
-      "text": 14
+      "text": 15
     },
     {
       "name": "async-channel",
       "version": "2.5.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/smol-rs/async-channel",
-      "text": 15
+      "text": 16
     },
     {
       "name": "atk",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "atk-sys",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "atomic-waker",
       "version": "1.1.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/smol-rs/atomic-waker",
-      "text": 17
+      "text": 18
     },
     {
       "name": "audio_thread_priority",
       "version": "0.35.1",
       "license": "MPL-2.0",
       "url": "https://github.com/padenot/audio_thread_priority",
-      "text": 18
+      "text": 19
     },
     {
       "name": "axum",
       "version": "0.7.9",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/axum",
-      "text": 19
+      "text": 20
     },
     {
       "name": "axum-core",
       "version": "0.4.5",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/axum",
-      "text": 20
+      "text": 21
     },
     {
       "name": "axum-server",
       "version": "0.7.3",
       "license": "MIT",
       "url": "https://github.com/programatik29/axum-server",
-      "text": 21
+      "text": 22
     },
     {
       "name": "base64",
       "version": "0.21.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/marshallpierce/rust-base64",
-      "text": 22
+      "text": 23
     },
     {
       "name": "base64",
       "version": "0.22.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/marshallpierce/rust-base64",
-      "text": 22
+      "text": 23
     },
     {
       "name": "base64",
       "version": "0.23.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/marshallpierce/rust-base64",
-      "text": 23
+      "text": 24
     },
     {
       "name": "bit-set",
       "version": "0.11.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/contain-rs/bit-vec",
-      "text": 24
+      "text": 25
     },
     {
       "name": "bit-vec",
       "version": "0.10.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/contain-rs/bit-vec",
-      "text": 24
+      "text": 25
     },
     {
       "name": "bitflags",
       "version": "2.13.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/bitflags/bitflags",
-      "text": 25
+      "text": 26
     },
     {
       "name": "block-buffer",
       "version": "0.10.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/utils",
-      "text": 26
+      "text": 27
     },
     {
       "name": "block-buffer",
       "version": "0.12.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/utils",
-      "text": 27
+      "text": 28
     },
     {
       "name": "block2",
       "version": "0.6.2",
       "license": "MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 28
+      "text": 29
     },
     {
       "name": "brotli",
       "version": "9.1.6",
       "license": "BSD-3-Clause AND MIT",
       "url": "https://github.com/dropbox/rust-brotli",
-      "text": 29
+      "text": 30
     },
     {
       "name": "brotli-decompressor",
       "version": "6.4.2",
       "license": "BSD-3-Clause/MIT",
       "url": "https://github.com/dropbox/rust-brotli-decompressor",
-      "text": 8
+      "text": 9
     },
     {
       "name": "bumpalo",
       "version": "3.20.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/fitzgen/bumpalo",
-      "text": 30
+      "text": 31
     },
     {
       "name": "byteorder",
       "version": "1.5.1",
       "license": "Unlicense OR MIT",
       "url": "https://github.com/BurntSushi/byteorder",
-      "text": 7
+      "text": 8
     },
     {
       "name": "bytes",
       "version": "1.12.2",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/bytes",
-      "text": 31
+      "text": 32
     },
     {
       "name": "cairo-rs",
       "version": "0.22.11",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "cairo-sys-rs",
       "version": "0.22.9",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "camino",
       "version": "1.2.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/camino-rs/camino",
-      "text": 15
+      "text": 16
     },
     {
       "name": "cargo_metadata",
       "version": "0.23.1",
       "license": "MIT",
       "url": "https://github.com/oli-obk/cargo_metadata",
-      "text": 32
+      "text": 33
     },
     {
       "name": "cargo-platform",
       "version": "0.3.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/cargo",
-      "text": 33
+      "text": 34
     },
     {
       "name": "cesu8",
       "version": "1.1.0",
       "license": "Apache-2.0/MIT",
       "url": "https://github.com/emk/cesu8-rs",
-      "text": 34
+      "text": 35
     },
     {
       "name": "cfb",
       "version": "0.14.0",
       "license": "MIT",
       "url": "https://github.com/mdsteele/rust-cfb",
-      "text": 35
+      "text": 36
     },
     {
       "name": "cfg-if",
       "version": "1.0.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/cfg-if",
-      "text": 36
+      "text": 37
     },
     {
       "name": "combine",
       "version": "4.6.10",
       "license": "MIT",
       "url": "https://github.com/Marwes/combine",
-      "text": 37
+      "text": 38
     },
     {
       "name": "concurrent-queue",
       "version": "2.5.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/smol-rs/concurrent-queue",
-      "text": 15
+      "text": 16
     },
     {
       "name": "const-oid",
       "version": "0.10.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/RustCrypto/formats",
-      "text": 38
+      "text": 39
     },
     {
       "name": "cookie",
       "version": "0.18.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/SergioBenitez/cookie-rs",
-      "text": 39
+      "text": 40
     },
     {
       "name": "core-foundation",
       "version": "0.10.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/core-foundation-rs",
-      "text": 40
+      "text": 41
     },
     {
       "name": "core-foundation",
       "version": "0.9.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/core-foundation-rs",
-      "text": 40
+      "text": 41
     },
     {
       "name": "core-foundation-sys",
       "version": "0.8.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/core-foundation-rs",
-      "text": 40
+      "text": 41
     },
     {
       "name": "core-graphics",
       "version": "0.25.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/core-foundation-rs",
-      "text": 40
+      "text": 41
     },
     {
       "name": "core-graphics-types",
       "version": "0.2.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/core-foundation-rs",
-      "text": 40
+      "text": 41
     },
     {
       "name": "coreaudio-rs",
       "version": "0.14.2",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/RustAudio/coreaudio-rs.git",
-      "text": 41
+      "text": 42
     },
     {
       "name": "cpal",
       "version": "0.18.2",
       "license": "Apache-2.0",
       "url": "https://github.com/RustAudio/cpal",
-      "text": 42
+      "text": 43
     },
     {
       "name": "cpufeatures",
       "version": "0.2.17",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/utils",
-      "text": 43
+      "text": 44
     },
     {
       "name": "cpufeatures",
       "version": "0.3.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/utils",
-      "text": 38
+      "text": 39
     },
     {
       "name": "crc32fast",
       "version": "1.5.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/srijs/rust-crc32fast",
-      "text": 44
+      "text": 45
     },
     {
       "name": "crossbeam-channel",
       "version": "0.5.17",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/crossbeam-rs/crossbeam",
-      "text": 45
+      "text": 46
     },
     {
       "name": "crossbeam-utils",
       "version": "0.8.23",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/crossbeam-rs/crossbeam",
-      "text": 46
+      "text": 47
     },
     {
       "name": "crypto-common",
       "version": "0.1.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/traits",
-      "text": 47
+      "text": 48
     },
     {
       "name": "crypto-common",
       "version": "0.2.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/traits",
-      "text": 48
+      "text": 49
     },
     {
       "name": "cssparser",
       "version": "0.38.0",
       "license": "MPL-2.0",
       "url": "https://github.com/servo/rust-cssparser",
-      "text": 18
+      "text": 19
     },
     {
       "name": "ctor",
       "version": "1.0.15",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/mmastrac/linktime",
-      "text": 49
+      "text": 50
     },
     {
       "name": "dasp_sample",
       "version": "0.11.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rustaudio/sample.git",
-      "text": 50
+      "text": 51
     },
     {
       "name": "data-encoding",
       "version": "2.11.1",
       "license": "MIT",
       "url": "https://github.com/ia0/data-encoding",
-      "text": 51
+      "text": 52
     },
     {
       "name": "dbus",
       "version": "0.9.12",
       "license": "Apache-2.0/MIT",
       "url": "https://github.com/diwic/dbus-rs",
-      "text": 52
+      "text": 53
     },
     {
       "name": "deranged",
       "version": "0.5.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jhpratt/deranged",
-      "text": 53
+      "text": 54
     },
     {
       "name": "derive_more",
       "version": "2.1.1",
       "license": "MIT",
       "url": "https://github.com/JelteF/derive_more",
-      "text": 54
+      "text": 55
     },
     {
       "name": "digest",
       "version": "0.10.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/traits",
-      "text": 55
+      "text": 56
     },
     {
       "name": "digest",
       "version": "0.11.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/traits",
-      "text": 56
+      "text": 57
     },
     {
       "name": "dirs",
       "version": "7.0.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://codeberg.org/dirs/dirs-rs",
-      "text": 57
+      "text": 58
     },
     {
       "name": "dirs-sys",
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dirs-dev/dirs-sys-rs",
-      "text": 57
+      "text": 58
     },
     {
       "name": "dispatch2",
       "version": "0.3.1",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "dlopen2",
       "version": "0.8.2",
       "license": "MIT",
       "url": "https://github.com/OpenByteDev/dlopen2",
-      "text": 59
+      "text": 60
     },
     {
       "name": "dom_query",
       "version": "0.30.0",
       "license": "MIT",
       "url": "https://github.com/niklak/dom_query",
-      "text": 60
+      "text": 61
     },
     {
       "name": "dpi",
       "version": "0.1.2",
       "license": "Apache-2.0 AND MIT",
       "url": "https://github.com/rust-windowing/winit",
-      "text": 61
+      "text": 62
     },
     {
       "name": "dtoa",
       "version": "1.0.11",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/dtoa",
-      "text": 12
+      "text": 13
     },
     {
       "name": "dtoa-short",
       "version": "0.3.5",
       "license": "MPL-2.0",
       "url": "https://github.com/upsuper/dtoa-short",
-      "text": 62
+      "text": 63
     },
     {
       "name": "dunce",
       "version": "1.0.5",
       "license": "CC0-1.0 OR MIT-0 OR Apache-2.0",
       "url": "https://gitlab.com/kornelski/dunce",
-      "text": 63
+      "text": 64
     },
     {
       "name": "dyn-clone",
       "version": "1.0.20",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/dyn-clone",
-      "text": 12
+      "text": 13
     },
     {
       "name": "embed_plist",
       "version": "1.2.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/nvzqz/embed-plist-rs",
-      "text": 64
+      "text": 65
     },
     {
       "name": "equivalent",
       "version": "1.0.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/indexmap-rs/equivalent",
-      "text": 65
+      "text": 66
     },
     {
       "name": "erased-serde",
       "version": "0.4.12",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/erased-serde",
-      "text": 12
+      "text": 13
     },
     {
       "name": "errno",
       "version": "0.3.15",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/lambda-fairy/rust-errno",
-      "text": 66
+      "text": 67
     },
     {
       "name": "event-listener",
       "version": "5.4.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/smol-rs/event-listener",
-      "text": 15
+      "text": 16
     },
     {
       "name": "event-listener-strategy",
       "version": "0.5.4",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/smol-rs/event-listener-strategy",
-      "text": 15
+      "text": 16
     },
     {
       "name": "fdeflate",
       "version": "0.3.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/image-rs/fdeflate",
-      "text": 67
+      "text": 68
     },
     {
       "name": "field-offset",
       "version": "0.3.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Diggsey/rust-field-offset",
-      "text": 68
+      "text": 69
     },
     {
       "name": "flate2",
       "version": "1.1.11",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/flate2-rs",
-      "text": 69
+      "text": 70
     },
     {
       "name": "fnv",
       "version": "1.0.7",
       "license": "Apache-2.0 / MIT",
       "url": "https://github.com/servo/rust-fnv",
-      "text": 70
+      "text": 71
     },
     {
       "name": "foldhash",
       "version": "0.2.0",
       "license": "Zlib",
       "url": "https://github.com/orlp/foldhash",
-      "text": 71
+      "text": 72
     },
     {
       "name": "foreign-types",
       "version": "0.5.0",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/sfackler/foreign-types",
-      "text": 72
+      "text": 73
     },
     {
       "name": "foreign-types-shared",
       "version": "0.3.1",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/sfackler/foreign-types",
-      "text": 72
+      "text": 73
     },
     {
       "name": "form_urlencoded",
       "version": "1.2.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/rust-url",
-      "text": 73
+      "text": 74
     },
     {
       "name": "fs-err",
       "version": "3.3.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/andrewhickman/fs-err",
-      "text": 15
+      "text": 16
     },
     {
       "name": "futures",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "futures-channel",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "futures-core",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "futures-executor",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "futures-io",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "futures-sink",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "futures-task",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "futures-util",
       "version": "0.3.34",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/futures-rs",
-      "text": 74
+      "text": 75
     },
     {
       "name": "gdk",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gdk-pixbuf",
       "version": "0.22.11",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gdk-pixbuf-sys",
       "version": "0.22.9",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gdk-sys",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gdkwayland-sys",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gdkx11",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gdkx11-sys",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "generic-array",
       "version": "0.14.7",
       "license": "MIT",
       "url": "https://github.com/fizyk20/generic-array.git",
-      "text": 75
+      "text": 76
     },
     {
       "name": "getrandom",
       "version": "0.2.17",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-random/getrandom",
-      "text": 76
+      "text": 77
     },
     {
       "name": "getrandom",
       "version": "0.3.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-random/getrandom",
-      "text": 77
+      "text": 78
     },
     {
       "name": "getrandom",
       "version": "0.4.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-random/getrandom",
-      "text": 78
+      "text": 79
     },
     {
       "name": "gio",
       "version": "0.22.11",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gio-sys",
       "version": "0.22.11",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "glib",
       "version": "0.22.11",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "glib-sys",
       "version": "0.22.11",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "glob",
       "version": "0.3.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/glob",
-      "text": 25
+      "text": 26
     },
     {
       "name": "gobject-sys",
       "version": "0.22.9",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gtk",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "gtk-sys",
       "version": "0.19.0",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk3-rs",
-      "text": 16
+      "text": 17
     },
     {
       "name": "h2",
       "version": "0.4.21",
       "license": "MIT",
       "url": "https://github.com/hyperium/h2",
-      "text": 79
+      "text": 80
     },
     {
       "name": "hashbrown",
       "version": "0.12.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/hashbrown",
-      "text": 80
+      "text": 81
     },
     {
       "name": "hashbrown",
       "version": "0.17.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/hashbrown",
-      "text": 80
+      "text": 81
     },
     {
       "name": "heck",
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/withoutboats/heck",
-      "text": 81
+      "text": 82
     },
     {
       "name": "html5ever",
       "version": "0.40.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/html5ever",
-      "text": 82
+      "text": 83
     },
     {
       "name": "http",
       "version": "1.6.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/hyperium/http",
-      "text": 83
+      "text": 84
     },
     {
       "name": "http-body",
       "version": "1.1.0",
       "license": "MIT",
       "url": "https://github.com/hyperium/http-body",
-      "text": 84
+      "text": 85
     },
     {
       "name": "http-body-util",
       "version": "0.1.5",
       "license": "MIT",
       "url": "https://github.com/hyperium/http-body",
-      "text": 84
+      "text": 85
     },
     {
       "name": "httparse",
       "version": "1.10.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/seanmonstar/httparse",
-      "text": 85
+      "text": 86
     },
     {
       "name": "httpdate",
       "version": "1.0.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/pyfisch/httpdate",
-      "text": 86
+      "text": 87
     },
     {
       "name": "hybrid-array",
       "version": "0.4.16",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/hybrid-array",
-      "text": 87
+      "text": 88
     },
     {
       "name": "hyper",
       "version": "1.13.1",
       "license": "MIT",
       "url": "https://github.com/hyperium/hyper",
-      "text": 88
+      "text": 89
     },
     {
       "name": "hyper-util",
       "version": "0.1.22",
       "license": "MIT",
       "url": "https://github.com/hyperium/hyper-util",
-      "text": 89
+      "text": 90
     },
     {
       "name": "icu_collections",
       "version": "2.4.0",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "icu_locale_core",
       "version": "2.4.0",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "icu_normalizer",
       "version": "2.4.0",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "icu_normalizer_data",
       "version": "2.4.0",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "icu_properties",
       "version": "2.4.0",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "icu_properties_data",
       "version": "2.4.0",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "icu_provider",
       "version": "2.4.0",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "idna",
       "version": "1.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/rust-url/",
-      "text": 91
+      "text": 92
     },
     {
       "name": "idna_adapter",
       "version": "1.2.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/hsivonen/idna_adapter",
-      "text": 92
+      "text": 93
     },
     {
       "name": "indexmap",
       "version": "1.9.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/bluss/indexmap",
-      "text": 93
+      "text": 94
     },
     {
       "name": "indexmap",
       "version": "2.15.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/indexmap-rs/indexmap",
-      "text": 93
+      "text": 94
     },
     {
       "name": "infer",
       "version": "0.22.0",
       "license": "MIT",
       "url": "https://github.com/bojand/infer",
-      "text": 94
+      "text": 95
     },
     {
       "name": "ipnet",
       "version": "2.12.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/krisprice/ipnet",
-      "text": 95
+      "text": 96
     },
     {
       "name": "itoa",
       "version": "1.0.19",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/itoa",
-      "text": 12
+      "text": 13
     },
     {
       "name": "javascriptcore-rs",
       "version": "2.1.0",
       "license": "MIT",
       "url": "https://github.com/tauri-apps/javascriptcore-rs",
-      "text": 96
+      "text": 97
     },
     {
       "name": "javascriptcore-rs-sys",
       "version": "2.1.0",
       "license": "MIT",
       "url": "https://github.com/tauri-apps/javascriptcore-rs",
-      "text": 97
+      "text": 98
     },
     {
       "name": "jni",
       "version": "0.21.1",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/jni-rs/jni-rs",
-      "text": 98
+      "text": 99
     },
     {
       "name": "jni",
       "version": "0.22.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jni-rs/jni-rs",
-      "text": 98
+      "text": 99
     },
     {
       "name": "jni-sys",
       "version": "0.3.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jni-rs/jni-sys",
-      "text": 99
+      "text": 100
     },
     {
       "name": "jni-sys",
       "version": "0.4.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jni-rs/jni-sys",
-      "text": 99
+      "text": 100
     },
     {
       "name": "js-sys",
       "version": "0.3.107",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys",
-      "text": 36
+      "text": 37
     },
     {
       "name": "json-patch",
       "version": "5.0.0",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/idubrov/json-patch",
-      "text": 100
+      "text": 101
     },
     {
       "name": "jsonptr",
       "version": "0.8.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/chanced/jsonptr",
-      "text": 101
+      "text": 102
     },
     {
       "name": "keyboard-types",
       "version": "0.8.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-windowing/keyboard-types",
-      "text": 102
+      "text": 103
     },
     {
       "name": "libappindicator",
       "version": "0.10.0",
       "license": "Apache-2.0 OR MIT",
       "url": "",
-      "text": 103
+      "text": 104
     },
     {
       "name": "libappindicator-sys",
       "version": "0.10.0",
       "license": "Apache-2.0 OR MIT",
       "url": "",
-      "text": 104
+      "text": 105
     },
     {
       "name": "libc",
       "version": "0.2.191",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/libc",
-      "text": 105
+      "text": 106
     },
     {
       "name": "libdbus-sys",
       "version": "0.2.7",
       "license": "Apache-2.0/MIT",
       "url": "https://github.com/diwic/dbus-rs",
-      "text": 52
+      "text": 53
     },
     {
       "name": "libloading",
       "version": "0.9.1",
       "license": "ISC",
       "url": "https://github.com/nagisa/rust_libloading/",
-      "text": 106
+      "text": 107
     },
     {
       "name": "libredox",
       "version": "0.1.25",
       "license": "MIT",
       "url": "https://gitlab.redox-os.org/redox-os/libredox.git",
-      "text": 107
+      "text": 108
     },
     {
       "name": "link-section",
       "version": "0.19.5",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/mmastrac/linktime",
-      "text": 49
+      "text": 50
     },
     {
       "name": "litemap",
       "version": "0.8.3",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "lock_api",
       "version": "0.4.14",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Amanieu/parking_lot",
-      "text": 108
+      "text": 109
     },
     {
       "name": "log",
       "version": "0.4.35",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/log",
-      "text": 25
+      "text": 26
     },
     {
       "name": "mach2",
       "version": "0.4.3",
       "license": "BSD-2-Clause OR MIT OR Apache-2.0",
       "url": "https://github.com/JohnTitor/mach2",
-      "text": 109
+      "text": 110
     },
     {
       "name": "mach2",
       "version": "0.6.0",
       "license": "BSD-2-Clause OR MIT OR Apache-2.0",
       "url": "https://github.com/JohnTitor/mach2",
-      "text": 109
+      "text": 110
     },
     {
       "name": "markup5ever",
       "version": "0.40.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/html5ever",
-      "text": 82
+      "text": 83
     },
     {
       "name": "matchit",
       "version": "0.7.3",
       "license": "MIT AND BSD-3-Clause",
       "url": "https://github.com/ibraheemdev/matchit",
-      "text": 110
+      "text": 111
     },
     {
       "name": "memchr",
       "version": "2.8.4",
       "license": "Unlicense OR MIT",
       "url": "https://github.com/BurntSushi/memchr",
-      "text": 7
+      "text": 8
     },
     {
       "name": "memoffset",
       "version": "0.9.1",
       "license": "MIT",
       "url": "https://github.com/Gilnaa/memoffset",
-      "text": 111
+      "text": 112
     },
     {
       "name": "mime",
       "version": "0.3.18",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/hyperium/mime",
-      "text": 112
+      "text": 113
     },
     {
       "name": "miniz_oxide",
       "version": "0.8.9",
       "license": "MIT OR Zlib OR Apache-2.0",
       "url": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
-      "text": 113
+      "text": 114
     },
     {
       "name": "miniz_oxide",
       "version": "0.9.1",
       "license": "MIT OR Zlib OR Apache-2.0",
       "url": "https://github.com/Frommi/miniz_oxide/tree/master/miniz_oxide",
-      "text": 113
+      "text": 114
     },
     {
       "name": "mio",
       "version": "1.2.6",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/mio",
-      "text": 114
+      "text": 115
     },
     {
       "name": "muda",
       "version": "0.22.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/muda",
-      "text": 115
+      "text": 116
     },
     {
       "name": "ndk",
       "version": "0.9.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-mobile/ndk",
-      "text": 116
+      "text": 117
     },
     {
       "name": "ndk-context",
       "version": "0.1.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-windowing/android-ndk-rs",
-      "text": 116
+      "text": 117
     },
     {
       "name": "ndk-sys",
       "version": "0.6.0+11769913",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-mobile/ndk",
-      "text": 116
+      "text": 117
     },
     {
       "name": "new_debug_unreachable",
       "version": "1.0.6",
       "license": "MIT",
       "url": "https://github.com/mbrubeck/rust-debug-unreachable",
-      "text": 117
+      "text": 118
     },
     {
       "name": "num_enum",
       "version": "0.7.6",
       "license": "BSD-3-Clause OR MIT OR Apache-2.0",
       "url": "https://github.com/illicitonion/num_enum",
-      "text": 118
+      "text": 119
     },
     {
       "name": "num-conv",
       "version": "0.2.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jhpratt/num-conv",
-      "text": 119
+      "text": 120
     },
     {
       "name": "num-traits",
       "version": "0.2.19",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-num/num-traits",
-      "text": 25
+      "text": 26
     },
     {
       "name": "objc2",
       "version": "0.6.5",
       "license": "MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 28
+      "text": 29
     },
     {
       "name": "objc2-app-kit",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-audio-toolbox",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-avf-audio",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-cloud-kit",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-audio",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-audio-types",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-data",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-foundation",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-graphics",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-image",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-location",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-core-text",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-encode",
       "version": "4.1.0",
       "license": "MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 28
+      "text": 29
     },
     {
       "name": "objc2-exception-helper",
       "version": "0.1.1",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-foundation",
       "version": "0.3.2",
       "license": "MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 28
+      "text": 29
     },
     {
       "name": "objc2-io-surface",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-quartz-core",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-ui-kit",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-uniform-type-identifiers",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-user-notifications",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "objc2-web-kit",
       "version": "0.3.2",
       "license": "Zlib OR Apache-2.0 OR MIT",
       "url": "https://github.com/madsmtm/objc2",
-      "text": 58
+      "text": 59
     },
     {
       "name": "once_cell",
       "version": "1.21.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/matklad/once_cell",
-      "text": 15
+      "text": 16
     },
     {
       "name": "openssl-probe",
       "version": "0.1.6",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/alexcrichton/openssl-probe",
-      "text": 36
+      "text": 37
     },
     {
       "name": "option-ext",
       "version": "0.2.0",
       "license": "MPL-2.0",
       "url": "https://github.com/soc/option-ext.git",
-      "text": 120
+      "text": 121
     },
     {
       "name": "pango",
       "version": "0.22.9",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "pango-sys",
       "version": "0.22.11",
       "license": "MIT",
       "url": "https://github.com/gtk-rs/gtk-rs-core",
-      "text": 16
+      "text": 17
     },
     {
       "name": "parking",
       "version": "2.2.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/smol-rs/parking",
-      "text": 121
+      "text": 122
     },
     {
       "name": "parking_lot",
       "version": "0.12.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Amanieu/parking_lot",
-      "text": 108
+      "text": 109
     },
     {
       "name": "parking_lot_core",
       "version": "0.9.12",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Amanieu/parking_lot",
-      "text": 108
+      "text": 109
     },
     {
       "name": "pem",
       "version": "3.0.6",
       "license": "MIT",
       "url": "https://github.com/jcreekmore/pem-rs.git",
-      "text": 122
+      "text": 123
     },
     {
       "name": "percent-encoding",
       "version": "2.3.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/rust-url/",
-      "text": 91
+      "text": 92
     },
     {
       "name": "phf",
       "version": "0.14.0",
       "license": "MIT",
       "url": "https://github.com/rust-phf/rust-phf",
-      "text": 123
+      "text": 124
     },
     {
       "name": "phf_shared",
       "version": "0.14.0",
       "license": "MIT",
       "url": "https://github.com/rust-phf/rust-phf",
-      "text": 123
+      "text": 124
     },
     {
       "name": "pin-project-lite",
       "version": "0.2.19",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/taiki-e/pin-project-lite",
-      "text": 124
+      "text": 125
     },
     {
       "name": "plist",
       "version": "1.10.5",
       "license": "MIT",
       "url": "https://github.com/ebarnard/rust-plist/",
-      "text": 125
+      "text": 126
     },
     {
       "name": "png",
       "version": "0.18.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/image-rs/image-png",
-      "text": 126
+      "text": 127
     },
     {
       "name": "portable-atomic",
       "version": "1.15.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/taiki-e/portable-atomic",
-      "text": 124
+      "text": 125
     },
     {
       "name": "potential_utf",
       "version": "0.1.6",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "powerfmt",
       "version": "0.2.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jhpratt/powerfmt",
-      "text": 127
+      "text": 128
     },
     {
       "name": "ppv-lite86",
       "version": "0.2.21",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/cryptocorrosion/cryptocorrosion",
-      "text": 128
+      "text": 129
     },
     {
       "name": "precomputed-hash",
       "version": "0.1.1",
       "license": "MIT",
       "url": "https://github.com/emilio/precomputed-hash",
-      "text": 129
+      "text": 130
     },
     {
       "name": "proc-macro2",
       "version": "1.0.107",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/proc-macro2",
-      "text": 12
+      "text": 13
     },
     {
       "name": "pulseaudio",
       "version": "0.3.2",
       "license": "MIT",
       "url": "https://github.com/colinmarc/pulseaudio-rs",
-      "text": 130
+      "text": 131
     },
     {
       "name": "quick-xml",
       "version": "0.42.0",
       "license": "MIT",
       "url": "https://github.com/tafia/quick-xml",
-      "text": 131
+      "text": 132
     },
     {
       "name": "quote",
       "version": "1.0.47",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/quote",
-      "text": 12
+      "text": 13
     },
     {
       "name": "r-efi",
       "version": "5.3.0",
       "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
       "url": "https://github.com/r-efi/r-efi",
-      "text": 132
+      "text": 133
     },
     {
       "name": "r-efi",
       "version": "7.2.0",
       "license": "MIT OR Apache-2.0 OR LGPL-2.1-or-later",
       "url": "https://github.com/r-efi/r-efi",
-      "text": 132
+      "text": 133
     },
     {
       "name": "rand",
       "version": "0.8.8",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-random/rand",
-      "text": 133
+      "text": 134
     },
     {
       "name": "rand_chacha",
       "version": "0.3.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-random/rand",
-      "text": 134
+      "text": 135
     },
     {
       "name": "rand_core",
       "version": "0.6.4",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-random/rand",
-      "text": 135
+      "text": 136
     },
     {
       "name": "raw-window-handle",
       "version": "0.6.2",
       "license": "MIT OR Apache-2.0 OR Zlib",
       "url": "https://github.com/rust-windowing/raw-window-handle",
-      "text": 136
+      "text": 137
     },
     {
       "name": "rcgen",
       "version": "0.13.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rustls/rcgen",
-      "text": 137
+      "text": 138
     },
     {
       "name": "react",
       "version": "19.3.1",
       "license": "MIT",
       "url": "https://github.com/react/react",
-      "text": 138
+      "text": 139
     },
     {
       "name": "react-dom",
       "version": "19.3.1",
       "license": "MIT",
       "url": "https://github.com/react/react",
-      "text": 138
+      "text": 139
     },
     {
       "name": "redox_syscall",
       "version": "0.5.18",
       "license": "MIT",
       "url": "https://gitlab.redox-os.org/redox-os/syscall",
-      "text": 139
+      "text": 140
     },
     {
       "name": "redox_users",
       "version": "0.5.3",
       "license": "MIT",
       "url": "https://gitlab.redox-os.org/redox-os/users",
-      "text": 140
+      "text": 141
     },
     {
       "name": "regex",
       "version": "1.13.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/regex",
-      "text": 25
+      "text": 26
     },
     {
       "name": "regex-automata",
       "version": "0.4.19",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/regex",
-      "text": 25
+      "text": 26
     },
     {
       "name": "regex-syntax",
       "version": "0.8.12",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/regex",
-      "text": 25
+      "text": 26
     },
     {
       "name": "reqwest",
       "version": "0.13.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/seanmonstar/reqwest",
-      "text": 141
+      "text": 142
     },
     {
       "name": "rfd",
       "version": "0.18.0",
       "license": "MIT",
       "url": "https://github.com/PolyMeilex/rfd",
-      "text": 142
+      "text": 143
     },
     {
       "name": "ring",
       "version": "0.17.14",
       "license": "Apache-2.0 AND ISC",
       "url": "https://github.com/briansmith/ring",
-      "text": 143
+      "text": 144
     },
     {
       "name": "rustc-hash",
       "version": "2.1.5",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/rust-lang/rustc-hash",
-      "text": 12
+      "text": 13
     },
     {
       "name": "rustls",
       "version": "0.23.49",
       "license": "Apache-2.0 OR ISC OR MIT",
       "url": "https://github.com/rustls/rustls",
-      "text": 144
+      "text": 145
     },
     {
       "name": "rustls-native-certs",
       "version": "0.7.3",
       "license": "Apache-2.0 OR ISC OR MIT",
       "url": "https://github.com/rustls/rustls-native-certs",
-      "text": 145
+      "text": 146
     },
     {
       "name": "rustls-pemfile",
       "version": "2.2.0",
       "license": "Apache-2.0 OR ISC OR MIT",
       "url": "https://github.com/rustls/pemfile",
-      "text": 146
+      "text": 147
     },
     {
       "name": "rustls-pki-types",
       "version": "1.16.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rustls/pki-types",
-      "text": 147
+      "text": 148
     },
     {
       "name": "rustls-webpki",
       "version": "0.103.17",
       "license": "ISC",
       "url": "https://github.com/rustls/webpki",
-      "text": 148
+      "text": 149
     },
     {
       "name": "ryu",
       "version": "1.0.23",
       "license": "Apache-2.0 OR BSL-1.0",
       "url": "https://github.com/dtolnay/ryu",
-      "text": 149
+      "text": 150
     },
     {
       "name": "same-file",
       "version": "1.0.6",
       "license": "Unlicense/MIT",
       "url": "https://github.com/BurntSushi/same-file",
-      "text": 150
+      "text": 151
     },
     {
       "name": "schannel",
       "version": "0.1.31",
       "license": "MIT",
       "url": "https://github.com/steffengy/schannel-rs",
-      "text": 151
+      "text": 152
     },
     {
       "name": "scheduler",
       "version": "0.28.0",
       "license": "MIT",
       "url": "https://github.com/react/react",
-      "text": 138
+      "text": 139
     },
     {
       "name": "schemars",
       "version": "0.8.22",
       "license": "MIT",
       "url": "https://github.com/GREsau/schemars",
-      "text": 152
+      "text": 153
     },
     {
       "name": "scopeguard",
       "version": "1.2.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/bluss/scopeguard",
-      "text": 153
+      "text": 154
     },
     {
       "name": "security-framework",
       "version": "2.11.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/kornelski/rust-security-framework",
-      "text": 154
+      "text": 155
     },
     {
       "name": "security-framework-sys",
       "version": "2.17.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/kornelski/rust-security-framework",
-      "text": 154
+      "text": 155
     },
     {
       "name": "selectors",
       "version": "0.41.0",
       "license": "MPL-2.0",
       "url": "https://github.com/servo/stylo",
-      "text": 18
+      "text": 19
     },
     {
       "name": "semver",
       "version": "1.0.28",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/semver",
-      "text": 12
+      "text": 13
     },
     {
       "name": "serde",
       "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/serde",
-      "text": 12
+      "text": 13
     },
     {
       "name": "serde_core",
       "version": "1.0.230",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/serde",
-      "text": 12
+      "text": 13
     },
     {
       "name": "serde_json",
       "version": "1.0.157",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/serde-rs/json",
-      "text": 12
+      "text": 13
     },
     {
       "name": "serde_path_to_error",
       "version": "0.1.20",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/path-to-error",
-      "text": 12
+      "text": 13
     },
     {
       "name": "serde_spanned",
       "version": "1.1.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/toml-rs/toml",
-      "text": 155
+      "text": 156
     },
     {
       "name": "serde_urlencoded",
       "version": "0.7.1",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/nox/serde_urlencoded",
-      "text": 156
+      "text": 157
     },
     {
       "name": "serde_with",
       "version": "3.25.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jonasbb/serde_with/",
-      "text": 41
+      "text": 42
     },
     {
       "name": "serde-untagged",
       "version": "0.1.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/serde-untagged",
-      "text": 12
+      "text": 13
     },
     {
       "name": "serialize-to-javascript",
       "version": "0.1.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/chippers/serialize-to-javascript",
-      "text": 157
+      "text": 158
     },
     {
       "name": "servo_arc",
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/stylo",
-      "text": 15
+      "text": 16
     },
     {
       "name": "sha1",
       "version": "0.10.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/hashes",
-      "text": 158
+      "text": 159
     },
     {
       "name": "sha2",
       "version": "0.10.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/hashes",
-      "text": 158
+      "text": 159
     },
     {
       "name": "sha2",
       "version": "0.11.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/RustCrypto/hashes",
-      "text": 159
+      "text": 160
     },
     {
       "name": "signal-hook-registry",
       "version": "1.4.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/vorner/signal-hook",
-      "text": 160
+      "text": 161
     },
     {
       "name": "simd_cesu8",
       "version": "1.2.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/seancroach/simd_cesu8",
-      "text": 15
+      "text": 16
     },
     {
       "name": "simd-adler32",
       "version": "0.3.10",
       "license": "MIT",
       "url": "https://github.com/mcountryman/simd-adler32",
-      "text": 161
+      "text": 162
     },
     {
       "name": "simdutf8",
       "version": "0.1.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rusticstuff/simdutf8",
-      "text": 162
+      "text": 163
     },
     {
       "name": "siphasher",
       "version": "1.0.5",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/jedisct1/rust-siphash",
-      "text": 163
+      "text": 164
     },
     {
       "name": "slab",
       "version": "0.4.12",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/slab",
-      "text": 164
+      "text": 165
     },
     {
       "name": "smallvec",
       "version": "1.16.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/smallvec/smallvec",
-      "text": 165
+      "text": 166
     },
     {
       "name": "socket2",
       "version": "0.6.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rust-lang/socket2",
-      "text": 36
+      "text": 37
     },
     {
       "name": "soup3",
       "version": "0.9.0",
       "license": "MIT",
       "url": "https://gitlab.gnome.org/World/Rust/soup3-rs",
-      "text": 97
+      "text": 98
     },
     {
       "name": "soup3-sys",
       "version": "0.9.0",
       "license": "MIT",
       "url": "https://gitlab.gnome.org/World/Rust/soup3-rs",
-      "text": 97
+      "text": 98
     },
     {
       "name": "stable_deref_trait",
       "version": "1.2.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/storyyeller/stable_deref_trait",
-      "text": 166
+      "text": 167
     },
     {
       "name": "string_cache",
       "version": "0.11.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/string-cache",
-      "text": 40
+      "text": 41
     },
     {
       "name": "subtle",
       "version": "2.6.1",
       "license": "BSD-3-Clause",
       "url": "https://github.com/dalek-cryptography/subtle",
-      "text": 167
+      "text": 168
     },
     {
       "name": "swift-rs",
       "version": "1.0.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/Brendonovich/swift-rs",
-      "text": 168
+      "text": 169
     },
     {
       "name": "sync_wrapper",
       "version": "1.0.3",
       "license": "Apache-2.0",
       "url": "https://github.com/Actyx/sync_wrapper",
-      "text": 169
+      "text": 170
     },
     {
       "name": "tao",
       "version": "0.38.0",
       "license": "Apache-2.0",
       "url": "https://github.com/tauri-apps/tao",
-      "text": 170
+      "text": 171
     },
     {
       "name": "tauri",
       "version": "2.13.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/tauri",
-      "text": 171
+      "text": 172
     },
     {
       "name": "tauri-plugin-dialog",
       "version": "2.9.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/plugins-workspace",
-      "text": 172
+      "text": 173
     },
     {
       "name": "tauri-plugin-fs",
       "version": "2.8.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/plugins-workspace",
-      "text": 172
+      "text": 173
     },
     {
       "name": "tauri-runtime",
       "version": "2.13.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/tauri",
-      "text": 171
+      "text": 172
     },
     {
       "name": "tauri-runtime-wry",
       "version": "2.14.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/tauri",
-      "text": 171
+      "text": 172
     },
     {
       "name": "tauri-utils",
       "version": "2.11.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/tauri",
-      "text": 171
+      "text": 172
     },
     {
       "name": "tendril",
       "version": "0.5.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/html5ever",
-      "text": 173
+      "text": 174
     },
     {
       "name": "thiserror",
       "version": "1.0.69",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/thiserror",
-      "text": 12
+      "text": 13
     },
     {
       "name": "thiserror",
       "version": "2.0.21",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/thiserror",
-      "text": 12
+      "text": 13
     },
     {
       "name": "time",
       "version": "0.3.55",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/time-rs/time",
-      "text": 174
+      "text": 175
     },
     {
       "name": "time-core",
       "version": "0.1.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/time-rs/time",
-      "text": 174
+      "text": 175
     },
     {
       "name": "tinystr",
       "version": "0.8.5",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "tokio",
       "version": "1.54.2",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/tokio",
-      "text": 175
+      "text": 176
     },
     {
       "name": "tokio-rustls",
       "version": "0.26.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/rustls/tokio-rustls",
-      "text": 176
+      "text": 177
     },
     {
       "name": "tokio-tungstenite",
       "version": "0.24.0",
       "license": "MIT",
       "url": "https://github.com/snapview/tokio-tungstenite",
-      "text": 177
+      "text": 178
     },
     {
       "name": "tokio-util",
       "version": "0.7.20",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/tokio",
-      "text": 175
+      "text": 176
     },
     {
       "name": "toml",
       "version": "1.2.3+spec-1.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/toml-rs/toml",
-      "text": 155
+      "text": 156
     },
     {
       "name": "toml_datetime",
       "version": "1.1.3+spec-1.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/toml-rs/toml",
-      "text": 155
+      "text": 156
     },
     {
       "name": "toml_parser",
       "version": "1.1.7+spec-1.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/toml-rs/toml",
-      "text": 155
+      "text": 156
     },
     {
       "name": "toml_writer",
       "version": "1.2.0+spec-1.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/toml-rs/toml",
-      "text": 155
+      "text": 156
     },
     {
       "name": "tower",
       "version": "0.5.3",
       "license": "MIT",
       "url": "https://github.com/tower-rs/tower",
-      "text": 178
+      "text": 179
     },
     {
       "name": "tower-http",
       "version": "0.6.11",
       "license": "MIT",
       "url": "https://github.com/tower-rs/tower-http",
-      "text": 179
+      "text": 180
     },
     {
       "name": "tower-layer",
       "version": "0.3.3",
       "license": "MIT",
       "url": "https://github.com/tower-rs/tower",
-      "text": 178
+      "text": 179
     },
     {
       "name": "tower-service",
       "version": "0.3.3",
       "license": "MIT",
       "url": "https://github.com/tower-rs/tower",
-      "text": 178
+      "text": 179
     },
     {
       "name": "tracing",
       "version": "0.1.45",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/tracing",
-      "text": 180
+      "text": 181
     },
     {
       "name": "tracing-core",
       "version": "0.1.37",
       "license": "MIT",
       "url": "https://github.com/tokio-rs/tracing",
-      "text": 180
+      "text": 181
     },
     {
       "name": "tray-icon",
       "version": "0.27.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/tauri-apps/tray-icon",
-      "text": 181
+      "text": 182
     },
     {
       "name": "try-lock",
       "version": "0.2.5",
       "license": "MIT",
       "url": "https://github.com/seanmonstar/try-lock",
-      "text": 182
+      "text": 183
     },
     {
       "name": "tungstenite",
       "version": "0.24.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/snapview/tungstenite-rs",
-      "text": 183
+      "text": 184
     },
     {
       "name": "typeid",
       "version": "1.0.3",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/dtolnay/typeid",
-      "text": 12
+      "text": 13
     },
     {
       "name": "typenum",
       "version": "1.20.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/paholg/typenum",
-      "text": 184
+      "text": 185
     },
     {
       "name": "unicode-ident",
       "version": "1.0.27",
       "license": "(MIT OR Apache-2.0) AND Unicode-3.0",
       "url": "https://github.com/dtolnay/unicode-ident",
-      "text": 185
+      "text": 186
     },
     {
       "name": "unicode-segmentation",
       "version": "1.14.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/unicode-rs/unicode-segmentation",
-      "text": 81
+      "text": 82
     },
     {
       "name": "untrusted",
       "version": "0.9.0",
       "license": "ISC",
       "url": "https://github.com/briansmith/untrusted",
-      "text": 186
+      "text": 187
     },
     {
       "name": "ureq",
       "version": "2.12.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/algesten/ureq",
-      "text": 187
+      "text": 188
     },
     {
       "name": "url",
       "version": "2.5.9",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/rust-url",
-      "text": 91
+      "text": 92
     },
     {
       "name": "urlpattern",
       "version": "0.6.0",
       "license": "MIT",
       "url": "https://github.com/denoland/rust-urlpattern",
-      "text": 188
+      "text": 189
     },
     {
       "name": "utf_types",
       "version": "1.0.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/hsivonen/utf_types",
-      "text": 189
+      "text": 190
     },
     {
       "name": "utf-8",
       "version": "0.7.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/SimonSapin/rust-utf8",
-      "text": 12
+      "text": 13
     },
     {
       "name": "utf8_iter",
       "version": "1.1.0",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/hsivonen/utf8_iter",
-      "text": 189
+      "text": 190
     },
     {
       "name": "uuid",
       "version": "1.29.3",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/uuid-rs/uuid",
-      "text": 190
+      "text": 191
     },
     {
       "name": "walkdir",
       "version": "2.5.1",
       "license": "Unlicense/MIT",
       "url": "https://github.com/BurntSushi/walkdir",
-      "text": 7
+      "text": 8
     },
     {
       "name": "want",
       "version": "0.3.2",
       "license": "MIT",
       "url": "https://github.com/seanmonstar/want",
-      "text": 191
+      "text": 192
     },
     {
       "name": "wasi",
       "version": "0.11.1+wasi-snapshot-preview1",
       "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
       "url": "https://github.com/bytecodealliance/wasi",
-      "text": 192
+      "text": 193
     },
     {
       "name": "wasip2",
       "version": "1.0.4+wasi-0.2.12",
       "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
       "url": "https://github.com/bytecodealliance/wasi-rs",
-      "text": 192
+      "text": 193
     },
     {
       "name": "wasm-bindgen",
       "version": "0.2.130",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/wasm-bindgen/wasm-bindgen",
-      "text": 36
+      "text": 37
     },
     {
       "name": "wasm-bindgen-futures",
       "version": "0.4.80",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/futures",
-      "text": 36
+      "text": 37
     },
     {
       "name": "wasm-bindgen-shared",
       "version": "0.2.130",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared",
-      "text": 36
+      "text": 37
     },
     {
       "name": "wasm-streams",
       "version": "0.5.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/MattiasBuelens/wasm-streams/",
-      "text": 12
+      "text": 13
     },
     {
       "name": "web_atoms",
       "version": "0.3.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/servo/html5ever",
-      "text": 82
+      "text": 83
     },
     {
       "name": "web-sys",
       "version": "0.3.107",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/web-sys",
-      "text": 36
+      "text": 37
     },
     {
       "name": "web-time",
       "version": "1.1.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/daxpedda/web-time",
-      "text": 193
+      "text": 194
     },
     {
       "name": "webkit2gtk",
       "version": "3.1.0",
       "license": "MIT",
       "url": "https://github.com/tauri-apps/webkit2gtk-rs",
-      "text": 194
+      "text": 195
     },
     {
       "name": "webkit2gtk-sys",
       "version": "3.1.0",
       "license": "MIT",
       "url": "https://github.com/tauri-apps/webkit2gtk-rs",
-      "text": 195
+      "text": 196
     },
     {
       "name": "webpki-roots",
       "version": "0.26.11",
       "license": "CDLA-Permissive-2.0",
       "url": "https://github.com/rustls/webpki-roots",
-      "text": 196
+      "text": 197
     },
     {
       "name": "webpki-roots",
       "version": "1.0.12",
       "license": "CDLA-Permissive-2.0",
       "url": "https://github.com/rustls/webpki-roots",
-      "text": 196
+      "text": 197
     },
     {
       "name": "webview2-com",
       "version": "0.39.1",
       "license": "MIT",
       "url": "https://github.com/wravery/webview2-rs",
-      "text": 197
+      "text": 198
     },
     {
       "name": "webview2-com-sys",
       "version": "0.39.1",
       "license": "MIT",
       "url": "https://github.com/wravery/webview2-rs",
-      "text": 197
+      "text": 198
     },
     {
       "name": "winapi",
       "version": "0.3.9",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/retep998/winapi-rs",
-      "text": 198
+      "text": 199
     },
     {
       "name": "winapi-i686-pc-windows-gnu",
       "version": "0.4.0",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/retep998/winapi-rs",
-      "text": 199
+      "text": 200
     },
     {
       "name": "winapi-util",
       "version": "0.1.11",
       "license": "Unlicense OR MIT",
       "url": "https://github.com/BurntSushi/winapi-util",
-      "text": 150
+      "text": 151
     },
     {
       "name": "winapi-x86_64-pc-windows-gnu",
       "version": "0.4.0",
       "license": "MIT/Apache-2.0",
       "url": "https://github.com/retep998/winapi-rs",
-      "text": 199
+      "text": 200
     },
     {
       "name": "window-vibrancy",
       "version": "0.8.1",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/tauri-plugin-vibrancy",
-      "text": 200
+      "text": 201
     },
     {
       "name": "windows",
       "version": "0.62.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_aarch64_gnullvm",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_aarch64_gnullvm",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_aarch64_msvc",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_aarch64_msvc",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_i686_gnu",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_i686_gnu",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_i686_gnullvm",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_i686_msvc",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_i686_msvc",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_x86_64_gnu",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_x86_64_gnu",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_x86_64_gnullvm",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_x86_64_gnullvm",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_x86_64_msvc",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows_x86_64_msvc",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-collections",
       "version": "0.3.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-core",
       "version": "0.62.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-future",
       "version": "0.3.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-link",
       "version": "0.100.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-link",
       "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-link",
       "version": "0.2.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-numerics",
       "version": "0.3.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-result",
       "version": "0.4.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-strings",
       "version": "0.5.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-sys",
       "version": "0.101.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-sys",
       "version": "0.45.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-sys",
       "version": "0.52.0",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-sys",
       "version": "0.61.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-targets",
       "version": "0.42.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-targets",
       "version": "0.52.6",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-threading",
       "version": "0.2.1",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "windows-version",
       "version": "0.1.7",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/microsoft/windows-rs",
-      "text": 201
+      "text": 202
     },
     {
       "name": "winnow",
       "version": "1.0.5",
       "license": "MIT",
       "url": "https://github.com/winnow-rs/winnow",
-      "text": 202
+      "text": 203
     },
     {
       "name": "wit-bindgen",
       "version": "0.57.1",
       "license": "Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT",
       "url": "https://github.com/bytecodealliance/wit-bindgen",
-      "text": 192
+      "text": 193
     },
     {
       "name": "writeable",
       "version": "0.6.4",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "wry",
       "version": "0.58.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/tauri-apps/wry",
-      "text": 203
+      "text": 204
     },
     {
       "name": "x11",
       "version": "2.21.0",
       "license": "MIT",
       "url": "https://github.com/AltF02/x11-rs.git",
-      "text": 32
+      "text": 33
     },
     {
       "name": "x11-dl",
       "version": "2.21.0",
       "license": "MIT",
       "url": "https://github.com/AltF02/x11-rs.git",
-      "text": 32
+      "text": 33
     },
     {
       "name": "yasna",
       "version": "0.5.2",
       "license": "MIT OR Apache-2.0",
       "url": "https://github.com/qnighy/yasna.rs",
-      "text": 204
+      "text": 205
     },
     {
       "name": "yoke",
       "version": "0.8.4",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "zerocopy",
       "version": "0.8.66",
       "license": "BSD-2-Clause OR Apache-2.0 OR MIT",
       "url": "https://github.com/google/zerocopy",
-      "text": 205
+      "text": 206
     },
     {
       "name": "zerofrom",
       "version": "0.1.8",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "zeroize",
       "version": "1.9.2",
       "license": "Apache-2.0 OR MIT",
       "url": "https://github.com/RustCrypto/utils",
-      "text": 206
+      "text": 207
     },
     {
       "name": "zerotrie",
       "version": "0.2.5",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "zerovec",
       "version": "0.11.9",
       "license": "Unicode-3.0",
       "url": "https://github.com/unicode-org/icu4x",
-      "text": 90
+      "text": 91
     },
     {
       "name": "zip",
       "version": "2.6.1",
       "license": "MIT",
       "url": "https://github.com/zip-rs/zip2.git",
-      "text": 207
+      "text": 208
     },
     {
       "name": "zlib-rs",
       "version": "0.6.10",
       "license": "Zlib",
       "url": "https://github.com/trifectatechfoundation/zlib-rs",
-      "text": 208
+      "text": 209
     },
     {
       "name": "zmij",
       "version": "1.0.23",
       "license": "MIT",
       "url": "https://github.com/dtolnay/zmij",
-      "text": 32
+      "text": 33
     },
     {
       "name": "zopfli",
       "version": "0.8.4",
       "license": "Apache-2.0",
       "url": "https://github.com/zopfli-rs/zopfli",
-      "text": 209
+      "text": 210
     }
   ],
   "texts": [
+    "MIT License\n\nCopyright (c) 2026 AstraF0 contributors\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.",
     "==============================================================================\nThe LLVM Project is under the Apache License v2.0 with LLVM Exceptions:\n==============================================================================\n\n                                 Apache License\n                           Version 2.0, January 2004\n                        http://www.apache.org/licenses/\n\n    TERMS AND CONDITIONS FOR USE, REPRODUCTION, AND DISTRIBUTION\n\n    1. Definitions.\n\n      \"License\" shall mean the terms and conditions for use, reproduction,\n      and distribution as defined by Sections 1 through 9 of this document.\n\n      \"Licensor\" shall mean the copyright owner or entity authorized by\n      the copyright owner that is granting the License.\n\n      \"Legal Entity\" shall mean the union of the acting entity and all\n      other entities that control, are controlled by, or are under common\n      control with that entity. For the purposes of this definition,\n      \"control\" means (i) the power, direct or indirect, to cause the\n      direction or management of such entity, whether by contract or\n      otherwise, or (ii) ownership of fifty percent (50%) or more of the\n      outstanding shares, or (iii) beneficial ownership of such entity.\n\n      \"You\" (or \"Your\") shall mean an individual or Legal Entity\n      exercising permissions granted by this License.\n\n      \"Source\" form shall mean the preferred form for making modifications,\n      including but not limited to software source code, documentation\n      source, and configuration files.\n\n      \"Object\" form shall mean any form resulting from mechanical\n      transformation or translation of a Source form, including but\n      not limited to compiled object code, generated documentation,\n      and conversions to other media types.\n\n      \"Work\" shall mean the work of authorship, whether in Source or\n      Object form, made available under the License, as indicated by a\n      copyright notice that is included in or attached to the work\n      (an example is provided in the Appendix below).\n\n      \"Derivative Works\" shall mean any work, whether in Source or Object\n      form, that is based on (or derived from) the Work and for which the\n      editorial revisions, annotations, elaborations, or other modifications\n      represent, as a whole, an original work of authorship. For the purposes\n      of this License, Derivative Works shall not include works that remain\n      separable from, or merely link (or bind by name) to the interfaces of,\n      the Work and Derivative Works thereof.\n\n      \"Contribution\" shall mean any work of authorship, including\n      the original version of the Work and any modifications or additions\n      to that Work or Derivative Works thereof, that is intentionally\n      submitted to Licensor for inclusion in the Work by the copyright owner\n      or by an individual or Legal Entity authorized to submit on behalf of\n      the copyright owner. For the purposes of this definition, \"submitted\"\n      means any form of electronic, verbal, or written communication sent\n      to the Licensor or its representatives, including but not limited to\n      communication on electronic mailing lists, source code control systems,\n      and issue tracking systems that are managed by, or on behalf of, the\n      Licensor for the purpose of discussing and improving the Work, but\n      excluding communication that is conspicuously marked or otherwise\n      designated in writing by the copyright owner as \"Not a Contribution.\"\n\n      \"Contributor\" shall mean Licensor and any individual or Legal Entity\n      on behalf of whom a Contribution has been received by Licensor and\n      subsequently incorporated within the Work.\n\n    2. Grant of Copyright License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      copyright license to reproduce, prepare Derivative Works of,\n      publicly display, publicly perform, sublicense, and distribute the\n      Work and such Derivative Works in Source or Object form.\n\n    3. Grant of Patent License. Subject to the terms and conditions of\n      this License, each Contributor hereby grants to You a perpetual,\n      worldwide, non-exclusive, no-charge, royalty-free, irrevocable\n      (except as stated in this section) patent license to make, have made,\n      use, offer to sell, sell, import, and otherwise transfer the Work,\n      where such license applies only to those patent claims licensable\n      by such Contributor that are necessarily infringed by their\n      Contribution(s) alone or by combination of their Contribution(s)\n      with the Work to which such Contribution(s) was submitted. If You\n      institute patent litigation against any entity (including a\n      cross-claim or counterclaim in a lawsuit) alleging that the Work\n      or a Contribution incorporated within the Work constitutes direct\n      or contributory patent infringement, then any patent licenses\n      granted to You under this License for that Work shall terminate\n      as of the date such litigation is filed.\n\n    4. Redistribution. You may reproduce and distribute copies of the\n      Work or Derivative Works thereof in any medium, with or without\n      modifications, and in Source or Object form, provided that You\n      meet the following conditions:\n\n      (a) You must give any other recipients of the Work or\n          Derivative Works a copy of this License; and\n\n      (b) You must cause any modified files to carry prominent notices\n          stating that You changed the files; and\n\n      (c) You must retain, in the Source form of any Derivative Works\n          that You distribute, all copyright, patent, trademark, and\n          attribution notices from the Source form of the Work,\n          excluding those notices that do not pertain to any part of\n          the Derivative Works; and\n\n      (d) If the Work includes a \"NOTICE\" text file as part of its\n          distribution, then any Derivative Works that You distribute must\n          include a readable copy of the attribution notices contained\n          within such NOTICE file, excluding those notices that do not\n          pertain to any part of the Derivative Works, in at least one\n          of the following places: within a NOTICE text file distributed\n          as part of the Derivative Works; within the Source form or\n          documentation, if provided along with the Derivative Works; or,\n          within a display generated by the Derivative Works, if and\n          wherever such third-party notices normally appear. The contents\n          of the NOTICE file are for informational purposes only and\n          do not modify the License. You may add Your own attribution\n          notices within Derivative Works that You distribute, alongside\n          or as an addendum to the NOTICE text from the Work, provided\n          that such additional attribution notices cannot be construed\n          as modifying the License.\n\n      You may add Your own copyright statement to Your modifications and\n      may provide additional or different license terms and conditions\n      for use, reproduction, or distribution of Your modifications, or\n      for any such Derivative Works as a whole, provided Your use,\n      reproduction, and distribution of the Work otherwise complies with\n      the conditions stated in this License.\n\n    5. Submission of Contributions. Unless You explicitly state otherwise,\n      any Contribution intentionally submitted for inclusion in the Work\n      by You to the Licensor shall be under the terms and conditions of\n      this License, without any additional terms or conditions.\n      Notwithstanding the above, nothing herein shall supersede or modify\n      the terms of any separate license agreement you may have executed\n      with Licensor regarding such Contributions.\n\n    6. Trademarks. This License does not grant permission to use the trade\n      names, trademarks, service marks, or product names of the Licensor,\n      except as required for reasonable and customary use in describing the\n      origin of the Work and reproducing the content of the NOTICE file.\n\n    7. Disclaimer of Warranty. Unless required by applicable law or\n      agreed to in writing, Licensor provides the Work (and each\n      Contributor provides its Contributions) on an \"AS IS\" BASIS,\n      WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or\n      implied, including, without limitation, any warranties or conditions\n      of TITLE, NON-INFRINGEMENT, MERCHANTABILITY, or FITNESS FOR A\n      PARTICULAR PURPOSE. You are solely responsible for determining the\n      appropriateness of using or redistributing the Work and assume any\n      risks associated with Your exercise of permissions under this License.\n\n    8. Limitation of Liability. In no event and under no legal theory,\n      whether in tort (including negligence), contract, or otherwise,\n      unless required by applicable law (such as deliberate and grossly\n      negligent acts) or agreed to in writing, shall any Contributor be\n      liable to You for damages, including any direct, indirect, special,\n      incidental, or consequential damages of any character arising as a\n      result of this License or out of the use or inability to use the\n      Work (including but not limited to damages for loss of goodwill,\n      work stoppage, computer failure or malfunction, or any and all\n      other commercial damages or losses), even if such Contributor\n      has been advised of the possibility of such damages.\n\n    9. Accepting Warranty or Additional Liability. While redistributing\n      the Work or Derivative Works thereof, You may choose to offer,\n      and charge a fee for, acceptance of support, warranty, indemnity,\n      or other liability obligations and/or rights consistent with this\n      License. However, in accepting such obligations, You may act only\n      on Your own behalf and on Your sole responsibility, not on behalf\n      of any other Contributor, and only if You agree to indemnify,\n      defend, and hold each Contributor harmless for any liability\n      incurred by, or claims asserted against, such Contributor by reason\n      of your accepting any such warranty or additional liability.\n\n    END OF TERMS AND CONDITIONS\n\n    APPENDIX: How to apply the Apache License to your work.\n\n      To apply the Apache License to your work, attach the following\n      boilerplate notice, with the fields enclosed by brackets \"[]\"\n      replaced with your own identifying information. (Don't include\n      the brackets!)  The text should be enclosed in the appropriate\n      comment syntax for the file format. We also recommend that a\n      file or class name and description of purpose be included on the\n      same \"printed page\" as the copyright notice for easier\n      identification within third-party archives.\n\n    Copyright [yyyy] [name of copyright owner]\n\n    Licensed under the Apache License, Version 2.0 (the \"License\");\n    you may not use this file except in compliance with the License.\n    You may obtain a copy of the License at\n\n       http://www.apache.org/licenses/LICENSE-2.0\n\n    Unless required by applicable law or agreed to in writing, software\n    distributed under the License is distributed on an \"AS IS\" BASIS,\n    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.\n    See the License for the specific language governing permissions and\n    limitations under the License.\n\n\n---- LLVM Exceptions to the Apache 2.0 License ----\n\nAs an exception, if, as a result of your compiling your source code, portions\nof this Software are embedded into an Object form of such source code, you\nmay redistribute such embedded portions in such Object form without complying\nwith the conditions of Sections 4(a), 4(b) and 4(d) of the License.\n\nIn addition, if you combine or link compiled forms of this Software with\nsoftware that is licensed under the GPLv2 (\"Combined Software\") and if a\ncourt of competent jurisdiction determines that the patent provision (Section\n3), the indemnity provision (Section 9) or other Section of the License\nconflicts with the conditions of the GPLv2, you may retroactively and\nprospectively choose to deem waived or otherwise exclude such Section(s) of\nthe License, but only in their entirety and only with respect to the Combined\nSoftware.\n\n==============================================================================\nSoftware from third parties included in the LLVM Project:\n==============================================================================\nThe LLVM Project contains third party software which is under different license\nterms. All such code will be identified clearly using at least one of two\nmechanisms:\n1) It will be in a separate directory tree with its own `LICENSE.txt` or\n   `LICENSE` file at the top containing the specific license and restrictions\n   which apply to that software, or\n2) It will contain specific license and restriction terms at the top of every\n   file.\n\n==============================================================================\nLegacy LLVM License (https://llvm.org/docs/DeveloperPolicy.html#legacy):\n==============================================================================\nUniversity of Illinois/NCSA\nOpen Source License\n\nCopyright (c) 2003-2019 University of Illinois at Urbana-Champaign.\nAll rights reserved.\n\nDeveloped by:\n\n    LLVM Team\n\n    University of Illinois at Urbana-Champaign\n\n    http://llvm.org\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of\nthis software and associated documentation files (the \"Software\"), to deal with\nthe Software without restriction, including without limitation the rights to\nuse, copy, modify, merge, publish, distribute, sublicense, and/or sell copies\nof the Software, and to permit persons to whom the Software is furnished to do\nso, subject to the following conditions:\n\n    * Redistributions of source code must retain the above copyright notice,\n      this list of conditions and the following disclaimers.\n\n    * Redistributions in binary form must reproduce the above copyright notice,\n      this list of conditions and the following disclaimers in the\n      documentation and/or other materials provided with the distribution.\n\n    * Neither the names of the LLVM Team, University of Illinois at\n      Urbana-Champaign, nor the names of its contributors may be used to\n      endorse or promote products derived from this Software without specific\n      prior written permission.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS\nFOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE\nCONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE\nSOFTWARE.",
     "MinGW-w64 runtime licensing\n***************************\n\nThis program or library was built using MinGW-w64 and statically\nlinked against the MinGW-w64 runtime. Some parts of the runtime\nare under licenses which require that the copyright and license\nnotices are included when distributing the code in binary form.\nThese notices are listed below.\n\n\n========================\nOverall copyright notice\n========================\n\nCopyright (c) 2009, 2010, 2011, 2012, 2013 by the mingw-w64 project\n\nThis license has been certified as open source. It has also been designated\nas GPL compatible by the Free Software Foundation (FSF).\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions are met:\n\n   1. Redistributions in source code must retain the accompanying copyright\n      notice, this list of conditions, and the following disclaimer.\n   2. Redistributions in binary form must reproduce the accompanying\n      copyright notice, this list of conditions, and the following disclaimer\n      in the documentation and/or other materials provided with the\n      distribution.\n   3. Names of the copyright holders must not be used to endorse or promote\n      products derived from this software without prior written permission\n      from the copyright holders.\n   4. The right to distribute this software or to use it for any purpose does\n      not give you the right to use Servicemarks (sm) or Trademarks (tm) of\n      the copyright holders.  Use of them is covered by separate agreement\n      with the copyright holders.\n   5. If any files are modified, you must cause the modified files to carry\n      prominent notices stating that you changed the files and the date of\n      any change.\n\nDisclaimer\n\nTHIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS ``AS IS'' AND ANY EXPRESSED\nOR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES\nOF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO\nEVENT SHALL THE COPYRIGHT HOLDERS BE LIABLE FOR ANY DIRECT, INDIRECT,\nINCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\nLIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA,\nOR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF\nLIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING\nNEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE,\nEVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n======================================== \ngetopt, getopt_long, and getop_long_only\n======================================== \n\nCopyright (c) 2002 Todd C. Miller <Todd.Miller@courtesan.com> \n \nPermission to use, copy, modify, and distribute this software for any \npurpose with or without fee is hereby granted, provided that the above \ncopyright notice and this permission notice appear in all copies. \n \t \nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\nSponsored in part by the Defense Advanced Research Projects\nAgency (DARPA) and Air Force Research Laboratory, Air Force\nMateriel Command, USAF, under agreement number F39502-99-1-0512.\n\n        *       *       *       *       *       *       * \n\nCopyright (c) 2000 The NetBSD Foundation, Inc.\nAll rights reserved.\n\nThis code is derived from software contributed to The NetBSD Foundation\nby Dieter Baron and Thomas Klausner.\n\nRedistribution and use in source and binary forms, with or without\nmodification, are permitted provided that the following conditions\nare met:\n 1. Redistributions of source code must retain the above copyright\n    notice, this list of conditions and the following disclaimer.\n 2. Redistributions in binary form must reproduce the above copyright\n    notice, this list of conditions and the following disclaimer in the\n    documentation and/or other materials provided with the distribution.\n\nTHIS SOFTWARE IS PROVIDED BY THE NETBSD FOUNDATION, INC. AND CONTRIBUTORS\n``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED\nTO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR\nPURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION OR CONTRIBUTORS\nBE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR\nCONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF\nSUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\nINTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN\nCONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)\nARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\nPOSSIBILITY OF SUCH DAMAGE.\n\n\n===============================================================\ngdtoa: Converting between IEEE floating point numbers and ASCII\n===============================================================\n\nThe author of this software is David M. Gay.\n\nCopyright (C) 1997, 1998, 1999, 2000, 2001 by Lucent Technologies\nAll Rights Reserved\n\nPermission to use, copy, modify, and distribute this software and\nits documentation for any purpose and without fee is hereby\ngranted, provided that the above copyright notice appear in all\ncopies and that both that the copyright notice and this\npermission notice and warranty disclaimer appear in supporting\ndocumentation, and that the name of Lucent or any of its entities\nnot be used in advertising or publicity pertaining to\ndistribution of the software without specific, written prior\npermission.\n\nLUCENT DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,\nINCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.\nIN NO EVENT SHALL LUCENT OR ANY OF ITS ENTITIES BE LIABLE FOR ANY\nSPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER\nIN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF\nTHIS SOFTWARE.\n\n        *       *       *       *       *       *       *\n\nThe author of this software is David M. Gay.\n\nCopyright (C) 2005 by David M. Gay\nAll Rights Reserved\n\nPermission to use, copy, modify, and distribute this software and its\ndocumentation for any purpose and without fee is hereby granted,\nprovided that the above copyright notice appear in all copies and that\nboth that the copyright notice and this permission notice and warranty\ndisclaimer appear in supporting documentation, and that the name of\nthe author or any of his current or former employers not be used in\nadvertising or publicity pertaining to distribution of the software\nwithout specific, written prior permission.\n\nTHE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,\nINCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.  IN\nNO EVENT SHALL THE AUTHOR OR ANY OF HIS CURRENT OR FORMER EMPLOYERS BE\nLIABLE FOR ANY SPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY\nDAMAGES WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS,\nWHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS\nSOFTWARE.\n\n        *       *       *       *       *       *       *\n\nThe author of this software is David M. Gay.\n\nCopyright (C) 2004 by David M. Gay.\nAll Rights Reserved\nBased on material in the rest of /netlib/fp/gdota.tar.gz,\nwhich is copyright (C) 1998, 2000 by Lucent Technologies.\n\nPermission to use, copy, modify, and distribute this software and\nits documentation for any purpose and without fee is hereby\ngranted, provided that the above copyright notice appear in all\ncopies and that both that the copyright notice and this\npermission notice and warranty disclaimer appear in supporting\ndocumentation, and that the name of Lucent or any of its entities\nnot be used in advertising or publicity pertaining to\ndistribution of the software without specific, written prior\npermission.\n\nLUCENT DISCLAIMS ALL WARRANTIES WITH REGARD TO THIS SOFTWARE,\nINCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.\nIN NO EVENT SHALL LUCENT OR ANY OF ITS ENTITIES BE LIABLE FOR ANY\nSPECIAL, INDIRECT OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER\nIN AN ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION,\nARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF\nTHIS SOFTWARE.\n\n\n=========================\nParts of the math library\n=========================\n\nCopyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.\n\nDeveloped at SunSoft, a Sun Microsystems, Inc. business.\nPermission to use, copy, modify, and distribute this\nsoftware is freely granted, provided that this notice\nis preserved.\n\n        *       *       *       *       *       *       *\n\nCopyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.\n\nDeveloped at SunPro, a Sun Microsystems, Inc. business.\nPermission to use, copy, modify, and distribute this\nsoftware is freely granted, provided that this notice\nis preserved.\n\n        *       *       *       *       *       *       *\n\nFIXME: Cephes math lib\nCopyright (C) 1984-1998 Stephen L. Moshier\n\nIt sounds vague, but as to be found at\n<http://lists.debian.org/debian-legal/2004/12/msg00295.html>, it gives an\nimpression that the author could be willing to give an explicit\npermission to distribute those files e.g. under a BSD style license. So\nprobably there is no problem here, although it could be good to get a\npermission from the author and then add a license into the Cephes files\nin MinGW runtime. At least on follow-up it is marked that debian sees the\nversion a-like BSD one. As MinGW.org (where those cephes parts are coming\nfrom) distributes them now over 6 years, it should be fine.\n\n=================================================\nSome string, memory and time conversion functions\n=================================================\n\nCopyright © 2005-2020 Rich Felker, et al.\n\nPermission is hereby granted, free of charge, to any person obtaining\na copy of this software and associated documentation files (the\n\"Software\"), to deal in the Software without restriction, including\nwithout limitation the rights to use, copy, modify, merge, publish,\ndistribute, sublicense, and/or sell copies of the Software, and to\npermit persons to whom the Software is furnished to do so, subject to\nthe following conditions:\n\nThe above copyright notice and this permission notice shall be\nincluded in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\nEXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\nMERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.\nIN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY\nCLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT,\nTORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE\nSOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\n===================================\nHeaders and IDLs imported from Wine\n===================================\n\nSome header and IDL files were imported from the Wine project. These files\nare prominent maked in source. Their copyright belongs to contributors and\nthey are distributed under LGPL license.\n\nDisclaimer\n\nThis library is free software; you can redistribute it and/or\nmodify it under the terms of the GNU Lesser General Public\nLicense as published by the Free Software Foundation; either\nversion 2.1 of the License, or (at your option) any later version.\n\nThis library is distributed in the hope that it will be useful,\nbut WITHOUT ANY WARRANTY; without even the implied warranty of\nMERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU\nLesser General Public License for more details.",
     "End User License Agreement\n--------------------------\n\n\nPreface\n-------\n\nThe Software License Agreement in Chapter 1 and the Supplement\nin Chapter 2 contain license terms and conditions that govern\nthe use of NVIDIA software. By accepting this agreement, you\nagree to comply with all the terms and conditions applicable\nto the product(s) included herein.\n\n\nNVIDIA Driver\n\n\nDescription\n\nThis package contains the operating system driver and\nfundamental system software components for NVIDIA GPUs.\n\n\nNVIDIA CUDA Toolkit\n\n\nDescription\n\nThe NVIDIA CUDA Toolkit provides command-line and graphical\ntools for building, debugging and optimizing the performance\nof applications accelerated by NVIDIA GPUs, runtime and math\nlibraries, and documentation including programming guides,\nuser manuals, and API references.\n\n\nDefault Install Location of CUDA Toolkit\n\nWindows platform:\n\n%ProgramFiles%\\NVIDIA GPU Computing Toolkit\\CUDA\\v#.#\n\nLinux platform:\n\n/usr/local/cuda-#.#\n\nMac platform:\n\n/Developer/NVIDIA/CUDA-#.#\n\n\nNVIDIA CUDA Samples\n\n\nDescription\n\nThis package includes over 100+ CUDA examples that demonstrate\nvarious CUDA programming principles, and efficient CUDA\nimplementation of algorithms in specific application domains.\n\n\nDefault Install Location of CUDA Samples\n\nWindows platform:\n\n%ProgramData%\\NVIDIA Corporation\\CUDA Samples\\v#.#\n\nLinux platform:\n\n/usr/local/cuda-#.#/samples\n\nand\n\n$HOME/NVIDIA_CUDA-#.#_Samples\n\nMac platform:\n\n/Developer/NVIDIA/CUDA-#.#/samples\n\n\nNVIDIA Nsight Visual Studio Edition (Windows only)\n\n\nDescription\n\nNVIDIA Nsight Development Platform, Visual Studio Edition is a\ndevelopment environment integrated into Microsoft Visual\nStudio that provides tools for debugging, profiling, analyzing\nand optimizing your GPU computing and graphics applications.\n\n\nDefault Install Location of Nsight Visual Studio Edition\n\nWindows platform:\n\n%ProgramFiles(x86)%\\NVIDIA Corporation\\Nsight Visual Studio Edition #.#\n\n\n1. License Agreement for NVIDIA Software Development Kits\n---------------------------------------------------------\n\n\nRelease Date: July 26, 2018\n---------------------------\n\n\nImportant NoticeRead before downloading, installing,\ncopying or using the licensed software:\n-------------------------------------------------------\n\nThis license agreement, including exhibits attached\n(\"Agreement”) is a legal agreement between you and NVIDIA\nCorporation (\"NVIDIA\") and governs your use of a NVIDIA\nsoftware development kit (“SDK”).\n\nEach SDK has its own set of software and materials, but here\nis a description of the types of items that may be included in\na SDK: source code, header files, APIs, data sets and assets\n(examples include images, textures, models, scenes, videos,\nnative API input/output files), binary software, sample code,\nlibraries, utility programs, programming code and\ndocumentation.\n\nThis Agreement can be accepted only by an adult of legal age\nof majority in the country in which the SDK is used.\n\nIf you are entering into this Agreement on behalf of a company\nor other legal entity, you represent that you have the legal\nauthority to bind the entity to this Agreement, in which case\n“you” will mean the entity you represent.\n\nIf you don’t have the required age or authority to accept\nthis Agreement, or if you don’t accept all the terms and\nconditions of this Agreement, do not download, install or use\nthe SDK.\n\nYou agree to use the SDK only for purposes that are permitted\nby (a) this Agreement, and (b) any applicable law, regulation\nor generally accepted practices or guidelines in the relevant\njurisdictions.\n\n\n1.1. License\n\n\n1.1.1. License Grant\n\nSubject to the terms of this Agreement, NVIDIA hereby grants\nyou a non-exclusive, non-transferable license, without the\nright to sublicense (except as expressly provided in this\nAgreement) to:\n\n  1. Install and use the SDK,\n\n  2. Modify and create derivative works of sample source code\n    delivered in the SDK, and\n\n  3. Distribute those portions of the SDK that are identified\n    in this Agreement as distributable, as incorporated in\n    object code format into a software application that meets\n    the distribution requirements indicated in this Agreement.\n\n\n1.1.2. Distribution Requirements\n\nThese are the distribution requirements for you to exercise\nthe distribution grant:\n\n  1. Your application must have material additional\n    functionality, beyond the included portions of the SDK.\n\n  2. The distributable portions of the SDK shall only be\n    accessed by your application.\n\n  3. The following notice shall be included in modifications\n    and derivative works of sample source code distributed:\n    “This software contains source code provided by NVIDIA\n    Corporation.”\n\n  4. Unless a developer tool is identified in this Agreement\n    as distributable, it is delivered for your internal use\n    only.\n\n  5. The terms under which you distribute your application\n    must be consistent with the terms of this Agreement,\n    including (without limitation) terms relating to the\n    license grant and license restrictions and protection of\n    NVIDIA’s intellectual property rights. Additionally, you\n    agree that you will protect the privacy, security and\n    legal rights of your application users.\n\n  6. You agree to notify NVIDIA in writing of any known or\n    suspected distribution or use of the SDK not in compliance\n    with the requirements of this Agreement, and to enforce\n    the terms of your agreements with respect to distributed\n    SDK.\n\n\n1.1.3. Authorized Users\n\nYou may allow employees and contractors of your entity or of\nyour subsidiary(ies) to access and use the SDK from your\nsecure network to perform work on your behalf.\n\nIf you are an academic institution you may allow users\nenrolled or employed by the academic institution to access and\nuse the SDK from your secure network.\n\nYou are responsible for the compliance with the terms of this\nAgreement by your authorized users. If you become aware that\nyour authorized users didn’t follow the terms of this\nAgreement, you agree to take reasonable steps to resolve the\nnon-compliance and prevent new occurrences.\n\n\n1.1.4. Pre-Release SDK\n\nThe SDK versions identified as alpha, beta, preview or\notherwise as pre-release, may not be fully functional, may\ncontain errors or design flaws, and may have reduced or\ndifferent security, privacy, accessibility, availability, and\nreliability standards relative to commercial versions of\nNVIDIA software and materials. Use of a pre-release SDK may\nresult in unexpected results, loss of data, project delays or\nother unpredictable damage or loss.\n\nYou may use a pre-release SDK at your own risk, understanding\nthat pre-release SDKs are not intended for use in production\nor business-critical systems.\n\nNVIDIA may choose not to make available a commercial version\nof any pre-release SDK. NVIDIA may also choose to abandon\ndevelopment and terminate the availability of a pre-release\nSDK at any time without liability.\n\n\n1.1.5. Updates\n\nNVIDIA may, at its option, make available patches, workarounds\nor other updates to this SDK. Unless the updates are provided\nwith their separate governing terms, they are deemed part of\nthe SDK licensed to you as provided in this Agreement. You\nagree that the form and content of the SDK that NVIDIA\nprovides may change without prior notice to you. While NVIDIA\ngenerally maintains compatibility between versions, NVIDIA may\nin some cases make changes that introduce incompatibilities in\nfuture versions of the SDK.\n\n\n1.1.6. Third Party Licenses\n\nThe SDK may come bundled with, or otherwise include or be\ndistributed with, third party software licensed by a NVIDIA\nsupplier and/or open source software provided under an open\nsource license. Use of third party software is subject to the\nthird-party license terms, or in the absence of third party\nterms, the terms of this Agreement. Copyright to third party\nsoftware is held by the copyright holders indicated in the\nthird-party software or license.\n\n\n1.1.7. Reservation of Rights\n\nNVIDIA reserves all rights, title, and interest in and to the\nSDK, not expressly granted to you under this Agreement.\n\n\n1.2. Limitations\n\nThe following license limitations apply to your use of the\nSDK:\n\n  1. You may not reverse engineer, decompile or disassemble,\n    or remove copyright or other proprietary notices from any\n    portion of the SDK or copies of the SDK.\n\n  2. Except as expressly provided in this Agreement, you may\n    not copy, sell, rent, sublicense, transfer, distribute,\n    modify, or create derivative works of any portion of the\n    SDK. For clarity, you may not distribute or sublicense the\n    SDK as a stand-alone product.\n\n  3. Unless you have an agreement with NVIDIA for this\n    purpose, you may not indicate that an application created\n    with the SDK is sponsored or endorsed by NVIDIA.\n\n  4. You may not bypass, disable, or circumvent any\n    encryption, security, digital rights management or\n    authentication mechanism in the SDK.\n\n  5. You may not use the SDK in any manner that would cause it\n    to become subject to an open source software license. As\n    examples, licenses that require as a condition of use,\n    modification, and/or distribution that the SDK be:\n\n      a. Disclosed or distributed in source code form;\n\n      b. Licensed for the purpose of making derivative works;\n        or\n\n      c. Redistributable at no charge.\n\n  6. Unless you have an agreement with NVIDIA for this\n    purpose, you may not use the SDK with any system or\n    application where the use or failure of the system or\n    application can reasonably be expected to threaten or\n    result in personal injury, death, or catastrophic loss.\n    Examples include use in avionics, navigation, military,\n    medical, life support or other life critical applications.\n    NVIDIA does not design, test or manufacture the SDK for\n    these critical uses and NVIDIA shall not be liable to you\n    or any third party, in whole or in part, for any claims or\n    damages arising from such uses.\n\n  7. You agree to defend, indemnify and hold harmless NVIDIA\n    and its affiliates, and their respective employees,\n    contractors, agents, officers and directors, from and\n    against any and all claims, damages, obligations, losses,\n    liabilities, costs or debt, fines, restitutions and\n    expenses (including but not limited to attorney’s fees\n    and costs incident to establishing the right of\n    indemnification) arising out of or related to your use of\n    the SDK outside of the scope of this Agreement, or not in\n    compliance with its terms.\n\n\n1.3. Ownership\n\n  1.  NVIDIA or its licensors hold all rights, title and\n    interest in and to the SDK and its modifications and\n    derivative works, including their respective intellectual\n    property rights, subject to your rights described in this\n    section. This SDK may include software and materials from\n    NVIDIA’s licensors, and these licensors are intended\n    third party beneficiaries that may enforce this Agreement\n    with respect to their intellectual property rights.\n\n  2.  You hold all rights, title and interest in and to your\n    applications and your derivative works of the sample\n    source code delivered in the SDK, including their\n    respective intellectual property rights, subject to\n    NVIDIA’s rights described in this section.\n\n  3. You may, but don’t have to, provide to NVIDIA\n    suggestions, feature requests or other feedback regarding\n    the SDK, including possible enhancements or modifications\n    to the SDK. For any feedback that you voluntarily provide,\n    you hereby grant NVIDIA and its affiliates a perpetual,\n    non-exclusive, worldwide, irrevocable license to use,\n    reproduce, modify, license, sublicense (through multiple\n    tiers of sublicensees), and distribute (through multiple\n    tiers of distributors) it without the payment of any\n    royalties or fees to you. NVIDIA will use feedback at its\n    choice. NVIDIA is constantly looking for ways to improve\n    its products, so you may send feedback to NVIDIA through\n    the developer portal at https://developer.nvidia.com.\n\n\n1.4. No Warranties\n\nTHE SDK IS PROVIDED BY NVIDIA “AS IS” AND “WITH ALL\nFAULTS.” TO THE MAXIMUM EXTENT PERMITTED BY LAW, NVIDIA AND\nITS AFFILIATES EXPRESSLY DISCLAIM ALL WARRANTIES OF ANY KIND\nOR NATURE, WHETHER EXPRESS, IMPLIED OR STATUTORY, INCLUDING,\nBUT NOT LIMITED TO, ANY WARRANTIES OF MERCHANTABILITY, FITNESS\nFOR A PARTICULAR PURPOSE, TITLE, NON-INFRINGEMENT, OR THE\nABSENCE OF ANY DEFECTS THEREIN, WHETHER LATENT OR PATENT. NO\nWARRANTY IS MADE ON THE BASIS OF TRADE USAGE, COURSE OF\nDEALING OR COURSE OF TRADE.\n\n\n1.5. Limitation of Liability\n\nTO THE MAXIMUM EXTENT PERMITTED BY LAW, NVIDIA AND ITS\nAFFILIATES SHALL NOT BE LIABLE FOR ANY SPECIAL, INCIDENTAL,\nPUNITIVE OR CONSEQUENTIAL DAMAGES, OR ANY LOST PROFITS, LOSS\nOF USE, LOSS OF DATA OR LOSS OF GOODWILL, OR THE COSTS OF\nPROCURING SUBSTITUTE PRODUCTS, ARISING OUT OF OR IN CONNECTION\nWITH THIS AGREEMENT OR THE USE OR PERFORMANCE OF THE SDK,\nWHETHER SUCH LIABILITY ARISES FROM ANY CLAIM BASED UPON BREACH\nOF CONTRACT, BREACH OF WARRANTY, TORT (INCLUDING NEGLIGENCE),\nPRODUCT LIABILITY OR ANY OTHER CAUSE OF ACTION OR THEORY OF\nLIABILITY. IN NO EVENT WILL NVIDIA’S AND ITS AFFILIATES\nTOTAL CUMULATIVE LIABILITY UNDER OR ARISING OUT OF THIS\nAGREEMENT EXCEED US$10.00. THE NATURE OF THE LIABILITY OR THE\nNUMBER OF CLAIMS OR SUITS SHALL NOT ENLARGE OR EXTEND THIS\nLIMIT.\n\nThese exclusions and limitations of liability shall apply\nregardless if NVIDIA or its affiliates have been advised of\nthe possibility of such damages, and regardless of whether a\nremedy fails its essential purpose. These exclusions and\nlimitations of liability form an essential basis of the\nbargain between the parties, and, absent any of these\nexclusions or limitations of liability, the provisions of this\nAgreement, including, without limitation, the economic terms,\nwould be substantially different.\n\n\n1.6. Termination\n\n  1. This Agreement will continue to apply until terminated by\n    either you or NVIDIA as described below.\n\n  2. If you want to terminate this Agreement, you may do so by\n    stopping to use the SDK.\n\n  3. NVIDIA may, at any time, terminate this Agreement if:\n\n      a. (i) you fail to comply with any term of this\n        Agreement and the non-compliance is not fixed within\n        thirty (30) days following notice from NVIDIA (or\n        immediately if you violate NVIDIA’s intellectual\n        property rights);\n\n      b. (ii) you commence or participate in any legal\n        proceeding against NVIDIA with respect to the SDK; or\n\n      c. (iii) NVIDIA decides to no longer provide the SDK in\n        a country or, in NVIDIA’s sole discretion, the\n        continued use of it is no longer commercially viable.\n\n  4. Upon any termination of this Agreement, you agree to\n    promptly discontinue use of the SDK and destroy all copies\n    in your possession or control. Your prior distributions in\n    accordance with this Agreement are not affected by the\n    termination of this Agreement. Upon written request, you\n    will certify in writing that you have complied with your\n    commitments under this section. Upon any termination of\n    this Agreement all provisions survive except for the\n    license grant provisions.\n\n\n1.7. General\n\nIf you wish to assign this Agreement or your rights and\nobligations, including by merger, consolidation, dissolution\nor operation of law, contact NVIDIA to ask for permission. Any\nattempted assignment not approved by NVIDIA in writing shall\nbe void and of no effect. NVIDIA may assign, delegate or\ntransfer this Agreement and its rights and obligations, and if\nto a non-affiliate you will be notified.\n\nYou agree to cooperate with NVIDIA and provide reasonably\nrequested information to verify your compliance with this\nAgreement.\n\nThis Agreement will be governed in all respects by the laws of\nthe United States and of the State of Delaware as those laws\nare applied to contracts entered into and performed entirely\nwithin Delaware by Delaware residents, without regard to the\nconflicts of laws principles. The United Nations Convention on\nContracts for the International Sale of Goods is specifically\ndisclaimed. You agree to all terms of this Agreement in the\nEnglish language.\n\nThe state or federal courts residing in Santa Clara County,\nCalifornia shall have exclusive jurisdiction over any dispute\nor claim arising out of this Agreement. Notwithstanding this,\nyou agree that NVIDIA shall still be allowed to apply for\ninjunctive remedies or an equivalent type of urgent legal\nrelief in any jurisdiction.\n\nIf any court of competent jurisdiction determines that any\nprovision of this Agreement is illegal, invalid or\nunenforceable, such provision will be construed as limited to\nthe extent necessary to be consistent with and fully\nenforceable under the law and the remaining provisions will\nremain in full force and effect. Unless otherwise specified,\nremedies are cumulative.\n\nEach party acknowledges and agrees that the other is an\nindependent contractor in the performance of this Agreement.\n\nThe SDK has been developed entirely at private expense and is\n“commercial items” consisting of “commercial computer\nsoftware” and “commercial computer software\ndocumentation” provided with RESTRICTED RIGHTS. Use,\nduplication or disclosure by the U.S. Government or a U.S.\nGovernment subcontractor is subject to the restrictions in\nthis Agreement pursuant to DFARS 227.7202-3(a) or as set forth\nin subparagraphs (c)(1) and (2) of the Commercial Computer\nSoftware - Restricted Rights clause at FAR 52.227-19, as\napplicable. Contractor/manufacturer is NVIDIA, 2788 San Tomas\nExpressway, Santa Clara, CA 95051.\n\nThe SDK is subject to United States export laws and\nregulations. You agree that you will not ship, transfer or\nexport the SDK into any country, or use the SDK in any manner,\nprohibited by the United States Bureau of Industry and\nSecurity or economic sanctions regulations administered by the\nU.S. Department of Treasury’s Office of Foreign Assets\nControl (OFAC), or any applicable export laws, restrictions or\nregulations. These laws include restrictions on destinations,\nend users and end use. By accepting this Agreement, you\nconfirm that you are not a resident or citizen of any country\ncurrently embargoed by the U.S. and that you are not otherwise\nprohibited from receiving the SDK.\n\nAny notice delivered by NVIDIA to you under this Agreement\nwill be delivered via mail, email or fax. You agree that any\nnotices that NVIDIA sends you electronically will satisfy any\nlegal communication requirements. Please direct your legal\nnotices or other correspondence to NVIDIA Corporation, 2788\nSan Tomas Expressway, Santa Clara, California 95051, United\nStates of America, Attention: Legal Department.\n\nThis Agreement and any exhibits incorporated into this\nAgreement constitute the entire agreement of the parties with\nrespect to the subject matter of this Agreement and supersede\nall prior negotiations or documentation exchanged between the\nparties relating to this SDK license. Any additional and/or\nconflicting terms on documents issued by you are null, void,\nand invalid. Any amendment or waiver under this Agreement\nshall be in writing and signed by representatives of both\nparties.\n\n\n2. CUDA Toolkit Supplement to Software License Agreement for\nNVIDIA Software Development Kits\n------------------------------------------------------------\n\n\nRelease date: August 16, 2018\n-----------------------------\n\nThe terms in this supplement govern your use of the NVIDIA\nCUDA Toolkit SDK under the terms of your license agreement\n(“Agreement”) as modified by this supplement. Capitalized\nterms used but not defined below have the meaning assigned to\nthem in the Agreement.\n\nThis supplement is an exhibit to the Agreement and is\nincorporated as an integral part of the Agreement. In the\nevent of conflict between the terms in this supplement and the\nterms in the Agreement, the terms in this supplement govern.\n\n\n2.1. License Scope\n\nThe SDK is licensed for you to develop applications only for\nuse in systems with NVIDIA GPUs.\n\n\n2.2. Distribution\n\nThe portions of the SDK that are distributable under the\nAgreement are listed in Attachment A.\n\n\n2.3. Operating Systems\n\nThose portions of the SDK designed exclusively for use on the\nLinux or FreeBSD operating systems, or other operating systems\nderived from the source code to these operating systems, may\nbe copied and redistributed for use in accordance with this\nAgreement, provided that the object code files are not\nmodified in any way (except for unzipping of compressed\nfiles).\n\n\n2.4. Audio and Video Encoders and Decoders\n\nYou acknowledge and agree that it is your sole responsibility\nto obtain any additional third-party licenses required to\nmake, have made, use, have used, sell, import, and offer for\nsale your products or services that include or incorporate any\nthird-party software and content relating to audio and/or\nvideo encoders and decoders from, including but not limited\nto, Microsoft, Thomson, Fraunhofer IIS, Sisvel S.p.A.,\nMPEG-LA, and Coding Technologies. NVIDIA does not grant to you\nunder this Agreement any necessary patent or other rights with\nrespect to any audio and/or video encoders and decoders.\n\n\n2.5. Licensing\n\nIf the distribution terms in this Agreement are not suitable\nfor your organization, or for any questions regarding this\nAgreement, please contact NVIDIA at\nnvidia-compute-license-questions@nvidia.com.\n\n\n2.6. Attachment A\n\nThe following portions of the SDK are distributable under the\nAgreement:\n\nComponent\n\nCUDA Runtime\n\nWindows\n\ncudart.dll, cudart_static.lib, cudadevrt.lib\n\nMac OSX\n\nlibcudart.dylib, libcudart_static.a, libcudadevrt.a\n\nLinux\n\nlibcudart.so, libcudart_static.a, libcudadevrt.a\n\nAndroid\n\nlibcudart.so, libcudart_static.a, libcudadevrt.a\n\nComponent\n\nCUDA FFT Library\n\nWindows\n\ncufft.dll, cufftw.dll, cufft.lib, cufftw.lib\n\nMac OSX\n\nlibcufft.dylib, libcufft_static.a, libcufftw.dylib,\nlibcufftw_static.a\n\nLinux\n\nlibcufft.so, libcufft_static.a, libcufftw.so,\nlibcufftw_static.a\n\nAndroid\n\nlibcufft.so, libcufft_static.a, libcufftw.so,\nlibcufftw_static.a\n\nComponent\n\nCUDA BLAS Library\n\nWindows\n\ncublas.dll, cublasLt.dll\n\nMac OSX\n\nlibcublas.dylib, libcublasLt.dylib, libcublas_static.a,\nlibcublasLt_static.a\n\nLinux\n\nlibcublas.so, libcublasLt.so, libcublas_static.a,\nlibcublasLt_static.a\n\nAndroid\n\nlibcublas.so, libcublasLt.so, libcublas_static.a,\nlibcublasLt_static.a\n\nComponent\n\nNVIDIA \"Drop-in\" BLAS Library\n\nWindows\n\nnvblas.dll\n\nMac OSX\n\nlibnvblas.dylib\n\nLinux\n\nlibnvblas.so\n\nComponent\n\nCUDA Sparse Matrix Library\n\nWindows\n\ncusparse.dll, cusparse.lib\n\nMac OSX\n\nlibcusparse.dylib, libcusparse_static.a\n\nLinux\n\nlibcusparse.so, libcusparse_static.a\n\nAndroid\n\nlibcusparse.so, libcusparse_static.a\n\nComponent\n\nCUDA Linear Solver Library\n\nWindows\n\ncusolver.dll, cusolver.lib\n\nMac OSX\n\nlibcusolver.dylib, libcusolver_static.a\n\nLinux\n\nlibcusolver.so, libcusolver_static.a\n\nAndroid\n\nlibcusolver.so, libcusolver_static.a\n\nComponent\n\nCUDA Random Number Generation Library\n\nWindows\n\ncurand.dll, curand.lib\n\nMac OSX\n\nlibcurand.dylib, libcurand_static.a\n\nLinux\n\nlibcurand.so, libcurand_static.a\n\nAndroid\n\nlibcurand.so, libcurand_static.a\n\nComponent\n\nCUDA Accelerated Graph Library\n\nComponent\n\nNVIDIA Performance Primitives Library\n\nWindows\n\nnppc.dll, nppc.lib, nppial.dll, nppial.lib, nppicc.dll,\nnppicc.lib, nppicom.dll, nppicom.lib, nppidei.dll,\nnppidei.lib, nppif.dll, nppif.lib, nppig.dll, nppig.lib,\nnppim.dll, nppim.lib, nppist.dll, nppist.lib, nppisu.dll,\nnppisu.lib, nppitc.dll, nppitc.lib, npps.dll, npps.lib\n\nMac OSX\n\nlibnppc.dylib, libnppc_static.a, libnppial.dylib,\nlibnppial_static.a, libnppicc.dylib, libnppicc_static.a,\nlibnppicom.dylib, libnppicom_static.a, libnppidei.dylib,\nlibnppidei_static.a, libnppif.dylib, libnppif_static.a,\nlibnppig.dylib, libnppig_static.a, libnppim.dylib,\nlibnppisu_static.a, libnppitc.dylib, libnppitc_static.a,\nlibnpps.dylib, libnpps_static.a\n\nLinux\n\nlibnppc.so, libnppc_static.a, libnppial.so,\nlibnppial_static.a, libnppicc.so, libnppicc_static.a,\nlibnppicom.so, libnppicom_static.a, libnppidei.so,\nlibnppidei_static.a, libnppif.so, libnppif_static.a\nlibnppig.so, libnppig_static.a, libnppim.so,\nlibnppim_static.a, libnppist.so, libnppist_static.a,\nlibnppisu.so, libnppisu_static.a, libnppitc.so\nlibnppitc_static.a, libnpps.so, libnpps_static.a\n\nAndroid\n\nlibnppc.so, libnppc_static.a, libnppial.so,\nlibnppial_static.a, libnppicc.so, libnppicc_static.a,\nlibnppicom.so, libnppicom_static.a, libnppidei.so,\nlibnppidei_static.a, libnppif.so, libnppif_static.a\nlibnppig.so, libnppig_static.a, libnppim.so,\nlibnppim_static.a, libnppist.so, libnppist_static.a,\nlibnppisu.so, libnppisu_static.a, libnppitc.so\nlibnppitc_static.a, libnpps.so, libnpps_static.a\n\nComponent\n\nNVIDIA JPEG Library\n\nLinux\n\nlibnvjpeg.so, libnvjpeg_static.a\n\nComponent\n\nInternal common library required for statically linking to\ncuBLAS, cuSPARSE, cuFFT, cuRAND, nvJPEG and NPP\n\nMac OSX\n\nlibculibos.a\n\nLinux\n\nlibculibos.a\n\nComponent\n\nNVIDIA Runtime Compilation Library and Header\n\nAll\n\nnvrtc.h\n\nWindows\n\nnvrtc.dll, nvrtc-builtins.dll\n\nMac OSX\n\nlibnvrtc.dylib, libnvrtc-builtins.dylib\n\nLinux\n\nlibnvrtc.so, libnvrtc-builtins.so\n\nComponent\n\nNVIDIA Optimizing Compiler Library\n\nWindows\n\nnvvm.dll\n\nMac OSX\n\nlibnvvm.dylib\n\nLinux\n\nlibnvvm.so\n\nComponent\n\nNVIDIA Common Device Math Functions Library\n\nWindows\n\nlibdevice.10.bc\n\nMac OSX\n\nlibdevice.10.bc\n\nLinux\n\nlibdevice.10.bc\n\nComponent\n\nCUDA Occupancy Calculation Header Library\n\nAll\n\ncuda_occupancy.h\n\nComponent\n\nCUDA Half Precision Headers\n\nAll\n\ncuda_fp16.h, cuda_fp16.hpp\n\nComponent\n\nCUDA Profiling Tools Interface (CUPTI) Library\n\nWindows\n\ncupti.dll\n\nMac OSX\n\nlibcupti.dylib\n\nLinux\n\nlibcupti.so\n\nComponent\n\nNVIDIA Tools Extension Library\n\nWindows\n\nnvToolsExt.dll, nvToolsExt.lib\n\nMac OSX\n\nlibnvToolsExt.dylib\n\nLinux\n\nlibnvToolsExt.so\n\nComponent\n\nNVIDIA CUDA Driver Libraries\n\nLinux\n\nlibcuda.so, libnvidia-fatbinaryloader.so,\nlibnvidia-ptxjitcompiler.so\n\nThe NVIDIA CUDA Driver Libraries are only distributable in\napplications that meet this criteria:\n\n  1. The application was developed starting from a NVIDIA CUDA\n    container obtained from Docker Hub or the NVIDIA GPU\n    Cloud, and\n\n  2. The resulting application is packaged as a Docker\n    container and distributed to users on Docker Hub or the\n    NVIDIA GPU Cloud only.\n\n\n2.7. Attachment B\n\n\nAdditional Licensing Obligations\n\nThe following third party components included in the SOFTWARE\nare licensed to Licensee pursuant to the following terms and\nconditions:\n\n  1. Licensee's use of the GDB third party component is\n    subject to the terms and conditions of GNU GPL v3:\n\n    This product includes copyrighted third-party software licensed\n    under the terms of the GNU General Public License v3 (\"GPL v3\").\n    All third-party software packages are copyright by their respective\n    authors. GPL v3 terms and conditions are hereby incorporated into\n    the Agreement by this reference:     http://www.gnu.org/licenses/gpl.txt\n\n    Consistent with these licensing requirements, the software\n    listed below is provided under the terms of the specified\n    open source software licenses. To obtain source code for\n    software provided under licenses that require\n    redistribution of source code, including the GNU General\n    Public License (GPL) and GNU Lesser General Public License\n    (LGPL), contact oss-requests@nvidia.com. This offer is\n    valid for a period of three (3) years from the date of the\n    distribution of this product by NVIDIA CORPORATION.\n\n    Component          License\n    CUDA-GDB           GPL v3\n\n  2. Licensee represents and warrants that any and all third\n    party licensing and/or royalty payment obligations in\n    connection with Licensee's use of the H.264 video codecs\n    are solely the responsibility of Licensee.\n\n  3. Licensee's use of the Thrust library is subject to the\n    terms and conditions of the Apache License Version 2.0.\n    All third-party software packages are copyright by their\n    respective authors. Apache License Version 2.0 terms and\n    conditions are hereby incorporated into the Agreement by\n    this reference.\n    http://www.apache.org/licenses/LICENSE-2.0.html\n\n    In addition, Licensee acknowledges the following notice:\n    Thrust includes source code from the Boost Iterator,\n    Tuple, System, and Random Number libraries.\n\n    Boost Software License - Version 1.0 - August 17th, 2003\n    . . . .\n\n    Permission is hereby granted, free of charge, to any person or\n    organization obtaining a copy of the software and accompanying\n    documentation covered by this license (the \"Software\") to use,\n    reproduce, display, distribute, execute, and transmit the Software,\n    and to prepare derivative works of the Software, and to permit\n    third-parties to whom the Software is furnished to do so, all\n    subject to the following:\n\n    The copyright notices in the Software and this entire statement,\n    including the above license grant, this restriction and the following\n    disclaimer, must be included in all copies of the Software, in whole\n    or in part, and all derivative works of the Software, unless such\n    copies or derivative works are solely in the form of machine-executable\n    object code generated by a source language processor.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND\n    NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR\n    ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE FOR ANY DAMAGES OR\n    OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING\n    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\n    OTHER DEALINGS IN THE SOFTWARE.\n\n  4. Licensee's use of the LLVM third party component is\n    subject to the following terms and conditions:\n\n    ======================================================\n    LLVM Release License\n    ======================================================\n    University of Illinois/NCSA\n    Open Source License\n\n    Copyright (c) 2003-2010 University of Illinois at Urbana-Champaign.\n    All rights reserved.\n\n    Developed by:\n\n        LLVM Team\n\n        University of Illinois at Urbana-Champaign\n\n        http://llvm.org\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to\n    deal with the Software without restriction, including without limitation the\n    rights to use, copy, modify, merge, publish, distribute, sublicense, and/or\n    sell copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    *  Redistributions of source code must retain the above copyright notice,\n       this list of conditions and the following disclaimers.\n\n    *  Redistributions in binary form must reproduce the above copyright\n       notice, this list of conditions and the following disclaimers in the\n       documentation and/or other materials provided with the distribution.\n\n    *  Neither the names of the LLVM Team, University of Illinois at Urbana-\n       Champaign, nor the names of its contributors may be used to endorse or\n       promote products derived from this Software without specific prior\n       written permission.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL\n    THE CONTRIBUTORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR\n    OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,\n    ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER\n    DEALINGS WITH THE SOFTWARE.\n\n  5. Licensee's use (e.g. nvprof) of the PCRE third party\n    component is subject to the following terms and\n    conditions:\n\n    ------------\n    PCRE LICENCE\n    ------------\n    PCRE is a library of functions to support regular expressions whose syntax\n    and semantics are as close as possible to those of the Perl 5 language.\n    Release 8 of PCRE is distributed under the terms of the \"BSD\" licence, as\n    specified below. The documentation for PCRE, supplied in the \"doc\"\n    directory, is distributed under the same terms as the software itself. The\n    basic library functions are written in C and are freestanding. Also\n    included in the distribution is a set of C++ wrapper functions, and a just-\n    in-time compiler that can be used to optimize pattern matching. These are\n    both optional features that can be omitted when the library is built.\n\n    THE BASIC LIBRARY FUNCTIONS\n    ---------------------------\n    Written by:       Philip Hazel\n    Email local part: ph10\n    Email domain:     cam.ac.uk\n    University of Cambridge Computing Service,\n    Cambridge, England.\n    Copyright (c) 1997-2012 University of Cambridge\n    All rights reserved.\n\n    PCRE JUST-IN-TIME COMPILATION SUPPORT\n    -------------------------------------\n    Written by:       Zoltan Herczeg\n    Email local part: hzmester\n    Emain domain:     freemail.hu\n    Copyright(c) 2010-2012 Zoltan Herczeg\n    All rights reserved.\n\n    STACK-LESS JUST-IN-TIME COMPILER\n    --------------------------------\n    Written by:       Zoltan Herczeg\n    Email local part: hzmester\n    Emain domain:     freemail.hu\n    Copyright(c) 2009-2012 Zoltan Herczeg\n    All rights reserved.\n\n    THE C++ WRAPPER FUNCTIONS\n    -------------------------\n    Contributed by:   Google Inc.\n    Copyright (c) 2007-2012, Google Inc.\n    All rights reserved.\n\n    THE \"BSD\" LICENCE\n    -----------------\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are met:\n\n      * Redistributions of source code must retain the above copyright notice,\n        this list of conditions and the following disclaimer.\n\n      * Redistributions in binary form must reproduce the above copyright\n        notice, this list of conditions and the following disclaimer in the\n        documentation and/or other materials provided with the distribution.\n\n      * Neither the name of the University of Cambridge nor the name of Google\n        Inc. nor the names of their contributors may be used to endorse or\n        promote products derived from this software without specific prior\n        written permission.\n\n    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS \"AS IS\"\n    AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE\n    IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE\n    ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT OWNER OR CONTRIBUTORS BE\n    LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR\n    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF\n    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS\n    INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN\n    CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)\n    ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\n    POSSIBILITY OF SUCH DAMAGE.\n\n  6. Some of the cuBLAS library routines were written by or\n    derived from code written by Vasily Volkov and are subject\n    to the Modified Berkeley Software Distribution License as\n    follows:\n\n    Copyright (c) 2007-2009, Regents of the University of California\n\n    All rights reserved.\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are\n    met:\n        * Redistributions of source code must retain the above copyright\n          notice, this list of conditions and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n          copyright notice, this list of conditions and the following\n          disclaimer in the documentation and/or other materials provided\n          with the distribution.\n        * Neither the name of the University of California, Berkeley nor\n          the names of its contributors may be used to endorse or promote\n          products derived from this software without specific prior\n          written permission.\n\n    THIS SOFTWARE IS PROVIDED BY THE AUTHOR \"AS IS\" AND ANY EXPRESS OR\n    IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\n    WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\n    DISCLAIMED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT,\n    INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n    (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\n    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)\n    HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,\n    STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING\n    IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\n    POSSIBILITY OF SUCH DAMAGE.\n\n  7. Some of the cuBLAS library routines were written by or\n    derived from code written by Davide Barbieri and are\n    subject to the Modified Berkeley Software Distribution\n    License as follows:\n\n    Copyright (c) 2008-2009 Davide Barbieri @ University of Rome Tor Vergata.\n\n    All rights reserved.\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are\n    met:\n        * Redistributions of source code must retain the above copyright\n          notice, this list of conditions and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n          copyright notice, this list of conditions and the following\n          disclaimer in the documentation and/or other materials provided\n          with the distribution.\n        * The name of the author may not be used to endorse or promote\n          products derived from this software without specific prior\n          written permission.\n\n    THIS SOFTWARE IS PROVIDED BY THE AUTHOR \"AS IS\" AND ANY EXPRESS OR\n    IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED\n    WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE\n    DISCLAIMED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY DIRECT,\n    INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES\n    (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR\n    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)\n    HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT,\n    STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING\n    IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE\n    POSSIBILITY OF SUCH DAMAGE.\n\n  8. Some of the cuBLAS library routines were derived from\n    code developed by the University of Tennessee and are\n    subject to the Modified Berkeley Software Distribution\n    License as follows:\n\n    Copyright (c) 2010 The University of Tennessee.\n\n    All rights reserved.\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are\n    met:\n        * Redistributions of source code must retain the above copyright\n          notice, this list of conditions and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n          copyright notice, this list of conditions and the following\n          disclaimer listed in this license in the documentation and/or\n          other materials provided with the distribution.\n        * Neither the name of the copyright holders nor the names of its\n          contributors may be used to endorse or promote products derived\n          from this software without specific prior written permission.\n\n    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n    \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\n    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n  9. Some of the cuBLAS library routines were written by or\n    derived from code written by Jonathan Hogg and are subject\n    to the Modified Berkeley Software Distribution License as\n    follows:\n\n    Copyright (c) 2012, The Science and Technology Facilities Council (STFC).\n\n    All rights reserved.\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are\n    met:\n        * Redistributions of source code must retain the above copyright\n          notice, this list of conditions and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n          copyright notice, this list of conditions and the following\n          disclaimer in the documentation and/or other materials provided\n          with the distribution.\n        * Neither the name of the STFC nor the names of its contributors\n          may be used to endorse or promote products derived from this\n          software without specific prior written permission.\n\n    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n    \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE STFC BE\n    LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR\n    CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF\n    SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR\n    BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,\n    WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE\n    OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN\n    IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n  10. Some of the cuBLAS library routines were written by or\n    derived from code written by Ahmad M. Abdelfattah, David\n    Keyes, and Hatem Ltaief, and are subject to the Apache\n    License, Version 2.0, as follows:\n\n     -- (C) Copyright 2013 King Abdullah University of Science and Technology\n      Authors:\n      Ahmad Abdelfattah (ahmad.ahmad@kaust.edu.sa)\n      David Keyes (david.keyes@kaust.edu.sa)\n      Hatem Ltaief (hatem.ltaief@kaust.edu.sa)\n\n      Redistribution  and  use  in  source and binary forms, with or without\n      modification,  are  permitted  provided  that the following conditions\n      are met:\n\n      * Redistributions  of  source  code  must  retain  the above copyright\n        notice,  this  list  of  conditions  and  the  following  disclaimer.\n      * Redistributions  in  binary  form must reproduce the above copyright\n        notice,  this list of conditions and the following disclaimer in the\n        documentation  and/or other materials provided with the distribution.\n      * Neither  the  name of the King Abdullah University of Science and\n        Technology nor the names of its contributors may be used to endorse\n        or promote products derived from this software without specific prior\n        written permission.\n\n      THIS  SOFTWARE  IS  PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n      ``AS IS''  AND  ANY  EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n      LIMITED  TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n      A  PARTICULAR  PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n      HOLDERS OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n      SPECIAL,  EXEMPLARY,  OR  CONSEQUENTIAL  DAMAGES  (INCLUDING,  BUT NOT\n      LIMITED  TO,  PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n      DATA,  OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n      THEORY  OF  LIABILITY,  WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n      (INCLUDING  NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n      OF  THIS  SOFTWARE,  EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE\n\n  11. Some of the cuSPARSE library routines were written by or\n    derived from code written by Li-Wen Chang and are subject\n    to the NCSA Open Source License as follows:\n\n    Copyright (c) 2012, University of Illinois.\n\n    All rights reserved.\n\n    Developed by: IMPACT Group, University of Illinois, http://impact.crhc.illinois.edu\n\n    Permission is hereby granted, free of charge, to any person obtaining\n    a copy of this software and associated documentation files (the\n    \"Software\"), to deal with the Software without restriction, including\n    without limitation the rights to use, copy, modify, merge, publish,\n    distribute, sublicense, and/or sell copies of the Software, and to\n    permit persons to whom the Software is furnished to do so, subject to\n    the following conditions:\n        * Redistributions of source code must retain the above copyright\n          notice, this list of conditions and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n          copyright notice, this list of conditions and the following\n          disclaimers in the documentation and/or other materials provided\n          with the distribution.\n        * Neither the names of IMPACT Group, University of Illinois, nor\n          the names of its contributors may be used to endorse or promote\n          products derived from this Software without specific prior\n          written permission.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND\n    NONINFRINGEMENT. IN NO EVENT SHALL THE CONTRIBUTORS OR COPYRIGHT\n    HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER\n    IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR\n    IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS WITH THE\n    SOFTWARE.\n\n  12. Some of the cuRAND library routines were written by or\n    derived from code written by Mutsuo Saito and Makoto\n    Matsumoto and are subject to the following license:\n\n    Copyright (c) 2009, 2010 Mutsuo Saito, Makoto Matsumoto and Hiroshima\n    University. All rights reserved.\n\n    Copyright (c) 2011 Mutsuo Saito, Makoto Matsumoto, Hiroshima\n    University and University of Tokyo.  All rights reserved.\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are\n    met:\n        * Redistributions of source code must retain the above copyright\n          notice, this list of conditions and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n          copyright notice, this list of conditions and the following\n          disclaimer in the documentation and/or other materials provided\n          with the distribution.\n        * Neither the name of the Hiroshima University nor the names of\n          its contributors may be used to endorse or promote products\n          derived from this software without specific prior written\n          permission.\n\n    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n    \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\n    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n  13. Some of the cuRAND library routines were derived from\n    code developed by D. E. Shaw Research and are subject to\n    the following license:\n\n    Copyright 2010-2011, D. E. Shaw Research.\n\n    All rights reserved.\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are\n    met:\n        * Redistributions of source code must retain the above copyright\n          notice, this list of conditions, and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n          copyright notice, this list of conditions, and the following\n          disclaimer in the documentation and/or other materials provided\n          with the distribution.\n        * Neither the name of D. E. Shaw Research nor the names of its\n          contributors may be used to endorse or promote products derived\n          from this software without specific prior written permission.\n\n    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n    \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\n    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n  14. Some of the Math library routines were written by or\n    derived from code developed by Norbert Juffa and are\n    subject to the following license:\n\n    Copyright (c) 2015-2017, Norbert Juffa\n    All rights reserved.\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions\n    are met:\n\n    1. Redistributions of source code must retain the above copyright\n       notice, this list of conditions and the following disclaimer.\n\n    2. Redistributions in binary form must reproduce the above copyright\n       notice, this list of conditions and the following disclaimer in the\n       documentation and/or other materials provided with the distribution.\n\n    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n    \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n    HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\n    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n  15. Licensee's use of the lz4 third party component is\n    subject to the following terms and conditions:\n\n    Copyright (C) 2011-2013, Yann Collet.\n    BSD 2-Clause License (http://www.opensource.org/licenses/bsd-license.php)\n\n    Redistribution and use in source and binary forms, with or without\n    modification, are permitted provided that the following conditions are\n    met:\n\n        * Redistributions of source code must retain the above copyright\n    notice, this list of conditions and the following disclaimer.\n        * Redistributions in binary form must reproduce the above\n    copyright notice, this list of conditions and the following disclaimer\n    in the documentation and/or other materials provided with the\n    distribution.\n\n    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS\n    \"AS IS\" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT\n    LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR\n    A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT\n    OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,\n    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT\n    LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,\n    DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY\n    THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT\n    (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE\n    OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.\n\n  16. The NPP library uses code from the Boost Math Toolkit,\n    and is subject to the following license:\n\n    Boost Software License - Version 1.0 - August 17th, 2003\n    . . . .\n\n    Permission is hereby granted, free of charge, to any person or\n    organization obtaining a copy of the software and accompanying\n    documentation covered by this license (the \"Software\") to use,\n    reproduce, display, distribute, execute, and transmit the Software,\n    and to prepare derivative works of the Software, and to permit\n    third-parties to whom the Software is furnished to do so, all\n    subject to the following:\n\n    The copyright notices in the Software and this entire statement,\n    including the above license grant, this restriction and the following\n    disclaimer, must be included in all copies of the Software, in whole\n    or in part, and all derivative works of the Software, unless such\n    copies or derivative works are solely in the form of machine-executable\n    object code generated by a source language processor.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND,\n    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF\n    MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND\n    NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR\n    ANYONE DISTRIBUTING THE SOFTWARE BE LIABLE FOR ANY DAMAGES OR\n    OTHER LIABILITY, WHETHER IN CONTRACT, TORT OR OTHERWISE, ARISING\n    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR\n    OTHER DEALINGS IN THE SOFTWARE.\n\n  17. Portions of the Nsight Eclipse Edition is subject to the\n    following license:\n\n    The Eclipse Foundation makes available all content in this plug-in\n    (\"Content\"). Unless otherwise indicated below, the Content is provided\n    to you under the terms and conditions of the Eclipse Public License\n    Version 1.0 (\"EPL\"). A copy of the EPL is available at http://\n    www.eclipse.org/legal/epl-v10.html. For purposes of the EPL, \"Program\"\n    will mean the Content.\n\n    If you did not receive this Content directly from the Eclipse\n    Foundation, the Content is being redistributed by another party\n    (\"Redistributor\") and different terms and conditions may apply to your\n    use of any object code in the Content. Check the Redistributor's\n    license that was provided with the Content. If no such license exists,\n    contact the Redistributor. Unless otherwise indicated below, the terms\n    and conditions of the EPL still apply to any source code in the\n    Content and such source code may be obtained at http://www.eclipse.org.\n\n  18. Some of the cuBLAS library routines uses code from\n    OpenAI, which is subject to the following license:\n\n    License URL\n    https://github.com/openai/openai-gemm/blob/master/LICENSE\n\n    License Text\n    The MIT License\n\n    Copyright (c) 2016 OpenAI (http://openai.com), 2016 Google Inc.\n\n    Permission is hereby granted, free of charge, to any person obtaining a copy\n    of this software and associated documentation files (the \"Software\"), to deal\n    in the Software without restriction, including without limitation the rights\n    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n    copies of the Software, and to permit persons to whom the Software is\n    furnished to do so, subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included in\n    all copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN\n    THE SOFTWARE.\n\n  19. Licensee's use of the Visual Studio Setup Configuration\n    Samples is subject to the following license:\n\n    The MIT License (MIT)\n    Copyright (C) Microsoft Corporation. All rights reserved.\n\n    Permission is hereby granted, free of charge, to any person\n    obtaining a copy of this software and associated documentation\n    files (the \"Software\"), to deal in the Software without restriction,\n    including without limitation the rights to use, copy, modify, merge,\n    publish, distribute, sublicense, and/or sell copies of the Software,\n    and to permit persons to whom the Software is furnished to do so,\n    subject to the following conditions:\n\n    The above copyright notice and this permission notice shall be included\n    in all copies or substantial portions of the Software.\n\n    THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS\n    OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n    FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.\n\n  20. Licensee's use of linmath.h header for CPU functions for\n    GL vector/matrix operations from lunarG is subject to the\n    Apache License Version 2.0.\n\n  21. The DX12-CUDA sample uses the d3dx12.h header, which is\n    subject to the MIT license .\n\n-----------------",

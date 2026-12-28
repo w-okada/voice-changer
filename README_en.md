@@ -25,7 +25,7 @@ v3 is a rewrite. It is not compatible with the settings, data or API of v2 and e
 | F0 (pitch) | with / without |
 | Sample rate | 32 kHz / 40 kHz / 48 kHz |
 | Feature extractor | the official RVC `hubert_base` (ContentVec) |
-| Pitch estimator | RMVPE |
+| Pitch estimator | AstraF0 (default), RMVPE |
 | Index | faiss IVF Flat (the `.index` file RVC writes) |
 
 Models trained with Applio using the Chinese, Japanese or Korean HuBERT, SPIN or SPIN v2 as the feature extractor can also be used (the file they need, about 360 MB, is downloaded when you select such a model). Applio's RefineGAN models (24 kHz / 32 kHz) can be used as well.
@@ -85,7 +85,7 @@ Size of the file you download. For v1, these are the packages used in the measur
 | Mac | 808 MB | 6.8 MB |
 | Linux | (no package; runs from source) | 8.4 MB |
 
-Both versions also download the shared models needed for conversion on the first start (about 360 MB for v3).
+Both versions also download the shared models needed for conversion on the first start (about 190 MB for v3).
 
 ## Usage
 
@@ -113,7 +113,7 @@ and some antivirus products may flag it by mistake. The released files are built
 
 ### 2. First start
 
-The shared models needed for conversion (HuBERT and RMVPE, about 360 MB in total) are downloaded from Hugging Face
+The shared models needed for conversion (HuBERT and AstraF0, about 190 MB in total) are downloaded from Hugging Face and GitHub
 on the first start. The progress is shown on the screen.
 
 No voice model is included. Prepare one in either way:

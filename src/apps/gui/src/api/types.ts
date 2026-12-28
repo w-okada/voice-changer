@@ -26,6 +26,7 @@ export interface ModelSettings {
   protect: number;
 }
 
+export type F0Estimator = "astraf0" | "rmvpe";
 export type LiteMode = "original" | "lite1" | "lite2";
 /** 軽量化モード 2 を選べるか。選べないのは、サーバの起動時に場所を明示した因果的 HuBERT のファイルが無いときだけ。 */
 export type LiteModeStatus = {
@@ -38,6 +39,8 @@ export interface GlobalSettings {
   backend: BackendName;
   precision: Precision;
   f0_mode: "rolling" | "full";
+  /** 音高の推定。古いサーバには無い。 */
+  f0_estimator?: F0Estimator;
   threads: number;
   cpu_affinity: number[];
   gpu_device: number | null;
@@ -140,6 +143,8 @@ export interface EngineStatus {
   chunk_sec: number;
   /** 特徴を因果的 HuBERT で計算しているか (軽量化モード 2 + CPU バックエンド + ContentVec のモデル)。古いサーバには無い。 */
   causal_hubert?: boolean;
+  /** 音高の推定に使っているもの (F0 なしのモデルでは null)。古いサーバには無い。 */
+  f0_estimator?: F0Estimator | null;
   index: {
     vectors: number;
     lists: number;
@@ -196,6 +201,8 @@ export interface SharedFile {
 export interface SharedModelsStatus {
   hubert: SharedFile;
   rmvpe: SharedFile;
+  /** 音高の推定は、設定 (f0_estimator) で選ばれているほうを取得する。古いサーバには無い。 */
+  astraf0?: SharedFile;
   /** ContentVec 以外の特徴抽出モデル (使う声のモデルがあるときにだけ取得する)。古いサーバには無い。 */
   embedders?: (SharedFile & { name: string })[];
   /** 因果的 HuBERT (軽量化モード 2 が選ばれたときにだけ取得する)。name は軽量化モードの名前。古いサーバには無い。 */
@@ -206,7 +213,7 @@ export interface SharedModelsStatus {
 export interface SharedModelFiles {
   status: SharedModelsStatus;
   auto_download: boolean;
-  /** 実際に使う場所 (`sources` と同じ順: hubert、rmvpe、特徴抽出モデル、因果的 HuBERT)。手で置く場合はここに置く。 */
+  /** 実際に使う場所 (`sources` と同じ順: hubert、rmvpe、astraf0、特徴抽出モデル、因果的 HuBERT)。手で置く場合はここに置く。 */
   paths: string[];
   sources: { name: string; file: string; url: string; bytes: number; sha256: string; license: string }[];
   repository: string;
@@ -325,7 +332,7 @@ export interface Info {
   gpu_cache: { bytes: number; max_bytes: number; entries: number };
   shared_model_files: SharedModelFiles;
   device_rate: number;
-  shared_models: { hubert: boolean; rmvpe: boolean };
+  shared_models: { hubert: boolean; rmvpe: boolean; astraf0?: boolean };
   /** 軽量化モード 2 を選べるか (選べないのは、場所を明示した因果的 HuBERT のファイルが無いときだけ) と、選べない理由。古いサーバには無い。 */
   lite2?: LiteModeStatus;
   max_upload_bytes: number;

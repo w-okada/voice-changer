@@ -2,7 +2,7 @@
 //
 // Form:
 //   model with F0    : hybrid - HuBERT and the synthesizer on the GPU (HuBERT queued first, running while the CPU
-//                      works), RMVPE on the CPU (NEON engine, `threads` threads), F0 post-processing on the CPU
+//                      works), AstraF0 or RMVPE on the CPU (NEON engine, `threads` threads), F0 post-processing on the CPU
 //   model without F0 : one graph for everything
 // Precision: DEFAULT / FP32 = fp32.  FP16: with F0, HuBERT and the synthesizer in fp16 (RMVPE stays fp32 on the CPU);
 // without F0, only Flow + generator in fp16 (HuBERT and the TextEncoder stay fp32: these models amplify input error).
@@ -20,6 +20,7 @@ using namespace rvcn;
 
 struct MetalBackend {
   ThreadPool pool{1};
+  std::unique_ptr<ThreadPool> f0_pool;          // AstraF0
   std::unique_ptr<metal::Context> cx;
   std::unique_ptr<dml::DmlPipeline> gp;         // with F0
   std::unique_ptr<dml::DmlSinglePipeline> sp;   // without F0
@@ -64,7 +65,7 @@ int m_process(void* self, const float* window, float* out, double* times, char* 
   return guarded(RVCN_ERR_RUNTIME, err, errn, [&] {
     b->run(window, out);
     times[0] = b->sbe ? b->sbe->ms_hubert : 0;  // hybrid: only the wait left after the CPU work
-    times[1] = b->sbe ? b->sbe->ms_f0 : 0;
+    times[1] = !b->sbe ? 0 : b->gp->astra ? b->gp->ms_cpu_f0 : b->sbe->ms_f0;
     times[2] = b->sbe ? b->sbe->ms_synth : 0;
     times[3] = b->sp ? b->sp->ms_index : b->gp->ms_index;
     return int(RVCN_OK);
@@ -143,10 +144,12 @@ extern "C" int rvcn_metal_create(const rvcn_backend_params* p, rvcn_backend_inst
     std::shared_ptr<FeatureIndex> index;
     if (with_index) index = std::make_shared<FeatureIndex>(p->index_path);
     if (f0) {
-      b->gp = std::make_unique<dml::DmlPipeline>(p->synth_path, p->hubert_path, rmvpe, po, b->pool);
+      const int spin_us = p->spin_us < 0 ? 2000 : p->spin_us;
+      if (AstraTrack::is_file(rmvpe)) b->f0_pool = std::make_unique<ThreadPool>(f0_threads, std::vector<int>{}, spin_us);
+      b->gp = std::make_unique<dml::DmlPipeline>(p->synth_path, p->hubert_path, rmvpe, po, b->pool, b->f0_pool.get());
       metal::Options oh = base, os = base;
       oh.fp16 = os.fp16 = half;
-      b->sbe = std::make_unique<metal::MetalStage>(*b->cx, *b->gp, oh, base, os, true, rmvpe, f0_threads, p->spin_us < 0 ? 2000 : p->spin_us);
+      b->sbe = std::make_unique<metal::MetalStage>(*b->cx, *b->gp, oh, base, os, true, rmvpe, f0_threads, spin_us);
       T = b->gp->T, N = b->gp->out_samples, sr = b->gp->sr;
     } else {
       b->sp = std::make_unique<dml::DmlSinglePipeline>(p->synth_path, p->hubert_path, rmvpe, po, b->pool, false, with_index);
@@ -193,8 +196,8 @@ extern "C" int rvcn_metal_create(const rvcn_backend_params* p, rvcn_backend_inst
     out->speaker_needs_rebuild = 1;
     out->build_ms = metal::wall_ms() - t0;
     if (f0)
-      std::snprintf(out->description, sizeof out->description, "metal (%s) hybrid: hubert=%s(gpu) rmvpe=fp32(cpu, %d threads) synth=%s(gpu)%s",
-                    b->cx->name().c_str(), half ? "fp16" : "fp32", f0_threads, half ? "fp16" : "fp32", with_index ? " index=cpu" : "");
+      std::snprintf(out->description, sizeof out->description, "metal (%s) hybrid: hubert=%s(gpu) %s=fp32(cpu, %d threads) synth=%s(gpu)%s",
+                    b->cx->name().c_str(), half ? "fp16" : "fp32", b->gp->astra ? "astraf0" : "rmvpe", f0_threads, half ? "fp16" : "fp32", with_index ? " index=cpu" : "");
     else
       std::snprintf(out->description, sizeof out->description, "metal (%s) %s: hubert=fp32 textencoder=fp32 flow+generator=%s",
                     b->cx->name().c_str(), with_index ? "2-graphs+cpu-index" : "single-graph", half ? "fp16" : "fp32");

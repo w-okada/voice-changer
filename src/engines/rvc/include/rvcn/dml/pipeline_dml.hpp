@@ -6,6 +6,8 @@
 //   window -> [HuBERT graph, including "append last frame, repeat x2, cut to p_len"] -> [synth graph]
 // Models without F0 (has_f0 == false): g_rmvpe stays empty, run_f0 is never called and the synth graph has no
 // pitch-embedding / sine-source inputs.  The output rate (32 / 40 / 48 kHz) comes from the model.
+// AstraF0 (rmvpe_path names such a file: `astra`) runs on the CPU (AstraTrack): there is no RMVPE graph, and what follows
+// takes its estimate in Hz instead of the mel spectrogram or the salience.
 // How the graphs are executed is left to a StageBackend (a GPU backend, or the CPU reference
 // interpreter of tools/rvcn_graph_check2.cpp), so the pipeline logic is testable without a GPU.
 #pragma once
@@ -49,7 +51,7 @@ struct StageBackend {
   // called first in every call with the window (lets a backend queue HuBERT early)
   virtual void begin(const float* /*wave*/) {}
   // RMVPE graph: mel [Tm][128] -> salience [Tm][360].  Not called for models without F0 (g_rmvpe is empty then:
-  // a backend must not compile it).
+  // a backend must not compile it), nor with AstraF0.
   virtual void run_f0(const float* mel, float* salience) = 0;
   // HuBERT graph on `wave`, then the synth graph.  synth_in[i] is runtime input i of the synth graph (NCHW, fp32);
   // the entry of the phone input is null: it is the HuBERT graph's output.  phone ([768][T]) may be null.
@@ -62,6 +64,7 @@ class DmlPipeline {
   static constexpr int kCache = Pipeline::kCache;
   PipelineOptions opt;
   int T = 0, hubert_frames = 0, f0_samples = 0, f0_frames = 0, Tm = 0, sr = 0, out_samples = 0;
+  bool astra = false;  // F0 by AstraF0 on the CPU (g_rmvpe empty, Tm = 0)
   bool has_f0 = true;  // false: model without F0 (g_rmvpe empty, f0_samples = f0_frames = Tm = 0)
   Graph g_hubert, g_rmvpe, g_synth;
   std::unique_ptr<SynthGraph> sg;
@@ -82,7 +85,7 @@ class DmlPipeline {
   }
 
   DmlPipeline(const std::string& synth_path, const std::string& hubert_path, const std::string& rmvpe_path,
-              const PipelineOptions& o, ThreadPool& pool)
+              const PipelineOptions& o, ThreadPool& pool, ThreadPool* f0_pool = nullptr)  // f0_pool: for AstraF0 (null: pool)
       : opt(o), pool_(&pool) {
     if (o.window_samples < 400 || o.block_samples < 160 || o.block_samples > o.window_samples)
       throw std::runtime_error("pipeline: invalid window / block");
@@ -120,7 +123,8 @@ class DmlPipeline {
     has_f0 = synth_->has_f0;
     out_samples = synth_->out_samples();
     if (has_f0) {
-      if (rmvpe_path.empty()) throw std::runtime_error("this model uses F0: an RMVPE model (rmvpe.pt) is required");
+      if (rmvpe_path.empty()) throw std::runtime_error("this model uses F0: an AstraF0 or RMVPE model (astraf0.pt / rmvpe.pt) is required");
+      astra = AstraTrack::is_file(rmvpe_path);
       if (o.f0_mode == F0Mode::Rolling) {
         const int need = o.block_samples + 800;
         f0_samples = 5120 * ((need - 1) / 5120 + 1) - 160;
@@ -128,17 +132,23 @@ class DmlPipeline {
       } else {
         f0_samples = o.window_samples;
       }
-      {
+      if (astra) {
+        astra_ = std::make_unique<AstraTrack>(rmvpe_path, o, T, f0_pool ? *f0_pool : pool);
+        f0_samples = astra_->samples;
+        f0_frames = astra_->frames;
+        f0_new_ = astra_->fresh;
+      } else {
         pth::Checkpoint ck(rmvpe_path);
         RmvpeOptions ro;
         ro.samples = f0_samples;
         rmvpe_ = std::make_unique<Rmvpe>(ck, ro, pool);  // used for the mel spectrogram only
         f0_frames = rmvpe_->frames;
+        f0_new_ = f0_frames - 4;
         Tm = rmvpe_->Tm;
         RmvpeGraph rg(g_rmvpe, ck, Tm);
         g_rmvpe.output(rg.out);
       }
-      if (o.f0_mode == F0Mode::Rolling && (f0_frames < 5 || f0_frames - 4 > kCache))
+      if (o.f0_mode == F0Mode::Rolling && (f0_new_ < 1 || f0_new_ > kCache))
         throw std::runtime_error("pipeline: invalid rolling F0 geometry");
       if (o.f0_mode == F0Mode::Full && f0_frames < T) throw std::runtime_error("pipeline: F0 shorter than window");
       build_ms[1] = now_ms() - t2;
@@ -170,7 +180,7 @@ class DmlPipeline {
   const int32_t* last_pitch() const { return last_pitch_; }
   const float* last_pitchf() const { return last_pitchf_; }
   std::vector<double> f0_raw;  // RMVPE estimate of the last call before post-processing (0 = unvoiced)
-  Rmvpe& rmvpe_cpu() { return *rmvpe_; }  // only when has_f0
+  Rmvpe& rmvpe_cpu() { return *rmvpe_; }  // only when has_f0 and not astra
   // drops the graph descriptions (weights) once a backend has consumed them
   void release_graphs() {
     for (Graph* g : {&g_hubert, &g_rmvpe, &g_synth}) {
@@ -180,6 +190,7 @@ class DmlPipeline {
   }
   void reseed() { rng_.seed(opt.seed); }  // restart the noise sequence (after warm-up calls)
   void reset() {
+    if (astra_) astra_->reset();
     std::fill(cache_pitch_.begin(), cache_pitch_.end(), 0);
     std::fill(cache_pitchf_.begin(), cache_pitchf_.end(), 0.f);
     mixer.reset_voicing();
@@ -190,23 +201,27 @@ class DmlPipeline {
   void process_window(StageBackend& be, const float* window, float* out, const float* rnd = nullptr,
                       const float* noise = nullptr, float* phone = nullptr) {
     double t0 = now_ms();
-    if (has_f0) rmvpe_->compute_mel(window + (opt.window_samples - f0_samples));
+    if (rmvpe_) rmvpe_->compute_mel(window + (opt.window_samples - f0_samples));
     be.begin(window);
     double t1 = now_ms();
-    if (has_f0) be.run_f0(rmvpe_->mel(), sal_.data());
+    if (rmvpe_) be.run_f0(rmvpe_->mel(), sal_.data());
     double t2 = now_ms();
-    for (int t = 0; t < f0_frames; ++t) f0_raw[size_t(t)] = f0_[size_t(t)] = Rmvpe::decode(&sal_[size_t(t) * 360]);
+    if (astra_) {
+      astra_->infer(window, f0_.data());
+      std::copy(f0_.begin(), f0_.end(), f0_raw.begin());
+    }
+    for (int t = 0; rmvpe_ && t < f0_frames; ++t) f0_raw[size_t(t)] = f0_[size_t(t)] = Rmvpe::decode(&sal_[size_t(t) * 360]);
     // every call, also while the index is switched off (ratio 0): the history has to follow the F0 cache
-    if (has_f0 && mixer.index) mixer.set_voicing(f0_raw.data(), f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
+    if (has_f0 && mixer.index) mixer.set_voicing(f0_raw.data(), f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0, f0_new_);
     if (has_f0) Pipeline::post_f0(f0_.data(), f0_frames, opt.pitch, pitch_.data(), pitchf_.data());
     if (!has_f0) {
     } else if (opt.f0_mode == F0Mode::Rolling) {
       const int shift = opt.block_samples / 160;
       std::memmove(cache_pitch_.data(), cache_pitch_.data() + shift, sizeof(int32_t) * size_t(kCache - shift));
       std::memmove(cache_pitchf_.data(), cache_pitchf_.data() + shift, sizeof(float) * size_t(kCache - shift));
-      const int n = f0_frames - 4;
-      std::memcpy(cache_pitch_.data() + (kCache - n), pitch_.data() + 3, sizeof(int32_t) * size_t(n));
-      std::memcpy(cache_pitchf_.data() + (kCache - n), pitchf_.data() + 3, sizeof(float) * size_t(n));
+      const int n = f0_new_, from = f0_frames - 1 - n;
+      std::memcpy(cache_pitch_.data() + (kCache - n), pitch_.data() + from, sizeof(int32_t) * size_t(n));
+      std::memcpy(cache_pitchf_.data() + (kCache - n), pitchf_.data() + from, sizeof(float) * size_t(n));
       last_pitch_ = cache_pitch_.data() + (kCache - T);
       last_pitchf_ = cache_pitchf_.data() + (kCache - T);
     } else {
@@ -239,6 +254,8 @@ class DmlPipeline {
  private:
   ThreadPool* pool_ = nullptr;
   std::unique_ptr<Rmvpe> rmvpe_;
+  std::unique_ptr<AstraTrack> astra_;  // instead of rmvpe_
+  int f0_new_ = 0;                     // rolling: frames of the cache a new estimate overwrites
   std::unique_ptr<Synth> synth_;
   std::vector<std::vector<float>> stage_;
   std::vector<const float*> ptrs_;
@@ -345,6 +362,7 @@ class DmlSinglePipeline {
   Slot slot[U_COUNT];
   static constexpr int n_inputs = U_COUNT;
   bool has_f0 = true;
+  bool astra = false;  // F0 by AstraF0 on the CPU: no RMVPE part or stage (g_r empty, a_sal = -1); U_MEL carries the F0 in Hz
   int off_pitchf = 0, off_coarse = 0, off_f0 = 0, off_phone = -1;
   // split = false: everything in `g`.  split = true: three graphs chained on the GPU without a CPU round trip:
   //   g   : RMVPE + F0 processing; output = pemb[hidden*T] | har[Td*upp] | pitchf[T] | coarse[T] | f0_raw[n]
@@ -371,7 +389,7 @@ class DmlSinglePipeline {
   // phone: [768][T] (output of g_h); f0_tail: pitchf[T] | coarse[T] | f0_raw[f0_frames] of this call, the end of the output
   // of g (null for models without F0)
   void edit_phone(float* phone, const float* f0_tail) {
-    if (f0_tail) mixer.set_voicing(f0_tail + 2 * T, f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
+    if (f0_tail) mixer.set_voicing(f0_tail + 2 * T, f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0, f0_new_);
     mixer.apply(phone, true, f0_tail != nullptr, *pool_);
     ms_index = mixer.ms_last;
   }
@@ -442,9 +460,10 @@ class DmlSinglePipeline {
     n_speakers = synth_->n_speakers;
     double t1b = now_ms();
     const bool rolling = o.f0_mode == F0Mode::Rolling;
-    X sal;
+    X sal, f0;
     if (has_f0) {
-      if (rmvpe_path.empty()) throw std::runtime_error("this model uses F0: an RMVPE model (rmvpe.pt) is required");
+      if (rmvpe_path.empty()) throw std::runtime_error("this model uses F0: an AstraF0 or RMVPE model (astraf0.pt / rmvpe.pt) is required");
+      astra = AstraTrack::is_file(rmvpe_path);
       if (rolling) {
         const int need = o.block_samples + 800;
         f0_samples = 5120 * ((need - 1) / 5120 + 1) - 160;
@@ -452,10 +471,23 @@ class DmlSinglePipeline {
       } else {
         f0_samples = o.window_samples;
       }
-      rmvpe_ = std::make_unique<Rmvpe>(Rmvpe::MelOnly{}, f0_samples, pool);  // the mel spectrogram; rmvpe.pt is not needed for it
-      f0_frames = rmvpe_->frames;
-      Tm = rmvpe_->Tm;
-      if (reuse && reuse->rmvpe) {
+      if (astra) {
+        astra_ = std::make_unique<AstraTrack>(rmvpe_path, o, T, pool);
+        f0_samples = astra_->samples;
+        f0_frames = astra_->frames;
+        f0_new_ = astra_->fresh;
+        f0_hz_.resize(size_t(f0_frames));
+        f0_in_.resize(size_t(f0_frames));
+        slot[U_MEL] = {0, int(g.runtime_inputs())};
+        f0 = g.input({1, 1, u32(f0_frames), 1});
+      } else {
+        rmvpe_ = std::make_unique<Rmvpe>(Rmvpe::MelOnly{}, f0_samples, pool);  // the mel spectrogram; rmvpe.pt is not needed for it
+        f0_frames = rmvpe_->frames;
+        f0_new_ = f0_frames - 4;
+        Tm = rmvpe_->Tm;
+      }
+      if (astra) {
+      } else if (reuse && reuse->rmvpe) {
         reused_rmvpe = true;
         slot[U_MEL] = {3, 0};
       } else {
@@ -472,11 +504,11 @@ class DmlSinglePipeline {
         sal = at.map(rp->sal);
         if (staged) g_r.output(sal);
       }
-      if (staged) {
+      if (staged && !astra) {
         a_sal = int(g.runtime_inputs());
         sal = g.input({1, 1, u32(Tm), 360});
       }
-      if (rolling && (f0_frames < 5 || f0_frames - 4 > Pipeline::kCache))
+      if (rolling && (f0_new_ < 1 || f0_new_ > Pipeline::kCache))
         throw std::runtime_error("pipeline: invalid rolling F0 geometry");
       if (!rolling && f0_frames < T) throw std::runtime_error("pipeline: F0 shorter than window");
     }
@@ -531,7 +563,7 @@ class DmlSinglePipeline {
       const Synth& sy = *synth_;
       const u32 n = u32(f0_frames), Tt = u32(T);
       // ---- F0 on the GPU ----
-      X f0 = F0Graph::decode(g, sal, f0_frames);
+      if (!astra) f0 = F0Graph::decode(g, sal, f0_frames);
       slot[U_SHIFT] = {0, int(g.runtime_inputs())};
       X shift = g.input({1, 1, 1, 1});
       X fi = g.mul(F0Graph::interpolate(g, f0, f0_frames), Graph::strided(shift, {1, 1, n, 1}, {0, 0, 0, 0}));
@@ -539,17 +571,17 @@ class DmlSinglePipeline {
       X pf, coarse;
       if (rolling) {
         // cache semantics of pipeline.hpp restricted to the last T frames: shift by block/160, then frames
-        // [3, n-1) of the new estimate overwrite the tail
-        const int k = f0_frames - 4, sh = o.block_samples / 160;
+        // [from, n-1) of the new estimate overwrite the tail (from = 3 with RMVPE)
+        const int k = f0_new_, from = f0_frames - 1 - k, sh = o.block_samples / 160;
         slot[U_STATE] = {0, int(g.runtime_inputs())};
         // state = pitchf[T] | coarse[T] of the previous call.  The coarse values are carried too because a cleared
         // cache holds coarse 0, which the quantiser never produces (it maps 0 Hz to 1).
         X state = g.input({1, 1, 1, 2 * Tt});
         if (k >= T) {
-          pf = g.slice(row, 3, u32(3 + k - T), Tt);
+          pf = g.slice(row, 3, u32(from + k - T), Tt);
           coarse = F0Graph::quantise(g, pf);
         } else {
-          X fresh = g.slice(row, 3, 3, u32(k));
+          X fresh = g.slice(row, 3, u32(from), u32(k));
           pf = g.join2(g.slice(state, 3, u32(sh), u32(T - k)), fresh, 3);
           coarse = g.join2(g.slice(state, 3, u32(T + sh), u32(T - k)), F0Graph::quantise(g, fresh), 3);
         }
@@ -647,10 +679,20 @@ class DmlSinglePipeline {
     }
   }
 
+  // Clears what the CPU side keeps between calls; a backend calls it when it clears its own state (reset_state).
+  void reset_history() {
+    mixer.reset_voicing();
+    if (astra_) astra_->reset();
+  }
+
   // rnd: [Tf][inter] as for the CPU pipeline; noise: [noise_floats()] as for the CPU pipeline
   void process_window(SingleBackend& be, const float* window, float* out, const float* rnd = nullptr, const float* noise = nullptr) {
     const double t0 = now_ms();
-    if (has_f0) rmvpe_->compute_mel(window + (opt.window_samples - f0_samples));
+    if (rmvpe_) rmvpe_->compute_mel(window + (opt.window_samples - f0_samples));
+    if (astra_) {
+      astra_->infer(window, f0_hz_.data());
+      for (size_t i = 0; i < f0_in_.size(); ++i) f0_in_[i] = float(f0_hz_[i]);
+    }
     if (!rnd) {
       rng_.fill(rnd_.data(), rnd_n_);
       rnd = rnd_.data();
@@ -666,7 +708,7 @@ class DmlSinglePipeline {
       for (int c = 0; c < C; ++c) rnd_t_[size_t(c) * Tf + t] = rnd[size_t(t) * C + c];
     shift_ = float(std::pow(2.0, opt.pitch / 12.0));
     ptrs_[U_WAVE] = window;
-    ptrs_[U_MEL] = has_f0 ? rmvpe_->mel() : nullptr;
+    ptrs_[U_MEL] = astra_ ? f0_in_.data() : rmvpe_ ? rmvpe_->mel() : nullptr;
     ptrs_[U_SHIFT] = has_f0 ? &shift_ : nullptr;
     ptrs_[U_NOISE] = has_f0 ? noise : nullptr;
     ptrs_[U_RND] = rnd_t_.data();
@@ -678,6 +720,10 @@ class DmlSinglePipeline {
 
  private:
   std::unique_ptr<Rmvpe> rmvpe_;
+  std::unique_ptr<AstraTrack> astra_;  // instead of rmvpe_
+  int f0_new_ = 0;                     // rolling: frames of the cache a new estimate overwrites
+  std::vector<double> f0_hz_;
+  std::vector<float> f0_in_;
   std::shared_ptr<const RmvpePart> made_rmvpe_;
   std::unique_ptr<Synth> synth_;
   std::unique_ptr<SynthGraph> sgc_;

@@ -134,9 +134,9 @@ export const ja: Dict = {
   confirmDelete: "「{name}」を削除しますか? インデックスとアイコンも削除されます。",
   select: "選択",
 
-  sharedModels: "共用モデル (HuBERT / RMVPE)",
+  sharedModels: "共用モデル (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "変換には 2 つの共用モデルファイルが必要です。RVC 公式のリポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
+    "変換には 2 つの共用モデルファイルが必要です。RVC と AstraF0 の公式リポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
   sharedEmbedder:
     "選択中のモデルは特徴抽出モデル {name} で学習されています。Applio のリポジトリ ({license} ライセンス) から 1 度だけ取得し、SHA-256 で照合します。",
   sharedCausal:
@@ -264,9 +264,9 @@ export const ja: Dict = {
   tModelsHelp: "すべてのボイスモデルを、インデックスとアイコンごと削除します。",
   tCache: "GPU キャッシュ",
   tCacheHelp: "GPU 用にコンパイルした結果です。次に必要になったときに作り直します (時間がかかります)。",
-  tSharedModels: "共用モデル (HuBERT / RMVPE)",
+  tSharedModels: "共用モデル (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "次にサーバを起動したとき、または「取得する」ボタンで、もう一度ダウンロードします (約 370 MB)。",
+    "次にサーバを起動したとき、または「取得する」ボタンで、もう一度ダウンロードします (約 190 MB)。",
   tTls: "HTTPS の証明書",
   tTlsHelp: "次にサーバを起動したときに作り直します。ブラウザの警告がもう一度出ます。",
   tLogs: "ログ",
@@ -339,6 +339,10 @@ export const ja: Dict = {
   solaRange: "つなぎ目の探索幅 (ms)",
   solaHelp:
     "つなぎ目が最もなめらかになる位置を探す幅 (SOLA)。そのぶん遅延が増えます。0 で探しません。変えるとエンジンを作り直します。",
+  f0Estimator: "音高の推定 (F0)",
+  f0EstimatorHelp:
+    "AstraF0 は処理が軽く、ファイルも小さい方式です。RMVPE は従来の方式で、選んだときにファイル (約 180 MB) を取得します。",
+  f0EstimatorPending: "{name} を用意できるまでは、{other} で動作します。",
   liteMode: "軽量化モード",
   liteModeOriginal: "オリジナル",
   liteMode1: "軽量化モード 1",

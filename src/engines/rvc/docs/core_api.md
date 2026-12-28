@@ -41,7 +41,7 @@
   → チャンク (chunk_sec) がたまるまで保持
   → (ノイズ対策: ハイパス / ローパス → 音量の測定 → ノイズゲートの判定。4 節。既定は無効)
   → 推論窓 = context_sec + chunk_sec + crossfade_sec + sola_sec を作ってモデルを実行
-       HuBERT → (index 検索 + protect) → RMVPE (F0 ありのモデル) → synth
+       HuBERT → (index 検索 + protect) → AstraF0 か RMVPE (F0 ありのモデル) → synth
   → SOLA (つなぎ位置の探索) + クロスフェード       → モデルのレートで chunk_sec 分
   → (ノイズ対策: 音量調整)
   → 周波数変換 モデルのレート → out_sample_rate   (同じレートなら素通し)
@@ -69,7 +69,7 @@
 | `backend` | int | — | CPU | `RVCN_BACKEND_CPU / TENSORRT / DIRECTML / METAL` | 作り直し | 実行するバックエンド |
 | `synth_path` | 文字列 | — | (必須) | RVC v2 の `.pth` | 作り直し | 声のモデル (F0 あり / なし、32 / 40 / 48 kHz。ファイルから読む)。Applio の RefineGAN のモデルは 24 / 32 kHz |
 | `hubert_path` | 文字列 | — | (必須) | HuBERT base の重み (fairseq `hubert_base.pt`、または transformers `pytorch_model.bin`) | 作り直し | 声のモデルが学習に使ったもの (`rvcn_probe_model` の `embedder`) |
-| `rmvpe_path` | 文字列 | — | NULL | `rmvpe.pt` | 作り直し | F0 ありのモデルでは必須。F0 なしなら NULL 可 |
+| `rmvpe_path` | 文字列 | — | NULL | `astraf0.pt` か `rmvpe.pt` | 作り直し | F0 の推定に使うモデル。どちらかはファイルの中身で見分ける。F0 ありのモデルでは必須。F0 なしなら NULL 可 |
 | `cache_dir` | 文字列 | — | NULL | | 作り直し | GPU バックエンドのコンパイル結果の置き場 (NULL: キャッシュしない) |
 | **`in_sample_rate`** | int | Hz | 0 (= 16000) | 0、8000〜192000 | **即時** (`set_sample_rates`。状態は消える) | `process` に渡す音声のレート |
 | **`out_sample_rate`** | int | Hz | 0 (= モデルのレート) | 0、8000〜192000 | **即時** (同上) | `process` が返す音声のレート |
@@ -87,7 +87,7 @@
 | `f0_mode` | int | — | ROLLING | `RVCN_F0_ROLLING / FULL` | 作り直し | F0 推定の範囲 (rolling: 新しい部分だけ) |
 | `precision` | int | — | DEFAULT | `RVCN_PRECISION_DEFAULT / FP32 / FP16` | 作り直し | 精度 (バックエンドごとの意味は 12 節) |
 | `device` | int | — | −1 | | 作り直し | GPU の番号 (−1: 既定) |
-| `threads` | int | 本 | 4 | 1〜256 | 作り直し | CPU スレッド数 (CPU: 全段、Metal: RMVPE、他: 無視) |
+| `threads` | int | 本 | 4 | 1〜256 | 作り直し | CPU スレッド数 (CPU: 全段、Metal: AstraF0 / RMVPE、他: 無視) |
 | `cpus` / `n_cpus` | int 配列 | — | なし | | 作り直し | スレッドごとの論理 CPU。`cpus[0]` は作成を呼んだスレッドに適用 |
 | `spin_us` | int | µs | −1 (既定) | | 作り直し | ワーカーが仕事の後に空回りして待つ時間 |
 | `seed` | u64 | — | 0 (既定) | | 作り直し | 雑音の種。CPU では同じ種 + 同じ入力 = 同じ出力 |
@@ -421,10 +421,12 @@ F0 の履歴、クロスフェードの持ち越し、軽量化モード 2 の�
 | HuBERT / RMVPE の使いまわし | なし | **あり** (4 節。生きているストリームと条件が同じなら) | コンパイル結果は使いまわさない (グラフを分けると変換が遅くなる)。グラフの部品を主記憶に保持して読み直しを省く (4 節) | なし |
 | index あり | 同じ構成のまま検索 | 同じ 4 グラフのまま、HuBERT の出力を CPU に戻して検索 (少し遅い) | HuBERT / synth を別グラフにして間で CPU 検索 (ratio 0 でも少し遅い) | F0 あり: 構成そのまま。F0 なし: 2 グラフ |
 | 出力の再現性 | 同じ種 + 同じ入力でビット一致。分け方によらずビット一致 | CPU とは数値が少し違う。分け方によらずビット一致 (fp32) | CPU とは少し違う。分け方 (チャンク / 素数長) で CPU との SNR が同じ | 同左 |
-| `threads` | 全段 | 無視 | 無視 | RMVPE (F0 あり) |
+| `threads` | 全段 | 無視 | 無視 | AstraF0 / RMVPE (F0 あり) |
 | 軽量化モード 2 | 因果的 HuBERT (CPU で逐次計算) | モード 1 で動く | モード 1 で動く | モード 1 で動く |
 | `cache_dir` | 使わない | プラン (HuBERT と RMVPE は長さごとに 1 つで声のモデル間で共通、synth は声のモデルごとに 1 つ)。鍵はファイルの中身の指紋 + 長さ + 設定 (4 節) | — | — |
 
+- **AstraF0** を渡したときは、どのバックエンドでも F0 の推定を CPU で行う (fp32。Metal 以外の GPU バックエンドでは 1 スレッド)。RMVPE のグラフは作らず、`description` に
+  `astraf0=fp32(cpu)` と出る。TensorRT は 3 グラフになる。
 - 周波数変換・チャンクへの分割・SOLA・クロスフェード・待ち行列は**全バックエンド共通の 1 か所** (`src/rvcn_stream.cpp`、CPU で実行)
   にあり、バックエンドは「16 kHz の窓 → モデルのレートの末尾」だけを担当する。任意長入力や周波数変換の挙動はバックエンドで変わらない。
 - GPU バックエンドは作成時に 3 回空回ししてコンパイルを済ませてから返す。

@@ -10,12 +10,13 @@ vcclient-server: ボイスチェンジャーのサーバ (server-core + REST / W
   --data-dir DIR        モデルと状態の置き場。既定: Linux $XDG_DATA_HOME/vcclient (無ければ ~/.local/share/vcclient)、
                         Windows %APPDATA%\\vcclient、macOS ~/Library/Application Support/vcclient
   --hubert PATH         hubert_base.pt。既定: <data-dir>/shared/hubert_base.pt (無ければ自動で取得する)
-  --rmvpe PATH          rmvpe.pt。既定: <data-dir>/shared/rmvpe.pt (同上。F0 なしのモデルだけなら無くてよい)
-                        --hubert / --rmvpe で場所を明示したファイルは、取得も照合もしない
+  --astraf0 PATH        astraf0.pt (音高の推定)。既定: <data-dir>/shared/astraf0.pt (設定で選ばれていれば自動で取得する)
+  --rmvpe PATH          rmvpe.pt (音高の推定)。既定: <data-dir>/shared/rmvpe.pt (同上)
+                        --hubert / --astraf0 / --rmvpe で場所を明示したファイルは、取得も照合もしない
   --causal-hubert PATH  因果的 HuBERT のファイル (軽量化モード 2 が使う)。既定: <data-dir>/shared/causal_hubert/ の下
                         (軽量化モード 2 を選んだときに自動で取得する)。場所を明示したファイルは、取得も照合もしない
-  --no-auto-download    共用モデル (HuBERT / RMVPE など) が無くても自動で取得しない (外部への通信をしない)
-  --shared-models-url URL  取得元の差し替え (ミラーや社内配布用)。URL/hubert_base.pt と URL/rmvpe.pt を取りに行く
+  --no-auto-download    共用モデル (HuBERT / AstraF0 など) が無くても自動で取得しない (外部への通信をしない)
+  --shared-models-url URL  取得元の差し替え (ミラーや社内配布用)。URL/hubert_base.pt、URL/astraf0.pt、URL/rmvpe.pt を取りに行く
                         (特徴抽出モデルは URL/embedders/、因果的 HuBERT は URL/causal_hubert/ の下)
                         (HTTPS のみ。差し替えても SHA-256 は照合する)
   --sample-models-url URL  サンプルモデルの取得元の差し替え (同じ流儀。URL/<配布元でのパス> を取りに行く。SHA-256 は照合する)
@@ -114,6 +115,7 @@ fn reset_and_exit(
     log_dir: Option<PathBuf>,
     hubert_explicit: bool,
     rmvpe_explicit: bool,
+    astraf0_explicit: bool,
 ) -> ! {
     use server_core::reset;
     let names: Vec<&str> = targets
@@ -135,6 +137,7 @@ fn reset_and_exit(
         log_dir,
         hubert_explicit,
         rmvpe_explicit,
+        astraf0_explicit,
     };
     let usage = reset::usage(&layout);
     println!("データディレクトリ: {}", usage.data_dir);
@@ -197,6 +200,7 @@ fn main() {
     let mut data_dir: Option<PathBuf> = None;
     let (mut hubert, mut rmvpe, mut cache_dir, mut backend_dir) =
         (None, None, None, None::<PathBuf>);
+    let mut astraf0: Option<PathBuf> = None;
     let mut causal_hubert: Option<PathBuf> = None;
     let mut listen = "127.0.0.1".to_string();
     let mut port: Option<u16> = None;
@@ -233,6 +237,7 @@ fn main() {
             "--data-dir" => data_dir = Some(value("--data-dir").into()),
             "--hubert" => hubert = Some(PathBuf::from(value("--hubert"))),
             "--rmvpe" => rmvpe = Some(PathBuf::from(value("--rmvpe"))),
+            "--astraf0" => astraf0 = Some(value("--astraf0").into()),
             "--causal-hubert" => causal_hubert = Some(value("--causal-hubert").into()),
             "--cache-dir" => cache_dir = Some(PathBuf::from(value("--cache-dir"))),
             "--backend-dir" => backend_dir = Some(value("--backend-dir").into()),
@@ -344,6 +349,7 @@ fn main() {
             log_dir,
             hubert.is_some(),
             rmvpe.is_some(),
+            astraf0.is_some(),
         );
     }
     // ウィンドウつきのときは、同じ PC のほかのプログラムから勝手に操作されないように、トークンを必ず付ける
@@ -445,6 +451,7 @@ fn main() {
     let server_core = ServerCore::new(ServerCoreOptions {
         hubert: hubert.unwrap_or_else(|| data_dir.join("shared/hubert_base.pt")),
         rmvpe: rmvpe.unwrap_or_else(|| data_dir.join("shared/rmvpe.pt")),
+        astraf0,
         causal_hubert,
         cache_dir,
         device_rate,

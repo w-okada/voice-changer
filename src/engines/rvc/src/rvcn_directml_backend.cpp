@@ -137,7 +137,7 @@ extern "C" int rvcn_directml_create(const rvcn_backend_params* p, rvcn_backend_i
     const std::string hkey = file_fingerprint(p->hubert_path) + "|" + std::to_string(po.window_samples) + "|gemm";
     int f0_samples = po.window_samples;  // same rule as the pipeline
     if (po.f0_mode != F0Mode::Full) f0_samples = std::min(f0_samples, 5120 * ((po.block_samples + 800 - 1) / 5120 + 1) - 160);
-    const std::string rkey = p->rmvpe_path ? file_fingerprint(p->rmvpe_path) + "|" + std::to_string(f0_samples) : "";
+    const std::string rkey = p->rmvpe_path && !AstraTrack::is_file(p->rmvpe_path) ? file_fingerprint(p->rmvpe_path) + "|" + std::to_string(f0_samples) : "";
     dml::GraphParts parts;
     {
       std::lock_guard<std::mutex> lock(g_parts.m);
@@ -238,8 +238,8 @@ extern "C" int rvcn_directml_create(const rvcn_backend_params* p, rvcn_backend_i
     out->samples_per_frame = sp.sr / 100;
     out->speaker_needs_rebuild = 1;
     out->build_ms = dml::qpc_ms() - t0;
-    std::snprintf(out->description, sizeof out->description, "directml (%s) %s gemm-hubert fp32%s",
-                  b->dev->adapter_name.c_str(), with_index ? (sp.has_f0 ? "3-graphs+cpu-index" : "2-graphs+cpu-index") : "single-graph record-once", p->precision == RVCN_PRECISION_FP16 ? " (fp16 requested: not offered by this form, running fp32)" : "");
+    std::snprintf(out->description, sizeof out->description, "directml (%s) %s gemm-hubert fp32%s%s",
+                  b->dev->adapter_name.c_str(), with_index ? (sp.has_f0 ? "3-graphs+cpu-index" : "2-graphs+cpu-index") : "single-graph record-once", sp.astra ? " astraf0=fp32(cpu)" : "", p->precision == RVCN_PRECISION_FP16 ? " (fp16 requested: not offered by this form, running fp32)" : "");
     out->process_window = d_process;
     out->reset = d_reset;
     out->set_pitch = d_set_pitch;

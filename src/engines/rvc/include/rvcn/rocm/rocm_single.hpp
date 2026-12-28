@@ -13,17 +13,17 @@ struct RocmSingle : dml::SingleBackend {
   using P = dml::DmlSinglePipeline;
   Context& cx;
   P& p;
-  Engine *eh, *er;                 // HuBERT; RMVPE (null: a model without F0)
+  Engine *eh, *er;                 // HuBERT; RMVPE (null: a model without F0, or AstraF0)
   std::unique_ptr<Engine> ea, ec;  // F0 processing (null: a model without F0); synthesizer
   // The phone tensor goes HuBERT -> host -> P::edit_phone (index search) -> synthesizer instead of staying on the GPU.
   const bool index_roundtrip;
 
   RocmSingle(Context& c, P& pl, bool index_rt, Engine* hubert, Engine* rmvpe)
       : cx(c), p(pl), eh(hubert), er(rmvpe), index_roundtrip(index_rt) {
-    if (!pl.split || !pl.staged || !hubert || (pl.has_f0 && !rmvpe)) throw std::runtime_error("rocm: the staged form is required");
+    if (!pl.split || !pl.staged || !hubert || (pl.has_f0 && !pl.astra && !rmvpe)) throw std::runtime_error("rocm: the staged form is required");
     if (pl.has_f0) {
       ea = std::make_unique<Engine>(c, pl.g, "f0");
-      ea->bind_input(pl.a_sal, er->out_dev());
+      if (er) ea->bind_input(pl.a_sal, er->out_dev());
     }
     ec = std::make_unique<Engine>(c, pl.g_c, "synth");
     if (!index_rt) ec->bind_input(pl.c_phone, eh->out_dev());
@@ -41,7 +41,7 @@ struct RocmSingle : dml::SingleBackend {
     eh->enqueue();
     if (index_roundtrip || p.off_phone >= 0) eh->download();
     if (ea) {
-      er->enqueue();
+      if (er) er->enqueue();
       ea->enqueue();
       ea->download(size_t(p.a_tail), size_t(2 * p.T + p.f0_frames));
     }
@@ -59,7 +59,7 @@ struct RocmSingle : dml::SingleBackend {
     if (p.off_phone >= 0) std::memcpy(out + p.off_phone, eh->out_host(), eh->out_elems * 4);
   }
   void reset_state() override {
-    p.mixer.reset_voicing();
+    p.reset_history();
     cx.use();
     if (ea && p.slot[P::U_STATE].graph >= 0) ea->zero_input(p.slot[P::U_STATE].index);
     cx.sync();

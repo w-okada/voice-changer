@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BackendName, GpuRuntimeInfo, LiteMode, Precision } from "../api/types";
+import type { BackendName, F0Estimator, GpuRuntimeInfo, LiteMode, Precision } from "../api/types";
 import { Dialog } from "../components/Dialog";
 import { RangeSlider, Rows, Slider } from "../components/Slider";
 import { DeviceErrorNotice, DeviceSelect, ExclusiveCheck, useMonitorBlocked } from "./Controls";
@@ -388,6 +388,14 @@ export function AdvancedDialog(props: { onClose: () => void }) {
         : lite2File && lite2File.state !== "ready"
           ? t("liteMode2Pending")
           : null;
+  // 選んだ推定方法のファイルを用意できるまでは、もう一方が使えればそれで動く
+  const f0Selected = g.f0_estimator;
+  const f0Names = { astraf0: "AstraF0", rmvpe: "RMVPE" };
+  const f0Other: F0Estimator = f0Selected === "rmvpe" ? "astraf0" : "rmvpe";
+  const f0Pending =
+    f0Selected !== undefined &&
+    status?.shared_models?.[f0Selected]?.state !== "ready" &&
+    status?.shared_models?.[f0Other]?.state === "ready";
   return (
     <Dialog title={t("advancedSettings")} onClose={props.onClose}>
       {hint ? (
@@ -438,6 +446,25 @@ export function AdvancedDialog(props: { onClose: () => void }) {
           ))}
         </select>
       </label>
+      {f0Selected !== undefined ? (
+        <label className="field">
+          <span>{t("f0Estimator")}</span>
+          <select
+            value={f0Selected}
+            data-testid="f0-estimator"
+            onChange={(e) => void actions.patch({ f0_estimator: e.target.value as F0Estimator })}
+          >
+            <option value="astraf0">{f0Names.astraf0}</option>
+            <option value="rmvpe">{f0Names.rmvpe}</option>
+          </select>
+          <span className="muted small">{t("f0EstimatorHelp")}</span>
+          {f0Pending ? (
+            <span className="notice small" data-testid="f0-note">
+              {t("f0EstimatorPending", { name: f0Names[f0Selected], other: f0Names[f0Other] })}
+            </span>
+          ) : null}
+        </label>
+      ) : null}
       {g.lite_mode !== undefined ? (
         <label className="field">
           <span>{t("liteMode")}</span>
@@ -729,12 +756,12 @@ export function ServerInfoDialog(props: { onClose: () => void }) {
             <dt>{t("sharedModels")}</dt>
             <dd>
               {files.sources.map((s, i) => {
-                // hubert / rmvpe のほかに、ContentVec 以外の特徴抽出モデル (状態は embedders の中) と、因果的 HuBERT
+                // hubert / rmvpe / astraf0 のほかに、ContentVec 以外の特徴抽出モデル (状態は embedders の中) と、因果的 HuBERT
                 // (causal_huberts の中) が並ぶ
                 const sm = status?.shared_models;
                 const state =
-                  s.name === "hubert" || s.name === "rmvpe"
-                    ? sm?.[s.name].state
+                  s.name === "hubert" || s.name === "rmvpe" || s.name === "astraf0"
+                    ? sm?.[s.name]?.state
                     : (
                         sm?.embedders?.find((e) => e.name === s.name) ??
                         sm?.causal_huberts?.find((e) => e.name === s.name)

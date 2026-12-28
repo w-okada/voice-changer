@@ -54,6 +54,7 @@ impl Server {
             data_dir: data,
             hubert: assets.join("downloads/hf/hubert_base.pt"),
             rmvpe: assets.join("downloads/hf/rmvpe.pt"),
+            astraf0: Some(assets.join("downloads/hf/astraf0.pt")),
             causal_hubert: None,
             cache_dir: None,
             device_rate: 48_000,

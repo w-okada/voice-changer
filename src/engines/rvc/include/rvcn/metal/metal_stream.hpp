@@ -25,8 +25,8 @@ struct MetalStage : dml::StageBackend {
   MetalStage(Context& c, dml::DmlPipeline& pl, const Options& oh, const Options& orm, const Options& os, bool ch,
              const std::string& rmvpe_path, int f0_cpu_threads, int spin_us)
       : p(pl), eh(c, pl.g_hubert, oh, "hubert"), es(c, pl.g_synth, os, "synth"), chain(ch) {
-    if (!pl.has_f0) {
-      // model without F0: no RMVPE at all (neither GPU engine nor CPU fallback)
+    if (!pl.has_f0 || pl.astra) {
+      // model without F0, or AstraF0 (run by the pipeline): no RMVPE at all (neither GPU engine nor CPU fallback)
     } else if (f0_cpu_threads > 0) {
       f0_pool = std::make_unique<ThreadPool>(f0_cpu_threads, std::vector<int>{}, spin_us);
       pth::Checkpoint ck(rmvpe_path);
@@ -157,7 +157,7 @@ struct MetalSingle : dml::SingleBackend {
     if (p.off_phone >= 0) std::memcpy(out + p.off_phone, ph, eh->out_elems * 4);
   }
   void reset_state() override {
-    p.mixer.reset_voicing();
+    p.reset_history();
     if (ea && p.slot[P::U_STATE].graph >= 0) ea->zero_input(p.slot[P::U_STATE].index);
   }
   std::vector<float> phone_buf_;

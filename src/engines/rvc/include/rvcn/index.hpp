@@ -461,18 +461,18 @@ class IndexMixer {
 
   // Records which frames of this call are voiced.  f0_raw: the n RMVPE estimates (0 = unvoiced) before interpolation.
   // shift > 0: rolling F0, the same bookkeeping as the F0 cache (move by `shift` frames, then the frames [3, n - 1) of the
-  // new estimate become the newest ones); shift == 0: the estimate covers the window, frame 0 first.
+  // new estimate become the newest ones; fresh > 0: its last `fresh` frames before the final one instead); shift == 0: the estimate covers the window, frame 0 first.
   template <class F>
-  void set_voicing(const F* f0_raw, int n, int shift) {
+  void set_voicing(const F* f0_raw, int n, int shift, int fresh = 0) {
     const int T = int(voiced_.size());
     if (shift <= 0) {
       for (int t = 0; t < T && t < n; ++t) voiced_[size_t(t)] = f0_raw[t] > F(0);
       return;
     }
-    const int k = n - 4;
+    const int k = fresh > 0 ? fresh : n - 4;
     for (int t = 0; t < T; ++t) {  // ascending: reads are never behind writes
       const int src = t - (T - k);
-      if (src >= 0) voiced_[size_t(t)] = f0_raw[3 + src] > F(0);
+      if (src >= 0) voiced_[size_t(t)] = f0_raw[n - 1 - k + src] > F(0);
       else voiced_[size_t(t)] = t + shift < T ? voiced_[size_t(t + shift)] : 0;
     }
   }

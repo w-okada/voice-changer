@@ -134,9 +134,9 @@ export const ko: Dict = {
   confirmDelete: "“{name}” 모델을 삭제할까요? 인덱스와 아이콘도 함께 삭제됩니다.",
   select: "선택",
 
-  sharedModels: "공용 모델 (HuBERT / RMVPE)",
+  sharedModels: "공용 모델 (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "음성 변환에는 공용 모델 파일 2개가 필요합니다. RVC 공식 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
+    "음성 변환에는 공용 모델 파일 2개가 필요합니다. RVC와 AstraF0의 공식 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
   sharedEmbedder:
     "선택한 모델은 특징 추출 모델 {name}(으)로 학습되었습니다. Applio 저장소 ({license} 라이선스)에서 한 번만 내려받고 SHA-256으로 검증합니다.",
   sharedCausal:
@@ -264,8 +264,8 @@ export const ko: Dict = {
   tModelsHelp: "모든 음성 모델이 인덱스 파일, 아이콘과 함께 삭제됩니다.",
   tCache: "GPU 캐시",
   tCacheHelp: "컴파일된 GPU 엔진입니다. 다음에 필요할 때 다시 만듭니다 (시간이 걸립니다).",
-  tSharedModels: "공용 모델 (HuBERT / RMVPE)",
-  tSharedModelsHelp: "다음에 서버를 시작할 때 또는 다운로드 버튼을 누르면 다시 내려받습니다 (약 370 MB).",
+  tSharedModels: "공용 모델 (HuBERT / AstraF0 / RMVPE)",
+  tSharedModelsHelp: "다음에 서버를 시작할 때 또는 다운로드 버튼을 누르면 다시 내려받습니다 (약 190 MB).",
   tTls: "HTTPS 인증서",
   tTlsHelp: "다음에 서버를 시작할 때 새로 만듭니다. 브라우저 경고가 다시 표시됩니다.",
   tLogs: "로그",
@@ -339,6 +339,10 @@ export const ko: Dict = {
   solaRange: "이음매 탐색 범위 (ms)",
   solaHelp:
     "가장 매끄러운 이음 위치를 찾는 범위(SOLA)입니다. 그만큼 지연이 늘어납니다. 0이면 찾지 않습니다. 변경하면 엔진을 다시 만듭니다.",
+  f0Estimator: "음높이 추정 (F0)",
+  f0EstimatorHelp:
+    "AstraF0는 처리가 가볍고 파일도 작습니다. RMVPE는 기존 방식이며, 선택할 때 파일 (약 180 MB)을 내려받습니다.",
+  f0EstimatorPending: "{name}이(가) 준비될 때까지는 {other}(으)로 동작합니다.",
   liteMode: "경량 모드",
   liteModeOriginal: "원본",
   liteMode1: "경량 모드 1",

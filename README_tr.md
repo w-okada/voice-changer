@@ -25,7 +25,7 @@ v3 baştan yazılmıştır. v2 ve önceki sürümlerin ayarları, verileri ve AP
 | F0 (perde) | var / yok |
 | Örnekleme hızı | 32 kHz / 40 kHz / 48 kHz |
 | Öznitelik çıkarıcı | RVC'nin resmî `hubert_base` modeli (ContentVec) |
-| Perde tahmincisi | RMVPE |
+| Perde tahmincisi | AstraF0 (varsayılan), RMVPE |
 | İndeks | faiss IVF Flat (RVC'nin oluşturduğu `.index` dosyası) |
 
 Öznitelik çıkarıcı olarak Çince, Japonca veya Korece HuBERT, SPIN ya da SPIN v2 kullanılarak Applio ile eğitilmiş modeller de kullanılabilir (gereken
@@ -86,7 +86,7 @@ dönüşümü dâhildir). Dönüştürülen sesi duyana kadar geçen süre (geci
 | Mac | 808 MB | 6.8 MB |
 | Linux | (paket yok; kaynak koddan çalışır) | 8.4 MB |
 
-Her iki sürüm de ilk başlatmada dönüştürme için gereken ortak modelleri ayrıca indirir (v3 için yaklaşık 360 MB).
+Her iki sürüm de ilk başlatmada dönüştürme için gereken ortak modelleri ayrıca indirir (v3 için yaklaşık 190 MB).
 
 ## Kullanım
 
@@ -114,7 +114,7 @@ bazı antivirüs ürünleri de uygulamayı yanlışlıkla zararlı olarak işare
 
 ### 2. İlk başlatma
 
-Dönüştürme için gereken ortak modeller (HuBERT ve RMVPE, toplam yaklaşık 360 MB) ilk başlatmada Hugging Face'ten
+Dönüştürme için gereken ortak modeller (HuBERT ve AstraF0, toplam yaklaşık 190 MB) ilk başlatmada Hugging Face ve GitHub'dan
 indirilir. İlerleme ekranda gösterilir.
 
 Uygulamayla birlikte ses modeli gelmez. Aşağıdaki yollardan biriyle bir model hazırlayın:

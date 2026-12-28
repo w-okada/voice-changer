@@ -137,9 +137,9 @@ export const de: Dict = {
   confirmDelete: "„{name}“ löschen? Index und Symbol werden ebenfalls gelöscht.",
   select: "Auswählen",
 
-  sharedModels: "Gemeinsame Modelle (HuBERT / RMVPE)",
+  sharedModels: "Gemeinsame Modelle (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "Die Stimmumwandlung benötigt zwei gemeinsame Modelldateien. Sie werden einmalig aus dem offiziellen RVC-Repository ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
+    "Die Stimmumwandlung benötigt zwei gemeinsame Modelldateien. Sie werden einmalig aus den offiziellen Repositorys von RVC und AstraF0 ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
   sharedEmbedder:
     "Das ausgewählte Modell wurde mit dem Merkmalsmodell {name} trainiert. Es wird einmalig aus dem Applio-Repository ({license}-Lizenz) heruntergeladen und per SHA-256 geprüft.",
   sharedCausal:
@@ -275,9 +275,9 @@ export const de: Dict = {
   tCache: "GPU-Cache",
   tCacheHelp:
     "Kompilierte GPU-Engines. Sie werden neu erstellt, sobald sie wieder benötigt werden (das dauert eine Weile).",
-  tSharedModels: "Gemeinsame Modelle (HuBERT / RMVPE)",
+  tSharedModels: "Gemeinsame Modelle (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "Sie werden beim nächsten Serverstart oder über die Download-Schaltfläche erneut heruntergeladen (etwa 370 MB).",
+    "Sie werden beim nächsten Serverstart oder über die Download-Schaltfläche erneut heruntergeladen (etwa 190 MB).",
   tTls: "HTTPS-Zertifikat",
   tTlsHelp:
     "Beim nächsten Serverstart wird ein neues erstellt; der Browser zeigt seine Warnung dann erneut an.",
@@ -355,6 +355,10 @@ export const de: Dict = {
   solaRange: "Suchbereich der Nahtstelle (ms)",
   solaHelp:
     "Wie weit die Engine nach der glattesten Nahtstelle sucht (SOLA). Erhöht die Verzögerung um denselben Betrag. 0 schaltet die Suche aus. Eine Änderung baut die Engine neu auf.",
+  f0Estimator: "Tonhöhenerkennung (F0)",
+  f0EstimatorHelp:
+    "AstraF0 ist leichter und hat eine kleinere Datei. RMVPE ist das bisherige Verfahren; seine Datei (etwa 180 MB) wird bei der Auswahl heruntergeladen.",
+  f0EstimatorPending: "Bis {name} bereitsteht, wird {other} verwendet.",
   liteMode: "Leichtmodus",
   liteModeOriginal: "Original",
   liteMode1: "Leichtmodus 1",

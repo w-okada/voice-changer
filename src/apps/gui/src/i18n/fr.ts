@@ -135,9 +135,9 @@ export const fr: Dict = {
   confirmDelete: "Supprimer « {name} » ? Son index et son icône seront aussi supprimés.",
   select: "Sélectionner",
 
-  sharedModels: "Modèles partagés (HuBERT / RMVPE)",
+  sharedModels: "Modèles partagés (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "La conversion de voix nécessite deux fichiers de modèles partagés. Ils sont téléchargés une seule fois depuis le dépôt officiel de RVC (licence {license}) et vérifiés par SHA-256.",
+    "La conversion de voix nécessite deux fichiers de modèles partagés. Ils sont téléchargés une seule fois depuis les dépôts officiels de RVC et d'AstraF0 (licence {license}) et vérifiés par SHA-256.",
   sharedEmbedder:
     "Le modèle sélectionné a été entraîné avec le modèle de caractéristiques {name}. Il est téléchargé une seule fois depuis le dépôt d'Applio (licence {license}) et vérifié par SHA-256.",
   sharedCausal:
@@ -276,9 +276,9 @@ export const fr: Dict = {
   tCache: "Cache GPU",
   tCacheHelp:
     "Moteurs GPU compilés. Ils sont reconstruits la prochaine fois qu'ils sont nécessaires (cela prend un moment).",
-  tSharedModels: "Modèles partagés (HuBERT / RMVPE)",
+  tSharedModels: "Modèles partagés (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "Ils sont téléchargés à nouveau (environ 370 MB) au prochain démarrage du serveur, ou avec le bouton de téléchargement.",
+    "Ils sont téléchargés à nouveau (environ 190 MB) au prochain démarrage du serveur, ou avec le bouton de téléchargement.",
   tTls: "Certificat HTTPS",
   tTlsHelp:
     "Un nouveau certificat est créé au prochain démarrage du serveur ; le navigateur affichera de nouveau son avertissement.",
@@ -356,6 +356,10 @@ export const fr: Dict = {
   solaRange: "Plage de recherche du raccord (ms)",
   solaHelp:
     "Distance sur laquelle le moteur cherche le raccord le plus doux (SOLA). Ajoute autant de latence. 0 désactive la recherche. La modification reconstruit le moteur.",
+  f0Estimator: "Estimation de la hauteur (F0)",
+  f0EstimatorHelp:
+    "AstraF0 est plus léger et son fichier est plus petit. RMVPE est la méthode précédente ; son fichier (environ 180 MB) est téléchargé lorsque vous le sélectionnez.",
+  f0EstimatorPending: "{other} est utilisé tant que {name} n'est pas prêt.",
   liteMode: "Mode allégé",
   liteModeOriginal: "Original",
   liteMode1: "Mode allégé 1",

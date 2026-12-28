@@ -134,9 +134,9 @@ export const la: Dict = {
   confirmDelete: "Visne „{name}“ delere? Index et icon quoque delebuntur.",
   select: "Elige",
 
-  sharedModels: "Exemplaria communia (HuBERT / RMVPE)",
+  sharedModels: "Exemplaria communia (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "Conversio vocis duos fasciculos exemplarium communium requirit. Semel ex repositorio officiali RVC (licentia {license}) depromuntur et per SHA-256 comprobantur.",
+    "Conversio vocis duos fasciculos exemplarium communium requirit. Semel ex repositoriis officialibus RVC et AstraF0 (licentia {license}) depromuntur et per SHA-256 comprobantur.",
   sharedEmbedder:
     "Exemplar electum exemplari notarum {name} institutum est. Semel ex repositorio Applio (licentia {license}) depromitur et per SHA-256 comprobatur.",
   sharedCausal:
@@ -269,9 +269,9 @@ export const la: Dict = {
   tModelsHelp: "Omnia exemplaria vocis cum fasciculis indicum et iconibus delentur.",
   tCache: "Thesaurus GPU",
   tCacheHelp: "Machinae GPU compilatae. Cum iterum opus erit, reficientur (hoc aliquantum temporis poscit).",
-  tSharedModels: "Exemplaria communia (HuBERT / RMVPE)",
+  tSharedModels: "Exemplaria communia (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "Iterum depromentur (circiter 370 MB) cum servus proxime incipiet, vel per bullam depromendi.",
+    "Iterum depromentur (circiter 190 MB) cum servus proxime incipiet, vel per bullam depromendi.",
   tTls: "Testimonium HTTPS",
   tTlsHelp: "Novum fiet cum servus proxime incipiet; navigatrum monitum suum iterum ostendet.",
   tLogs: "Acta",
@@ -345,6 +345,10 @@ export const la: Dict = {
   solaRange: "Spatium iuncturae quaerendae (ms)",
   solaHelp:
     "Quam late machina iuncturam lenissimam quaerat (SOLA). Tantundem morae addit. 0 quaestionem tollit. Mutata machinam reficit.",
+  f0Estimator: "Aestimatio altitudinis soni (F0)",
+  f0EstimatorHelp:
+    "AstraF0 levior est et fasciculum minorem habet. RMVPE ratio prior est; fasciculus eius (circiter 180 MB) depromitur cum eligitur.",
+  f0EstimatorPending: "Donec {name} paratum sit, {other} adhibetur.",
   liteMode: "Modus levis",
   liteModeOriginal: "Pristinus",
   liteMode1: "Modus levis 1",

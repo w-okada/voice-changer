@@ -135,9 +135,9 @@ export const ms: Dict = {
   confirmDelete: "Padam “{name}”? Indeks dan ikonnya turut dipadam.",
   select: "Pilih",
 
-  sharedModels: "Model kongsi (HuBERT / RMVPE)",
+  sharedModels: "Model kongsi (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "Penukaran suara memerlukan dua fail model kongsi. Fail ini dimuat turun sekali sahaja daripada repositori rasmi RVC (lesen {license}) dan disahkan dengan SHA-256.",
+    "Penukaran suara memerlukan dua fail model kongsi. Fail ini dimuat turun sekali sahaja daripada repositori rasmi RVC dan AstraF0 (lesen {license}) dan disahkan dengan SHA-256.",
   sharedEmbedder:
     "Model yang dipilih dilatih dengan model ciri {name}. Fail ini dimuat turun sekali sahaja daripada repositori Applio (lesen {license}) dan disahkan dengan SHA-256.",
   sharedCausal:
@@ -270,9 +270,9 @@ export const ms: Dict = {
   tCache: "Cache GPU",
   tCacheHelp:
     "Enjin GPU yang telah dikompil. Ia dibina semula apabila diperlukan lagi (ini mengambil sedikit masa).",
-  tSharedModels: "Model kongsi (HuBERT / RMVPE)",
+  tSharedModels: "Model kongsi (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "Ia dimuat turun semula (kira-kira 370 MB) apabila pelayan dimulakan lagi, atau dengan butang muat turun.",
+    "Ia dimuat turun semula (kira-kira 190 MB) apabila pelayan dimulakan lagi, atau dengan butang muat turun.",
   tTls: "Sijil HTTPS",
   tTlsHelp:
     "Sijil baharu dibuat apabila pelayan dimulakan lagi; pelayar akan memaparkan amarannya sekali lagi.",
@@ -349,6 +349,10 @@ export const ms: Dict = {
   solaRange: "Julat carian sambungan (ms)",
   solaHelp:
     "Sejauh mana enjin mencari kedudukan sambungan paling lancar (SOLA). Menambah kelewatan yang sama. 0 mematikan carian. Mengubahnya membina semula enjin.",
+  f0Estimator: "Anggaran nada (F0)",
+  f0EstimatorHelp:
+    "AstraF0 lebih ringan dan failnya lebih kecil. RMVPE ialah kaedah terdahulu; failnya (kira-kira 180 MB) dimuat turun apabila anda memilihnya.",
+  f0EstimatorPending: "{other} digunakan sehingga {name} tersedia.",
   liteMode: "Mod ringan",
   liteModeOriginal: "Asal",
   liteMode1: "Mod ringan 1",

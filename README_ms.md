@@ -25,7 +25,7 @@ v3 ialah versi yang ditulis semula. Ia tidak serasi dengan tetapan, data atau AP
 | F0 (pic) | dengan / tanpa |
 | Kadar sampel | 32 kHz / 40 kHz / 48 kHz |
 | Pengekstrak ciri | `hubert_base` rasmi RVC (ContentVec) |
-| Penganggar pic | RMVPE |
+| Penganggar pic | AstraF0 (lalai), RMVPE |
 | Indeks | faiss IVF Flat (fail `.index` yang dihasilkan oleh RVC) |
 
 Model yang dilatih dengan Applio menggunakan HuBERT bahasa Cina, Jepun atau Korea, SPIN atau SPIN v2 sebagai pengekstrak ciri juga boleh digunakan (fail yang diperlukan, kira-kira 360 MB, dimuat turun apabila anda memilih model sedemikian). Model RefineGAN daripada Applio (24 kHz / 32 kHz) juga boleh digunakan.
@@ -86,7 +86,7 @@ Saiz fail yang anda muat turun. Bagi v1, ini ialah pakej yang digunakan dalam pe
 | Mac | 808 MB | 6.8 MB |
 | Linux | (tiada pakej; dijalankan daripada kod sumber) | 8.4 MB |
 
-Selain itu, kedua-dua versi memuat turun model kongsi yang diperlukan untuk penukaran semasa permulaan pertama (kira-kira 360 MB bagi v3).
+Selain itu, kedua-dua versi memuat turun model kongsi yang diperlukan untuk penukaran semasa permulaan pertama (kira-kira 190 MB bagi v3).
 
 ## Cara penggunaan
 
@@ -114,7 +114,7 @@ dan sesetengah perisian antivirus mungkin mengesannya secara silap. Fail yang di
 
 ### 2. Permulaan pertama
 
-Model kongsi yang diperlukan untuk penukaran (HuBERT dan RMVPE, kira-kira 360 MB kesemuanya) dimuat turun dari Hugging Face
+Model kongsi yang diperlukan untuk penukaran (HuBERT dan AstraF0, kira-kira 190 MB kesemuanya) dimuat turun dari Hugging Face dan GitHub
 semasa permulaan pertama. Kemajuannya dipaparkan pada skrin.
 
 Tiada model suara disertakan. Sediakan model dengan salah satu cara berikut:

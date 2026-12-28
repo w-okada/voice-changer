@@ -69,6 +69,10 @@ target_link_libraries(rvcn_sola PRIVATE rvcn)
 add_executable(rvcn_index tools/rvcn_index.cpp)
 target_link_libraries(rvcn_index PRIVATE rvcn)
 
+# AstraF0 pitch estimator on its own (comparison with the reference implementation)
+add_executable(rvcn_astraf0 tools/rvcn_astraf0.cpp)
+target_link_libraries(rvcn_astraf0 PRIVATE rvcn)
+
 # The frames protect acts on: synthetic pitch track and index, no model needed
 add_executable(rvcn_voicing tools/rvcn_voicing.cpp)
 target_link_libraries(rvcn_voicing PRIVATE rvcn)

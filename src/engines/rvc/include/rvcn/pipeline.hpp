@@ -10,6 +10,11 @@
 //                 frames interpolated, pitch shift, coarse quantisation, 1024-frame caches shifted
 //                 by block/160 and overwritten with frames [3, n-1) of the new estimate.
 //       Full    = RMVPE on the whole window, same post-processing, first p_len frames (no cache).
+//       The file given as rmvpe_path may also be an AstraF0 checkpoint (astraf0.hpp; recognised by its contents).  Rolling
+//       then follows the official RVC of 2026-12-27: the last block + 1 s of audio (kept here when the window is
+//       shorter), and the frames from skip_head on are overwritten.  Unlike there, unvoiced frames are interpolated over the
+//       span RMVPE has, not over the whole second: a longer reach holds the last pitch through the pauses, and background
+//       noise then becomes a voice.  The windows have to follow each other, as below.
 //   synth(phone, pitch, pitchf, sid, skip_head, return_length = T - skip_head) -> audio tail (without its last
 //   skip_tail frames when that option is set).
 //
@@ -24,7 +29,9 @@
 //
 // Everything is allocated at construction; process_*() performs no dynamic allocation.
 #pragma once
+#include <fstream>
 #include <memory>
+#include "astraf0.hpp"
 #include "causal_hubert.hpp"
 #include "hubert.hpp"
 #include "index.hpp"
@@ -88,6 +95,55 @@ struct NormalRng {
   }
 };
 
+// AstraF0 as the pipelines use it (this one, and those of dml/pipeline_dml.hpp for the GPU backends, where it runs on the
+// CPU as well: it takes less time than handing an RMVPE to the GPU): keeps the audio it needs beyond the window and
+// returns the part of the estimate that is used.
+class AstraTrack {
+ public:
+  int samples = 0;  // audio it runs on, up to the end of the window
+  int frames = 0;   // frames infer() returns: the span over which unvoiced frames are interpolated
+  int fresh = 0;    // rolling: frames of the cache a new estimate overwrites, [frames - 1 - fresh, frames - 1)
+
+  // true: the file is an AstraF0 checkpoint.  They are small (4 MB); an RMVPE file (180 MB) is not read for this.
+  static bool is_file(const std::string& path) {
+    std::ifstream f(path, std::ios::binary | std::ios::ate);
+    if (!f || f.tellg() > std::streamoff(32 << 20)) return false;
+    return AstraF0::matches(pth::Checkpoint(path));
+  }
+  // T: frames of the synthesizer
+  AstraTrack(const std::string& path, const PipelineOptions& o, int T, ThreadPool& pool) : window_(o.window_samples), block_(o.block_samples) {
+    const bool rolling = o.f0_mode == F0Mode::Rolling;
+    samples = rolling ? o.block_samples + 16000 : o.window_samples;
+    net_ = std::make_unique<AstraF0>(pth::Checkpoint(path), samples, pool);
+    frames = net_->frames;
+    fresh = std::min(T - o.skip_head, frames - 1);
+    if (rolling)  // the frames RMVPE would give
+      frames = std::min(frames, std::max(fresh + 1, 32 * ((o.block_samples + 800 - 1) / 5120 + 1)));
+    wave_.assign(size_t(samples), 0.f);
+    all_.assign(size_t(net_->frames), 0.0);
+  }
+  // Moves by one block, then the end is that of the window (everything the window covers is replaced).
+  void feed(const float* window) {
+    const int n = std::min(samples, window_);
+    if (n < samples) std::memmove(wave_.data(), wave_.data() + block_, sizeof(float) * size_t(samples - block_));
+    std::memcpy(wave_.data() + (samples - n), window + (window_ - n), sizeof(float) * size_t(n));
+  }
+  // f0: `frames` values in Hz, 0 = unvoiced
+  void infer(const float* window, double* f0) {
+    feed(window);
+    net_->infer(wave_.data(), all_.data());
+    std::memcpy(f0, all_.data() + (all_.size() - size_t(frames)), sizeof(double) * size_t(frames));
+  }
+  void reset() { std::fill(wave_.begin(), wave_.end(), 0.f); }
+  size_t arena_bytes() const { return net_->arena_bytes(); }
+
+ private:
+  int window_, block_;
+  std::unique_ptr<AstraF0> net_;
+  std::vector<float> wave_;
+  std::vector<double> all_;
+};
+
 class Pipeline {
  public:
   static constexpr int kCache = 1024;
@@ -95,6 +151,7 @@ class Pipeline {
   int T = 0;            // synthesizer frames (p_len)
   int hubert_frames = 0, f0_samples = 0, f0_frames = 0;
   int sr = 0, out_samples = 0;
+  bool astra = false;         // F0 by AstraF0 instead of RMVPE
   bool has_f0 = true;         // false: model without F0, no RMVPE (f0_samples = f0_frames = 0, ms_f0 = 0)
   int samples_per_frame = 0;  // output samples per 10 ms frame (= sr / 100)
   double ms_hubert = 0, ms_f0 = 0, ms_synth = 0;  // last call
@@ -150,24 +207,31 @@ class Pipeline {
     samples_per_frame = synth_->upp;
     out_samples = synth_->out_samples();
     if (has_f0) {
-      if (rmvpe_path.empty()) throw std::runtime_error("this model uses F0: an RMVPE model (rmvpe.pt) is required");
-      if (o.f0_mode == F0Mode::Rolling) {
+      if (rmvpe_path.empty()) throw std::runtime_error("this model uses F0: an AstraF0 or RMVPE model (astraf0.pt / rmvpe.pt) is required");
+      astra = AstraTrack::is_file(rmvpe_path);
+      const bool rolling = o.f0_mode == F0Mode::Rolling;
+      if (!rolling) {
+        f0_samples = o.window_samples;
+      } else {
         const int need = o.block_samples + 800;
         f0_samples = 5120 * ((need - 1) / 5120 + 1) - 160;
         if (f0_samples > o.window_samples) f0_samples = o.window_samples;  // official slice x[-n:] semantics
-      } else {
-        f0_samples = o.window_samples;
       }
-      {
+      if (astra) {
+        astra_ = std::make_unique<AstraTrack>(rmvpe_path, o, T, pool);
+        f0_samples = astra_->samples;
+        f0_frames = astra_->frames;
+        f0_new_ = astra_->fresh;
+      } else {
         pth::Checkpoint ck(rmvpe_path);  // plain state dict: strict allow-list
         RmvpeOptions ro;
         ro.samples = f0_samples;
         ro.half = o.half_rmvpe;
         rmvpe_ = std::make_unique<Rmvpe>(ck, ro, pool);
+        f0_frames = rmvpe_->frames;
+        f0_new_ = f0_frames - 4;
       }
-      f0_frames = rmvpe_->frames;
-      if (o.f0_mode == F0Mode::Rolling && (f0_frames < 5 || f0_frames - 4 > kCache))
-        throw std::runtime_error("pipeline: invalid rolling F0 geometry");
+      if (rolling && (f0_new_ < 1 || f0_new_ > kCache)) throw std::runtime_error("pipeline: invalid rolling F0 geometry");
       if (o.f0_mode == F0Mode::Full && f0_frames < T) throw std::runtime_error("pipeline: F0 shorter than window");
       load_ms[1] = now_ms() - t2;
     }
@@ -198,9 +262,10 @@ class Pipeline {
   const float* phone() const { return phone_; }  // [T][768] of the last call (after the index mix)
   Synth& synth() { return *synth_; }
   Hubert& hubert() { return *hubert_; }  // not with causal_hubert
-  Rmvpe& rmvpe() { return *rmvpe_; }  // only when has_f0
+  Rmvpe& rmvpe() { return *rmvpe_; }  // only when has_f0 and not astra
   size_t arena_bytes() const {
     return ar_.bytes() + (hubert_ ? hubert_->arena_bytes() : causal_->arena_bytes()) + (rmvpe_ ? rmvpe_->arena_bytes() : 0) +
+           (astra_ ? astra_->arena_bytes() : 0) +
            synth_->arena_bytes();
   }
   size_t rnd_floats() const { return size_t(synth_->rnd_frames()) * size_t(synth_->inter); }
@@ -215,6 +280,7 @@ class Pipeline {
   void reset() {
     if (causal_) causal_->reset();
     std::memset(win_, 0, sizeof(float) * size_t(opt.window_samples));
+    if (astra_) astra_->reset();
     std::memset(cache_pitch_, 0, sizeof(int32_t) * kCache);
     std::memset(cache_pitchf_, 0, sizeof(float) * kCache);
     mixer.reset_voicing();
@@ -226,6 +292,7 @@ class Pipeline {
   void skip_window(const float* window) {
     const double t0 = now_ms();
     if (causal_) feed_causal(window);
+    if (astra_) astra_->feed(window);
     ms_hubert = now_ms() - t0;
     ms_f0 = ms_synth = ms_index = 0;
   }
@@ -305,16 +372,20 @@ class Pipeline {
     double t1 = now_ms();
     ms_hubert = t1 - t0;
     if (has_f0) {
-      rmvpe_->infer(window + (opt.window_samples - f0_samples), f0_);
-      if (mixer.index) mixer.set_voicing(f0_, f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0);
+      if (astra) {
+        astra_->infer(window, f0_);
+      } else {
+        rmvpe_->infer(window + (opt.window_samples - f0_samples), f0_);
+      }
+      if (mixer.index) mixer.set_voicing(f0_, f0_frames, opt.f0_mode == F0Mode::Rolling ? opt.block_samples / 160 : 0, f0_new_);
       post_f0();
       if (opt.f0_mode == F0Mode::Rolling) {
         const int shift = opt.block_samples / 160;
         std::memmove(cache_pitch_, cache_pitch_ + shift, sizeof(int32_t) * size_t(kCache - shift));
         std::memmove(cache_pitchf_, cache_pitchf_ + shift, sizeof(float) * size_t(kCache - shift));
-        const int n = f0_frames - 4;
-        std::memcpy(cache_pitch_ + (kCache - n), pitch_ + 3, sizeof(int32_t) * size_t(n));
-        std::memcpy(cache_pitchf_ + (kCache - n), pitchf_ + 3, sizeof(float) * size_t(n));
+        const int n = f0_new_, from = f0_frames - 1 - n;  // without the last frame, which is centred on the end of the input
+        std::memcpy(cache_pitch_ + (kCache - n), pitch_ + from, sizeof(int32_t) * size_t(n));
+        std::memcpy(cache_pitchf_ + (kCache - n), pitchf_ + from, sizeof(float) * size_t(n));
         last_pitch_ = cache_pitch_ + (kCache - T);
         last_pitchf_ = cache_pitchf_ + (kCache - T);
       } else {
@@ -359,6 +430,8 @@ class Pipeline {
   std::unique_ptr<Hubert> hubert_;
   std::unique_ptr<CausalHubert> causal_;  // instead of hubert_
   std::unique_ptr<Rmvpe> rmvpe_;
+  std::unique_ptr<AstraTrack> astra_;  // instead of rmvpe_
+  int f0_new_ = 0;  // rolling: frames of the cache a new estimate overwrites
   std::unique_ptr<Synth> synth_;
   float *win_ = nullptr, *phone_ = nullptr, *cache_pitchf_ = nullptr, *pitchf_ = nullptr, *rnd_ = nullptr,
         *noise_ = nullptr;

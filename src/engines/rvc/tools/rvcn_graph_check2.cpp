@@ -2,7 +2,7 @@
 // (pipeline_dml.hpp) against the CPU engine without a GPU: the graphs are evaluated by the naive CPU
 // interpreter (ref_exec.hpp).  Runs on Linux.  Slow (seconds per call).
 //   rvcn_graph_check2 --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav
-//       [--window 8640 --block 1280 --skip-head 40 --f0 rolling|full] [--calls 3] [--offset S] [--pitch st]
+//       (--rmvpe also takes an AstraF0 file)  [--window 8640 --block 1280 --skip-head 40 --f0 rolling|full] [--calls 3] [--offset S] [--pitch st]
 // Validates graph construction and the pipeline glue; a backend's own operators are covered by its
 // operator check on the GPU (rvcn_trt_optest, rvcn_metal_optest).
 #include <cstdio>
@@ -133,6 +133,8 @@ int main(int argc, char** argv) {
     std::vector<float> win(win_n, 0.f), o1(static_cast<size_t>(N)), o2(static_cast<size_t>(N)), rnd(cpu.rnd_floats() + 8),
         noise(cpu.noise_floats() + 8), phone(size_t(T) * 768), pref(size_t(T) * 768);
     std::vector<double> f0c(static_cast<size_t>(gp.f0_frames));
+    std::unique_ptr<AstraTrack> ref_astra;
+    if (cpu.astra) ref_astra = std::make_unique<AstraTrack>(rmvpe_path, po, T, pool);
     NormalRng rng;
     rng.seed(42);
     Snr s_all, s_ph_all;
@@ -158,7 +160,8 @@ int main(int argc, char** argv) {
         const int s = std::min(t / 2, cpu.hubert_frames - 1);
         for (int ch = 0; ch < 768; ++ch) pref[size_t(ch) * T + t] = h[size_t(s) * 768 + ch];
       }
-      if (has_f0) cpu.rmvpe().infer(win.data() + (win_n - size_t(gp.f0_samples)), f0c.data());  // raw CPU estimate, same input
+      if (ref_astra) ref_astra->infer(win.data(), f0c.data());
+      else if (has_f0) cpu.rmvpe().infer(win.data() + (win_n - size_t(gp.f0_samples)), f0c.data());  // raw CPU estimate, same input
       Snr s, sp;
       s.add(o1.data(), o2.data(), size_t(N));
       s_all.add(o1.data(), o2.data(), size_t(N));

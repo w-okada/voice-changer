@@ -125,6 +125,9 @@ pub struct GlobalSettings {
     pub precision: String,
     /// "rolling" / "full" [作り直し]
     pub f0_mode: String,
+    /// 音高 (F0) の推定: "astraf0" / "rmvpe" [作り直し]
+    /// 選んだほうのファイルを自動で取得する。まだ使えない間は、もう一方が使えればそれで動く。
+    pub f0_estimator: String,
     /// CPU スレッド数。 [作り直し]
     pub threads: u32,
     /// スレッドを固定する論理 CPU (空なら固定しない)。 [作り直し]
@@ -189,6 +192,7 @@ impl Default for GlobalSettings {
             backend: default_backend().into(),
             precision: "default".into(),
             f0_mode: "rolling".into(),
+            f0_estimator: "astraf0".into(),
             threads: 4,
             cpu_affinity: Vec::new(),
             gpu_device: None,
@@ -302,6 +306,11 @@ impl GlobalSettings {
         }
         if self.f0_mode != "rolling" && self.f0_mode != "full" {
             return Err(ServerCoreError::invalid("f0_mode must be rolling or full"));
+        }
+        if self.f0_estimator != "astraf0" && self.f0_estimator != "rmvpe" {
+            return Err(ServerCoreError::invalid(
+                "f0_estimator must be astraf0 or rmvpe",
+            ));
         }
         if rvcn::LiteMode::from_name(&self.lite_mode).is_none() {
             return Err(ServerCoreError::invalid(

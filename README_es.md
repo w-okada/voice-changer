@@ -25,7 +25,7 @@ v3 es una reescritura. No es compatible con los ajustes, los datos ni la API de 
 | F0 (tono) | con / sin |
 | Frecuencia de muestreo | 32 kHz / 40 kHz / 48 kHz |
 | Extractor de características | el `hubert_base` oficial de RVC (ContentVec) |
-| Estimador de tono | RMVPE |
+| Estimador de tono | AstraF0 (predeterminado), RMVPE |
 | Índice | faiss IVF Flat (el archivo `.index` que genera RVC) |
 
 También se pueden usar los modelos entrenados con Applio que usan como extractor de características el HuBERT chino, japonés o coreano, SPIN o SPIN v2 (el archivo que necesitan, de unos 360 MB, se descarga al seleccionar un modelo de este tipo). Los modelos RefineGAN de Applio (24 kHz / 32 kHz) también se pueden usar.
@@ -87,7 +87,7 @@ Tamaño del archivo que se descarga. Para v1, son los paquetes usados en la medi
 | Mac | 808 MB | 6.8 MB |
 | Linux | (sin paquete; se ejecuta desde el código fuente) | 8.4 MB |
 
-Además, ambas versiones descargan en el primer inicio los modelos compartidos necesarios para la conversión (unos 360 MB en v3).
+Además, ambas versiones descargan en el primer inicio los modelos compartidos necesarios para la conversión (unos 190 MB en v3).
 
 ## Uso
 
@@ -115,7 +115,7 @@ y algunos antivirus pueden detectarla por error. Los archivos publicados se comp
 
 ### 2. Primer inicio
 
-Los modelos compartidos necesarios para la conversión (HuBERT y RMVPE, unos 360 MB en total) se descargan de Hugging Face
+Los modelos compartidos necesarios para la conversión (HuBERT y AstraF0, unos 190 MB en total) se descargan de Hugging Face y GitHub
 en el primer inicio. El progreso se muestra en la pantalla.
 
 No se incluye ningún modelo de voz. Prepara uno de alguna de estas dos formas:
