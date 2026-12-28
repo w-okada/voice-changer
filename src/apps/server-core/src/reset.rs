@@ -8,7 +8,7 @@
 //! | `model_settings`| 各モデルの `meta.json` の `settings` を既定値に書き直す (何も消さない)                  |
 //! | `models`        | `models/<id>/` の `model.pth` / `model.index` / `icon` / `meta.json`、空になったフォルダ |
 //! | `cache`         | キャッシュ置き場の、命名規則に合うファイル (`cache.rs`) と `cache_index.json`           |
-//! | `shared_models` | `shared/` の `hubert_base.pt` / `rmvpe.pt` と `shared/embedders/` の特徴抽出モデル、`shared/causal_hubert/` の因果的 HuBERT、その `.sha256` / `.part`、`.download.lock` |
+//! | `shared_models` | `shared/` の `hubert_base.pt` / `astraf0.pt` / `rmvpe.pt` と `shared/embedders/` の特徴抽出モデル、`shared/causal_hubert/` の因果的 HuBERT、その `.sha256` / `.part`、`.download.lock` |
 //! | `tls`           | `tls/` の `cert.pem` / `key.pem` / `info.txt`                                           |
 //! | `logs`          | ログ置き場の `vcclient-server.log` と古い世代 (`.log.1` …)                              |
 //!
@@ -21,7 +21,7 @@
 //! - シンボリックリンクをたどらない。`models/` などがリンクなら、その区分は何もしない (残したものとして報告する)。
 //!   決まった名前のファイルがリンクなら、リンクだけを消す (リンク先には触らない)。
 //! - モデルのフォルダは、自分の形式 (名前が ID の規則に合い、通常ファイルの `meta.json` がある) のものだけ。それ以外は残して数える。
-//! - `--hubert` / `--rmvpe` で場所を明示した共用モデルは対象にしない。
+//! - `--hubert` / `--rmvpe` / `--astraf0` で場所を明示した共用モデルは対象にしない。
 //! - 消せなかったもの (ほかのプロセスが開いている、書き込み禁止など) は、止まらずに `failed` に並べる。
 //!
 //! 使用量 (`usage`) と初期化 (`reset`) は同じ列挙 (`plan`) を使うので、画面に出る件数・サイズと、実際に消えるものは一致する。
@@ -111,6 +111,7 @@ pub struct Layout {
     /// 場所を明示した共用モデル (対象にしない)。
     pub hubert_explicit: bool,
     pub rmvpe_explicit: bool,
+    pub astraf0_explicit: bool,
 }
 
 impl Layout {
@@ -121,6 +122,7 @@ impl Layout {
             log_dir: None,
             hubert_explicit: false,
             rmvpe_explicit: false,
+            astraf0_explicit: false,
         }
     }
 }
@@ -144,7 +146,7 @@ pub struct TargetInfo {
     /// 数えるもの: モデルの数 (`models`)、既定値でない設定を持つモデルの数 (`model_settings`)、
     /// キャッシュの組の数 (`cache`)、ファイルの数 (それ以外)。
     pub items: u64,
-    /// 対象外の理由 (`--hubert` / `--rmvpe` を明示している、置き場がシンボリックリンクなど)。対象なら None。
+    /// 対象外の理由 (`--hubert` / `--rmvpe` / `--astraf0` を明示している、置き場がシンボリックリンクなど)。対象なら None。
     pub note: Option<String>,
 }
 
@@ -345,13 +347,14 @@ fn plan(layout: &Layout, target: Target) -> Plan {
             let wanted: Vec<&str> = [
                 (!layout.hubert_explicit).then_some("hubert_base.pt"),
                 (!layout.rmvpe_explicit).then_some("rmvpe.pt"),
+                (!layout.astraf0_explicit).then_some("astraf0.pt"),
             ]
             .into_iter()
             .flatten()
             .collect();
-            if wanted.len() < 2 {
+            if wanted.len() < 3 {
                 p.note = Some(
-                    "the location is given with --hubert / --rmvpe; those files are not touched"
+                    "the location is given with --hubert / --rmvpe / --astraf0; those files are not touched"
                         .into(),
                 );
             }
@@ -367,7 +370,7 @@ fn plan(layout: &Layout, target: Target) -> Plan {
                     p.files.extend(own_file(&p.dir, &format!("{base}{suffix}")));
                 }
             }
-            // どちらも明示されているときは、取得のロックにも触らない
+            // すべて明示されているときは、取得のロックにも触らない
             if !wanted.is_empty() {
                 p.files.extend(own_file(&p.dir, ".download.lock"));
             }
@@ -877,6 +880,7 @@ mod tests {
         assert!(!d.join("shared/rmvpe.pt.part").exists());
         assert!(r.done[0].note.is_some());
         layout.rmvpe_explicit = true;
+        layout.astraf0_explicit = true;
         put(&d.join("shared/rmvpe.pt"), 200);
         put(&d.join("shared/.download.lock"), 1);
         let r = reset(&layout, &BTreeSet::from([Target::SharedModels]));

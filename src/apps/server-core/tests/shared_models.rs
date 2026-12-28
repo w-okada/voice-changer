@@ -20,6 +20,7 @@ struct Setup {
     dir: PathBuf,
     hubert: Vec<u8>,
     rmvpe: Vec<u8>,
+    astraf0: Vec<u8>,
 }
 
 fn setup(name: &str) -> Setup {
@@ -28,10 +29,12 @@ fn setup(name: &str) -> Setup {
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let (hubert, rmvpe) = (dummy(1, 300_000), dummy(2, 200_000));
+    let astraf0 = dummy(3, 50_000);
     let origin = Arc::new(Origin::default());
     *origin.files.lock().unwrap() = vec![
         ("/m/hubert_base.pt".into(), hubert.clone()),
         ("/m/rmvpe.pt".into(), rmvpe.clone()),
+        ("/m/astraf0.pt".into(), astraf0.clone()),
     ];
     let addr = serve(origin.clone());
     Setup {
@@ -40,6 +43,7 @@ fn setup(name: &str) -> Setup {
         dir,
         hubert,
         rmvpe,
+        astraf0,
     }
 }
 
@@ -56,6 +60,7 @@ impl Setup {
         vec![
             spec("hubert", "hubert_base.pt", &self.hubert),
             spec("rmvpe", "rmvpe.pt", &self.rmvpe),
+            spec("astraf0", "astraf0.pt", &self.astraf0),
         ]
     }
     fn options(&self) -> SharedOptions {
@@ -68,12 +73,15 @@ impl Setup {
         }
     }
     fn models(&self, opts: SharedOptions) -> SharedModels {
-        SharedModels::new(
+        let m = SharedModels::new(
             self.dir.join("shared/hubert_base.pt"),
             self.dir.join("shared/rmvpe.pt"),
+            self.dir.join("shared/astraf0.pt"),
             opts,
             Box::new(|_: &SharedStatus| {}),
-        )
+        );
+        m.want_f0("rmvpe"); // RMVPE が選ばれている場合
+        m
     }
 }
 
@@ -305,6 +313,7 @@ fn start_is_refused_until_the_shared_models_are_ready() {
         data_dir: t.dir.join("data"),
         hubert: t.dir.join("data/shared/hubert_base.pt"),
         rmvpe: t.dir.join("data/shared/rmvpe.pt"),
+        astraf0: None,
         causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
@@ -336,7 +345,7 @@ fn start_is_refused_until_the_shared_models_are_ready() {
     // 完了後: 共用モデルが理由では断られない (ここではモデル未選択なので、その理由で断られる)
     t.origin.slow_ms.store(0, Ordering::Release);
     let t0 = Instant::now();
-    while core.status().shared_models.rmvpe.state != SharedState::Ready {
+    while core.status().shared_models.astraf0.state != SharedState::Ready {
         assert!(
             t0.elapsed() < Duration::from_secs(20),
             "{:?}",
@@ -539,6 +548,7 @@ fn selecting_lite_mode_2_starts_the_download() {
         data_dir: t.dir.join("data"),
         hubert: t.dir.join("data/shared/hubert_base.pt"),
         rmvpe: t.dir.join("data/shared/rmvpe.pt"),
+        astraf0: None,
         causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
@@ -592,4 +602,46 @@ fn selecting_lite_mode_2_starts_the_download() {
     wait(SharedState::Ready);
     assert_eq!(std::fs::read(&path).unwrap(), a);
     assert_eq!(core.settings().global.lite_mode, "lite2");
+}
+
+/// サーバ: 音高の推定のファイルは、選ばれているほうだけを取得する (既定は AstraF0)。もう一方は選んだときに取得する。
+#[test]
+fn only_the_selected_f0_estimator_is_downloaded() {
+    let t = setup("f0");
+    let core = ServerCore::new(ServerCoreOptions {
+        data_dir: t.dir.join("data"),
+        hubert: t.dir.join("data/shared/hubert_base.pt"),
+        rmvpe: t.dir.join("data/shared/rmvpe.pt"),
+        astraf0: None,
+        causal_hubert: None,
+        cache_dir: None,
+        device_rate: 48_000,
+        device_period_ms: 10,
+        thread_priority: Default::default(),
+        process_priority: Default::default(),
+        shared: t.options(),
+        all_audio_devices: false,
+    })
+    .unwrap();
+    assert_eq!(core.settings().global.f0_estimator, "astraf0");
+    let s = settle(core.shared_models());
+    assert_eq!(
+        (s.hubert.state, s.astraf0.state, s.rmvpe.state),
+        (SharedState::Ready, SharedState::Ready, SharedState::Missing),
+        "{s:?}"
+    );
+    assert_eq!(
+        std::fs::read(t.dir.join("data/shared/astraf0.pt")).unwrap(),
+        t.astraf0
+    );
+    assert!(!t.dir.join("data/shared/rmvpe.pt").exists());
+    let bad = serde_json::json!({"f0_estimator": "crepe"});
+    assert_eq!(
+        core.patch_settings(&bad).unwrap_err().code,
+        "invalid_argument"
+    );
+    core.patch_settings(&serde_json::json!({"f0_estimator": "rmvpe"}))
+        .unwrap();
+    let s = settle(core.shared_models());
+    assert_eq!(s.rmvpe.state, SharedState::Ready, "{s:?}");
 }

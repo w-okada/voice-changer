@@ -135,9 +135,9 @@ export const es: Dict = {
   confirmDelete: "¿Eliminar «{name}»? También se eliminarán su índice y su icono.",
   select: "Seleccionar",
 
-  sharedModels: "Modelos compartidos (HuBERT / RMVPE)",
+  sharedModels: "Modelos compartidos (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "La conversión de voz necesita dos archivos de modelos compartidos. Se descargan una sola vez del repositorio oficial de RVC (licencia {license}) y se verifican con SHA-256.",
+    "La conversión de voz necesita dos archivos de modelos compartidos. Se descargan una sola vez de los repositorios oficiales de RVC y AstraF0 (licencia {license}) y se verifican con SHA-256.",
   sharedEmbedder:
     "El modelo seleccionado se entrenó con el modelo de características {name}. Se descarga una sola vez del repositorio de Applio (licencia {license}) y se verifica con SHA-256.",
   sharedCausal:
@@ -274,9 +274,9 @@ export const es: Dict = {
   tModelsHelp: "Se eliminan todos los modelos de voz, junto con sus archivos de índice e iconos.",
   tCache: "Caché de GPU",
   tCacheHelp: "Motores de GPU compilados. Se reconstruyen la próxima vez que hagan falta (tarda un rato).",
-  tSharedModels: "Modelos compartidos (HuBERT / RMVPE)",
+  tSharedModels: "Modelos compartidos (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "Se descargan de nuevo (unos 370 MB) la próxima vez que se inicie el servidor, o con el botón de descarga.",
+    "Se descargan de nuevo (unos 190 MB) la próxima vez que se inicie el servidor, o con el botón de descarga.",
   tTls: "Certificado HTTPS",
   tTlsHelp:
     "Se crea uno nuevo la próxima vez que se inicie el servidor; el navegador volverá a mostrar su advertencia.",
@@ -352,6 +352,10 @@ export const es: Dict = {
   solaRange: "Rango de búsqueda de la unión (ms)",
   solaHelp:
     "Hasta dónde busca el motor la posición de unión más suave (SOLA). Añade el mismo retardo. 0 desactiva la búsqueda. Al cambiarlo se reconstruye el motor.",
+  f0Estimator: "Estimación del tono (F0)",
+  f0EstimatorHelp:
+    "AstraF0 es más ligero y su archivo es más pequeño. RMVPE es el método anterior; su archivo (unos 180 MB) se descarga al seleccionarlo.",
+  f0EstimatorPending: "Se usa {other} hasta que {name} esté listo.",
   liteMode: "Modo ligero",
   liteModeOriginal: "Original",
   liteMode1: "Modo ligero 1",

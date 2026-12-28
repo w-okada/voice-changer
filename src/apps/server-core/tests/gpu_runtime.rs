@@ -55,6 +55,7 @@ fn open(data: &PathBuf, packages: Vec<Package>) -> ServerCore {
         data_dir: data.clone(),
         hubert: data.join("none/hubert_base.pt"),
         rmvpe: data.join("none/rmvpe.pt"),
+        astraf0: Some(data.join("none/astraf0.pt")),
         causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,

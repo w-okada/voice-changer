@@ -134,9 +134,9 @@ export const en = {
   confirmDelete: "Delete “{name}”? Its index and icon are deleted too.",
   select: "Select",
 
-  sharedModels: "Shared models (HuBERT / RMVPE)",
+  sharedModels: "Shared models (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "Voice conversion needs two shared model files. They are downloaded once from the official RVC repository ({license} license) and verified by SHA-256.",
+    "Voice conversion needs two shared model files. They are downloaded once from the official repositories of RVC and AstraF0 ({license} license) and verified by SHA-256.",
   sharedEmbedder:
     "The selected model was trained with the feature model {name}. It is downloaded once from the Applio repository ({license} license) and verified by SHA-256.",
   sharedCausal:
@@ -267,9 +267,9 @@ export const en = {
   tModelsHelp: "All voice models, with their index files and icons, are deleted.",
   tCache: "GPU cache",
   tCacheHelp: "Compiled GPU engines. They are rebuilt the next time they are needed (this takes a while).",
-  tSharedModels: "Shared models (HuBERT / RMVPE)",
+  tSharedModels: "Shared models (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "They are downloaded again (about 370 MB) the next time the server starts, or with the download button.",
+    "They are downloaded again (about 190 MB) the next time the server starts, or with the download button.",
   tTls: "HTTPS certificate",
   tTlsHelp: "A new one is made the next time the server starts; the browser will show its warning again.",
   tLogs: "Logs",
@@ -344,6 +344,10 @@ export const en = {
   solaRange: "Join search range (ms)",
   solaHelp:
     "How far the engine searches for the smoothest join position (SOLA). It adds the same amount of delay. 0 turns the search off. Changing it rebuilds the engine.",
+  f0Estimator: "Pitch estimator (F0)",
+  f0EstimatorHelp:
+    "AstraF0 is lighter and its file is smaller. RMVPE is the previous method; its file (about 180 MB) is downloaded when you select it.",
+  f0EstimatorPending: "{other} is used until {name} is ready.",
   liteMode: "Lightweight mode",
   liteModeOriginal: "Original",
   liteMode1: "Lightweight mode 1",

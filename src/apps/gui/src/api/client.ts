@@ -240,7 +240,7 @@ export class VcClient {
     return (await this.request<{ cache: CacheInfo }>("DELETE", "cache")).cache;
   }
 
-  // ---- 共用モデル (HuBERT / RMVPE)
+  // ---- 共用モデル (HuBERT / AstraF0 / RMVPE)
   async sharedModels(): Promise<SharedModelFiles> {
     return (await this.request<{ shared_models: SharedModelFiles }>("GET", "shared-models")).shared_models;
   }

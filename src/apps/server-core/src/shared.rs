@@ -1,10 +1,11 @@
-//! 共用モデル (HuBERT、RMVPE) の用意。データディレクトリに無ければ、公式の配布元から取得する。
+//! 共用モデル (HuBERT と、音高の推定に使う AstraF0 / RMVPE) の用意。データディレクトリに無ければ、公式の配布元から取得する。
 //!
-//! - 起動時に取得するのは [`hubert_spec`] と [`rmvpe_spec`] の 2 つだけ (RVC 公式の Hugging Face リポジトリ。リビジョン固定)。
+//! - 起動時に取得するのは [`hubert_spec`] だけ。[`astraf0_spec`] と [`rmvpe_spec`] は、設定 (`f0_estimator`) で選ばれているほうを
+//!   取得する ([`SharedModels::want_f0`])。
 //! - ContentVec 以外の特徴抽出モデル ([`embedder_specs`]) は、それで学習された声のモデルを使うときにだけ取得する。
 //! - 因果的 HuBERT ([`causal_hubert_specs`]) は、軽量化モード 2 が選ばれたときにだけ取得する。
 //! - どれも URL・サイズ・SHA-256 を定数で持ち、**取得後に必ず SHA-256 を照合する** (取得元を差し替えても照合する。外す手段は無い)。
-//! - `--hubert` / `--rmvpe` / `--causal-hubert` で場所を明示したファイルは、そのまま使う (取得も照合もしない)。
+//! - `--hubert` / `--rmvpe` / `--astraf0` / `--causal-hubert` で場所を明示したファイルは、そのまま使う (取得も照合もしない)。
 //! - 一時ファイル (`<名前>.part`) に書き、切れたら HTTP Range で続きから取る。照合が通ってから rename する。
 //! - HTTPS のみ。リダイレクトは自分でたどり、行き先も HTTPS だけを受ける。証明書は OS の証明書ストアで検証する
 //!   (企業のプロキシが差し替える証明書も、OS に登録されていれば通る)。プロキシは環境変数 (HTTPS_PROXY など) に従う。
@@ -25,7 +26,7 @@ use std::{
 /// 取得するファイルの定義。
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct SharedSpec {
-    /// "hubert" / "rmvpe"。
+    /// "hubert" / "rmvpe" / "astraf0" など。
     pub name: &'static str,
     pub file: &'static str,
     pub url: String,
@@ -61,6 +62,21 @@ pub fn rmvpe_spec() -> SharedSpec {
         bytes: 181_184_272,
         sha256: "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193".into(),
         license: SOURCE_LICENSE,
+    }
+}
+
+/// AstraF0 (音高の推定) の配布元: 作者の GitHub リポジトリ (コミット固定)。コードも重みも MIT。
+pub const ASTRAF0_REPOSITORY: &str = "https://raw.githubusercontent.com/KdaiP/AstraF0";
+pub const ASTRAF0_REVISION: &str = "f1b4d62dc9e71cae825133b83aad1dfa58d81478";
+
+pub fn astraf0_spec() -> SharedSpec {
+    SharedSpec {
+        name: "astraf0",
+        file: "astraf0.pt",
+        url: format!("{ASTRAF0_REPOSITORY}/{ASTRAF0_REVISION}/astraf0/astraf0.pt"),
+        bytes: 4_335_412,
+        sha256: "439ea8a8d2b98ae8b58ac2ea72cbe0ece6b260b7a388293943bd68bd4edbf3c1".into(),
+        license: "MIT",
     }
 }
 
@@ -165,10 +181,11 @@ pub fn causal_hubert_dir(data_dir: &Path) -> PathBuf {
 pub struct SharedOptions {
     /// 不足していたら起動時に自動で取得する。
     pub auto_download: bool,
-    /// 場所を明示した (`--hubert` / `--rmvpe`)。明示したファイルは取得も照合もしない。
+    /// 場所を明示した (`--hubert` / `--rmvpe` / `--astraf0`)。明示したファイルは取得も照合もしない。
     pub hubert_explicit: bool,
     pub rmvpe_explicit: bool,
-    /// 取得元の差し替え (ミラーや社内配布用)。`<base_url>/hubert_base.pt` と `<base_url>/rmvpe.pt` を取りに行く。
+    pub astraf0_explicit: bool,
+    /// 取得元の差し替え (ミラーや社内配布用)。`<base_url>/hubert_base.pt`、`astraf0.pt`、`rmvpe.pt` を取りに行く。
     /// 差し替えても SHA-256 は照合する。
     pub base_url: Option<String>,
     /// ContentVec 以外の特徴抽出モデルの置き場 (`<ここ>/<名前>.bin`)。None なら扱わない。
@@ -189,7 +206,7 @@ pub struct SharedOptions {
     /// テスト用: サンプルモデルの定義を差し替える。
     #[doc(hidden)]
     pub test_sample_specs: Option<Vec<crate::samples::SampleSpec>>,
-    /// テスト用: 取得するファイルの定義を差し替える (小さなダミーファイル)。
+    /// テスト用: 取得するファイルの定義を差し替える (小さなダミーファイル。HuBERT、RMVPE、AstraF0 の順)。
     #[doc(hidden)]
     pub test_specs: Option<Vec<SharedSpec>>,
     /// テスト用: ContentVec 以外の特徴抽出モデルの定義を差し替える。
@@ -231,6 +248,16 @@ pub struct SharedFileStatus {
     pub error: Option<String>,
 }
 
+impl SharedFileStatus {
+    /// 取得や照合の途中か。
+    pub fn busy(&self) -> bool {
+        matches!(
+            self.state,
+            SharedState::Downloading | SharedState::Verifying
+        )
+    }
+}
+
 /// ContentVec 以外の特徴抽出モデルの 1 つ分。
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct EmbedderStatus {
@@ -252,7 +279,9 @@ pub struct CausalHubertStatus {
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct SharedStatus {
     pub hubert: SharedFileStatus,
+    /// 音高の推定 (設定 `f0_estimator` で選ばれているほうを取得する)。
     pub rmvpe: SharedFileStatus,
+    pub astraf0: SharedFileStatus,
     /// ContentVec 以外の特徴抽出モデル (使う声のモデルがあるときにだけ取得する)。
     pub embedders: Vec<EmbedderStatus>,
     /// 因果的 HuBERT (それを使う軽量化モードが選ばれたときにだけ取得する)。
@@ -276,11 +305,20 @@ impl SharedStatus {
             .map(|e| &e.file)
     }
 
-    /// 起動時にそろえる 2 つ (HuBERT / RMVPE) が、取得や照合の途中か。
+    /// 音高の推定に使うファイルの状態 (`name` は設定 `f0_estimator` の値)。
+    pub fn f0(&self, name: &str) -> &SharedFileStatus {
+        if name == "rmvpe" {
+            &self.rmvpe
+        } else {
+            &self.astraf0
+        }
+    }
+
+    /// HuBERT か、音高の推定に使うファイルが、取得や照合の途中か。
     pub fn busy(&self) -> bool {
-        [&self.hubert, &self.rmvpe]
+        [&self.hubert, &self.rmvpe, &self.astraf0]
             .iter()
-            .any(|f| matches!(f.state, SharedState::Downloading | SharedState::Verifying))
+            .any(|f| f.busy())
     }
 }
 
@@ -288,13 +326,16 @@ struct Item {
     spec: SharedSpec,
     path: PathBuf,
     explicit: bool,
-    /// 頼まれたときにだけ取得する (ContentVec 以外の特徴抽出モデル、因果的 HuBERT)。
+    /// 頼まれたときにだけ取得する (HuBERT 以外のすべて)。
     optional: bool,
 }
 
+/// items の先頭に決まった順で並ぶもの: HuBERT、RMVPE、AstraF0。
+const FIXED: usize = 3;
+
 struct Inner {
     items: Vec<Item>,
-    /// items のうち、ContentVec 以外の特徴抽出モデルの数 (items[2..] の先頭に並ぶ。そのあとが因果的 HuBERT)。
+    /// items のうち、ContentVec 以外の特徴抽出モデルの数 (items[FIXED..] の先頭に並ぶ。そのあとが因果的 HuBERT)。
     embedders: usize,
     /// 項目ごと: 取得を頼まれたか (optional な項目だけが見る)。
     wanted: Vec<AtomicBool>,
@@ -361,18 +402,19 @@ fn sha256_of(path: &Path, stop: &AtomicBool) -> std::io::Result<String> {
 }
 
 impl SharedModels {
-    /// `hubert` / `rmvpe` は実際に使う場所 (明示されていなければデータディレクトリの下)。
+    /// `hubert` / `rmvpe` / `astraf0` は実際に使う場所 (明示されていなければデータディレクトリの下)。
     /// 自動取得が有効で不足があれば、すぐに取得を始める。
     pub fn new(
         hubert: PathBuf,
         rmvpe: PathBuf,
+        astraf0: PathBuf,
         opts: SharedOptions,
         notify: Box<dyn Fn(&SharedStatus) + Send + Sync>,
     ) -> SharedModels {
         let mut specs = opts
             .test_specs
             .clone()
-            .unwrap_or_else(|| vec![hubert_spec(), rmvpe_spec()]);
+            .unwrap_or_else(|| vec![hubert_spec(), rmvpe_spec(), astraf0_spec()]);
         if let Some(base) = &opts.base_url {
             for s in &mut specs {
                 s.url = format!("{}/{}", base.trim_end_matches('/'), s.file);
@@ -390,7 +432,13 @@ impl SharedModels {
                 spec: specs.next().expect("rmvpe spec"),
                 path: rmvpe,
                 explicit: opts.rmvpe_explicit,
-                optional: false,
+                optional: true,
+            },
+            Item {
+                spec: specs.next().expect("astraf0 spec"),
+                path: astraf0,
+                explicit: opts.astraf0_explicit,
+                optional: true,
             },
         ];
         if let Some(dir) = &opts.embedder_dir {
@@ -410,7 +458,7 @@ impl SharedModels {
                 });
             }
         }
-        let embedders = items.len() - 2;
+        let embedders = items.len() - FIXED;
         if let Some(dir) = &opts.causal_hubert_dir {
             let specs = opts
                 .test_causal_hubert_specs
@@ -448,14 +496,15 @@ impl SharedModels {
         let status = SharedStatus {
             hubert: initial(&items[0]),
             rmvpe: initial(&items[1]),
-            embedders: items[2..2 + embedders]
+            astraf0: initial(&items[2]),
+            embedders: items[FIXED..FIXED + embedders]
                 .iter()
                 .map(|i| EmbedderStatus {
                     name: i.spec.name,
                     file: initial(i),
                 })
                 .collect(),
-            causal_huberts: items[2 + embedders..]
+            causal_huberts: items[FIXED + embedders..]
                 .iter()
                 .map(|i| CausalHubertStatus {
                     name: i.spec.name,
@@ -518,7 +567,7 @@ impl SharedModels {
 
     /// 初期化の前後に呼ぶ。`begin_reset`: 進行中の取得 / 照合を打ち切り、取得スレッドが手を止めるまで待つ (止まれば true)。
     /// このあと呼び出し側がファイルを消し、`end_reset` で状態を「無い」に直す。**消したあとに自動で取得は始めない**
-    /// (初期化の直後に 370 MB を勝手に取りに行かない。次回の起動時か、`request_download` で取得する)。
+    /// (初期化の直後に 190 MB 以上を勝手に取りに行かない。次回の起動時か、`request_download` で取得する)。
     pub fn begin_reset(&self) -> bool {
         self.inner.abort.store(true, Ordering::Release);
         *self.inner.kick.lock().unwrap() = false;
@@ -551,6 +600,12 @@ impl SharedModels {
         self.inner.abort.store(false, Ordering::Release);
     }
 
+    /// 音高の推定に使うファイルを使えるようにする (`name` は設定 `f0_estimator` の値)。
+    /// 扱いは [`want_embedder`](Self::want_embedder) と同じ。場所を明示したファイルには何もしない。
+    pub fn want_f0(&self, name: &str) -> bool {
+        self.want((1..FIXED).find(|&i| self.inner.items[i].spec.name == name))
+    }
+
     /// ContentVec 以外の特徴抽出モデルを使えるようにする (それで学習された声のモデルが選ばれたときに呼ぶ)。
     /// 自動取得が有効なら取得を始める。無効なら「必要」という印だけ付け、`request_download` で取得する。
     /// 知らない名前なら false。
@@ -566,11 +621,11 @@ impl SharedModels {
 
     fn embedder_index(&self, name: &str) -> Option<usize> {
         let n = self.inner.embedders;
-        (2..2 + n).find(|&i| self.inner.items[i].spec.name == name)
+        (FIXED..FIXED + n).find(|&i| self.inner.items[i].spec.name == name)
     }
 
     fn causal_hubert_index(&self, name: &str) -> Option<usize> {
-        let first = 2 + self.inner.embedders;
+        let first = FIXED + self.inner.embedders;
         (first..self.inner.items.len()).find(|&i| self.inner.items[i].spec.name == name)
     }
 
@@ -638,8 +693,9 @@ impl Inner {
             f(match index {
                 0 => &mut s.hubert,
                 1 => &mut s.rmvpe,
-                n if n - 2 < embedders => &mut s.embedders[n - 2].file,
-                n => &mut s.causal_huberts[n - 2 - embedders].file,
+                2 => &mut s.astraf0,
+                n if n - FIXED < embedders => &mut s.embedders[n - FIXED].file,
+                n => &mut s.causal_huberts[n - FIXED - embedders].file,
             });
             s.clone()
         };
@@ -1036,8 +1092,9 @@ impl SharedStatus {
         match index {
             0 => &self.hubert,
             1 => &self.rmvpe,
-            n if n - 2 < self.embedders.len() => &self.embedders[n - 2].file,
-            n => &self.causal_huberts[n - 2 - self.embedders.len()].file,
+            2 => &self.astraf0,
+            n if n - FIXED < self.embedders.len() => &self.embedders[n - FIXED].file,
+            n => &self.causal_huberts[n - FIXED - self.embedders.len()].file,
         }
     }
 }

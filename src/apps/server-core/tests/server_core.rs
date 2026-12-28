@@ -35,6 +35,7 @@ fn server_core(name: &str, assets: &PathBuf) -> ServerCore {
         data_dir: data,
         hubert: assets.join("downloads/hf/hubert_base.pt"),
         rmvpe: assets.join("downloads/hf/rmvpe.pt"),
+        astraf0: Some(assets.join("downloads/hf/astraf0.pt")),
         causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
@@ -509,6 +510,7 @@ fn lite_mode_2_needs_the_causal_hubert_file() {
             data_dir: data.join("data"),
             hubert: data.join("none/hubert_base.pt"),
             rmvpe: data.join("none/rmvpe.pt"),
+            astraf0: Some(data.join("none/astraf0.pt")),
             causal_hubert,
             cache_dir: None,
             device_rate: 48_000,
@@ -603,6 +605,7 @@ fn lite_mode_2_runs_on_the_causal_hubert() {
         data_dir: data,
         hubert: a.join("downloads/hf/hubert_base.pt"),
         rmvpe: a.join("downloads/hf/rmvpe.pt"),
+        astraf0: Some(a.join("downloads/hf/astraf0.pt")),
         causal_hubert: Some(causal),
         cache_dir: None,
         device_rate: 48_000,
@@ -686,6 +689,7 @@ fn lite_mode_2_switches_over_when_the_causal_hubert_arrives() {
         data_dir: data.clone(),
         hubert: a.join("downloads/hf/hubert_base.pt"),
         rmvpe: a.join("downloads/hf/rmvpe.pt"),
+        astraf0: Some(a.join("downloads/hf/astraf0.pt")),
         causal_hubert: None,
         cache_dir: None,
         device_rate: 48_000,
@@ -785,6 +789,7 @@ fn state_is_restored_after_restart() {
             data_dir: data.clone(),
             hubert: a.join("downloads/hf/hubert_base.pt"),
             rmvpe: a.join("downloads/hf/rmvpe.pt"),
+            astraf0: Some(a.join("downloads/hf/astraf0.pt")),
             causal_hubert: None,
             cache_dir: None,
             device_rate: 48_000,
@@ -968,7 +973,7 @@ fn port_stream_matches_offline_conversion_and_switches_models() {
     let mut reference = rvcn::Engine::new(&rvcn::Config {
         synth: server_core.models().model_path(&m1.id).unwrap(),
         hubert: a.join("downloads/hf/hubert_base.pt"),
-        rmvpe: Some(a.join("downloads/hf/rmvpe.pt")),
+        rmvpe: Some(a.join("downloads/hf/astraf0.pt")),
         threads: 2,
         ..rvcn::Config::default()
     })
@@ -1214,7 +1219,7 @@ fn index_is_applied_to_the_running_engine() {
         let mut e = rvcn::Engine::new(&rvcn::Config {
             synth: server_core.models().model_path(&m.id).unwrap(),
             hubert: a.join("downloads/hf/hubert_base.pt"),
-            rmvpe: Some(a.join("downloads/hf/rmvpe.pt")),
+            rmvpe: Some(a.join("downloads/hf/astraf0.pt")),
             threads: 2,
             index,
             index_ratio: ratio,

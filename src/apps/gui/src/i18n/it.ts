@@ -136,9 +136,9 @@ export const it: Dict = {
   confirmDelete: "Eliminare «{name}»? Verranno eliminati anche l'indice e l'icona.",
   select: "Seleziona",
 
-  sharedModels: "Modelli condivisi (HuBERT / RMVPE)",
+  sharedModels: "Modelli condivisi (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "La conversione vocale richiede due file di modelli condivisi. Vengono scaricati una sola volta dal repository ufficiale di RVC (licenza {license}) e verificati con SHA-256.",
+    "La conversione vocale richiede due file di modelli condivisi. Vengono scaricati una sola volta dai repository ufficiali di RVC e AstraF0 (licenza {license}) e verificati con SHA-256.",
   sharedEmbedder:
     "Il modello selezionato è stato addestrato con il modello di caratteristiche {name}. Viene scaricato una sola volta dal repository di Applio (licenza {license}) e verificato con SHA-256.",
   sharedCausal:
@@ -275,9 +275,9 @@ export const it: Dict = {
   tCache: "Cache GPU",
   tCacheHelp:
     "Motori GPU compilati. Vengono ricostruiti la prossima volta che servono (richiede un po' di tempo).",
-  tSharedModels: "Modelli condivisi (HuBERT / RMVPE)",
+  tSharedModels: "Modelli condivisi (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "Vengono scaricati di nuovo (circa 370 MB) al prossimo avvio del server, oppure con il pulsante di download.",
+    "Vengono scaricati di nuovo (circa 190 MB) al prossimo avvio del server, oppure con il pulsante di download.",
   tTls: "Certificato HTTPS",
   tTlsHelp:
     "Ne viene creato uno nuovo al prossimo avvio del server; il browser mostrerà di nuovo il suo avviso.",
@@ -353,6 +353,10 @@ export const it: Dict = {
   solaRange: "Intervallo di ricerca della giunzione (ms)",
   solaHelp:
     "Fin dove il motore cerca la giunzione più morbida (SOLA). Aggiunge lo stesso ritardo. 0 disattiva la ricerca. La modifica ricostruisce il motore.",
+  f0Estimator: "Stima dell'intonazione (F0)",
+  f0EstimatorHelp:
+    "AstraF0 è più leggero e il suo file è più piccolo. RMVPE è il metodo precedente; il suo file (circa 180 MB) viene scaricato quando lo si seleziona.",
+  f0EstimatorPending: "Finché {name} non è pronto viene usato {other}.",
   liteMode: "Modalità leggera",
   liteModeOriginal: "Originale",
   liteMode1: "Modalità leggera 1",

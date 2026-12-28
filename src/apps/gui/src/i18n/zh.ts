@@ -133,9 +133,9 @@ export const zh: Dict = {
   confirmDelete: "要删除“{name}”吗?其索引和图标也会一并删除。",
   select: "选择",
 
-  sharedModels: "共用模型 (HuBERT / RMVPE)",
+  sharedModels: "共用模型 (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "语音转换需要两个共用模型文件。它们只需从 RVC 官方仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
+    "语音转换需要两个共用模型文件。它们只需从 RVC 和 AstraF0 的官方仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
   sharedEmbedder:
     "所选模型使用特征提取模型 {name} 训练。它只需从 Applio 仓库 ({license} 许可证) 下载一次,并通过 SHA-256 校验。",
   sharedCausal:
@@ -255,8 +255,8 @@ export const zh: Dict = {
   tModelsHelp: "所有语音模型及其索引文件和图标都将被删除。",
   tCache: "GPU 缓存",
   tCacheHelp: "已编译的 GPU 引擎。下次需要时会重新生成 (需要一些时间)。",
-  tSharedModels: "共用模型 (HuBERT / RMVPE)",
-  tSharedModelsHelp: "下次启动服务器时,或点击下载按钮时,会重新下载 (约 370 MB)。",
+  tSharedModels: "共用模型 (HuBERT / AstraF0 / RMVPE)",
+  tSharedModelsHelp: "下次启动服务器时,或点击下载按钮时,会重新下载 (约 190 MB)。",
   tTls: "HTTPS 证书",
   tTlsHelp: "下次启动服务器时会重新生成;浏览器会再次显示警告。",
   tLogs: "日志",
@@ -325,6 +325,9 @@ export const zh: Dict = {
   crossfadeHelp: "相邻块重叠并混合的长度。越长越平滑,延迟也相应增加。不会超过块长度。更改后会重建引擎。",
   solaRange: "接缝搜索范围 (ms)",
   solaHelp: "引擎寻找最平滑接缝位置的范围 (SOLA)。延迟相应增加。0 表示不搜索。更改后会重建引擎。",
+  f0Estimator: "音高估计 (F0)",
+  f0EstimatorHelp: "AstraF0 计算更轻,文件也更小。RMVPE 是以前的方式,选择时会下载其文件 (约 180 MB)。",
+  f0EstimatorPending: "在 {name} 准备好之前,使用 {other}。",
   liteMode: "轻量模式",
   liteModeOriginal: "原始",
   liteMode1: "轻量模式 1",

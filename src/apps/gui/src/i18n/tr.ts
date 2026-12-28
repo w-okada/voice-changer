@@ -135,9 +135,9 @@ export const tr: Dict = {
   confirmDelete: "“{name}” silinsin mi? İndeksi ve simgesi de silinir.",
   select: "Seç",
 
-  sharedModels: "Ortak modeller (HuBERT / RMVPE)",
+  sharedModels: "Ortak modeller (HuBERT / AstraF0 / RMVPE)",
   sharedIntro:
-    "Ses dönüştürme için iki ortak model dosyası gerekir. Bunlar resmî RVC deposundan ({license} lisansı) bir kez indirilir ve SHA-256 ile doğrulanır.",
+    "Ses dönüştürme için iki ortak model dosyası gerekir. Bunlar resmî RVC ve AstraF0 depolarından ({license} lisansı) bir kez indirilir ve SHA-256 ile doğrulanır.",
   sharedEmbedder:
     "Seçili model, {name} öznitelik modeliyle eğitilmiş. Bu dosya Applio deposundan ({license} lisansı) bir kez indirilir ve SHA-256 ile doğrulanır.",
   sharedCausal:
@@ -268,9 +268,9 @@ export const tr: Dict = {
   tModelsHelp: "Tüm ses modelleri, indeks dosyaları ve simgeleriyle birlikte silinir.",
   tCache: "GPU önbelleği",
   tCacheHelp: "Derlenmiş GPU motorları. Bir sonraki ihtiyaçta yeniden oluşturulur (biraz zaman alır).",
-  tSharedModels: "Ortak modeller (HuBERT / RMVPE)",
+  tSharedModels: "Ortak modeller (HuBERT / AstraF0 / RMVPE)",
   tSharedModelsHelp:
-    "Sunucu bir sonraki başlatıldığında veya indirme düğmesiyle yeniden indirilir (yaklaşık 370 MB).",
+    "Sunucu bir sonraki başlatıldığında veya indirme düğmesiyle yeniden indirilir (yaklaşık 190 MB).",
   tTls: "HTTPS sertifikası",
   tTlsHelp: "Sunucu bir sonraki başlatıldığında yenisi oluşturulur; tarayıcı uyarısını yeniden gösterir.",
   tLogs: "Günlükler",
@@ -345,6 +345,10 @@ export const tr: Dict = {
   solaRange: "Birleşim arama aralığı (ms)",
   solaHelp:
     "Motorun en pürüzsüz birleşim noktasını ne kadarlık bir aralıkta arayacağı (SOLA). Gecikme aynı miktarda artar. 0, aramayı kapatır. Değiştirmek motoru yeniden oluşturur.",
+  f0Estimator: "Perde tahmini (F0)",
+  f0EstimatorHelp:
+    "AstraF0 daha hafiftir ve dosyası daha küçüktür. RMVPE önceki yöntemdir; dosyası (yaklaşık 180 MB) seçtiğinizde indirilir.",
+  f0EstimatorPending: "{name} hazır olana kadar {other} kullanılır.",
   liteMode: "Hafif mod",
   liteModeOriginal: "Orijinal",
   liteMode1: "Hafif mod 1",

@@ -120,19 +120,18 @@ export function MainControls() {
   const busy = useStore((s) => s.busy > 0);
   const models = useStore((s) => s.models);
   if (!status || !settings) return null;
-  // 共用モデル: HuBERT は必ず、RMVPE は F0 ありのモデルに要る。取得や照合の途中は開始できない (サーバも 409 で断る)
+  // 共用モデル: HuBERT は必ず、F0 ありのモデルには AstraF0 か RMVPE のどちらかも要る (選ばれたほうを用意できるまでは、
+  // もう一方で動く)。そろうまでは開始できない (サーバも 409 で断る)
   // (古いサーバには shared_models が無い。そのときは制限しない)
   const sm = status.shared_models as typeof status.shared_models | undefined;
   const model = models.find((m) => m.id === settings.model_id);
-  const sharedBusy =
-    sm !== undefined &&
-    [sm.hubert, sm.rmvpe].some((f) => f.state === "downloading" || f.state === "verifying");
+  const hubertBusy = sm?.hubert.state === "downloading" || sm?.hubert.state === "verifying";
+  const f0Ready = sm?.rmvpe.state === "ready" || sm?.astraf0?.state === "ready";
   // ContentVec 以外の特徴抽出モデルで学習されたモデルは、hubert_base.pt の代わりにそれを使う
   const embedder = model?.embedder && model.embedder !== "contentvec" ? model.embedder : null;
   const features = embedder ? sm?.embedders?.find((e) => e.name === embedder) : sm?.hubert;
   const sharedReady =
-    sm === undefined ||
-    (!sharedBusy && features?.state === "ready" && (model?.has_f0 === false || sm.rmvpe.state === "ready"));
+    sm === undefined || (!hubertBusy && features?.state === "ready" && (model?.has_f0 === false || f0Ready));
   const state = status.state;
   const active = state === "running" || state === "loading";
   return (

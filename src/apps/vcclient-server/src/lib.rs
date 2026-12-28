@@ -622,7 +622,7 @@ async fn info(State(app): State<App>) -> Api {
         "recommended_backend": server_core::os::recommended_backend(&available),
         "priority": {"process": app.server_core.status().process_priority, "process_mode": o.process_priority.name(), "conversion_thread": app.server_core.thread_priority_applied()},
         "device_rate": o.device_rate,
-        "shared_models": {"hubert": o.hubert.is_file(), "rmvpe": o.rmvpe.is_file()},
+        "shared_models": {"hubert": o.hubert.is_file(), "rmvpe": o.rmvpe.is_file(), "astraf0": o.astraf0_path().is_file()},
         // 軽量化モード 2 (lite_mode = "lite2") を選べるか。因果的 HuBERT は選んだときに自動で取得するので、
         // 選べないのは、場所を明示した (--causal-hubert) のにファイルが無いときだけ
         "lite2": o.lite2_status(),
@@ -642,7 +642,7 @@ async fn info(State(app): State<App>) -> Api {
     })))
 }
 
-/// 共用モデル (HuBERT / RMVPE): 状態、置き場、取得元。
+/// 共用モデル (HuBERT / AstraF0 / RMVPE): 状態、置き場、取得元。
 fn shared_json(app: &App) -> Value {
     let sm = app.server_core.shared_models();
     json!({
