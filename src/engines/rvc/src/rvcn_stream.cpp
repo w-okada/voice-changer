@@ -260,6 +260,12 @@ Plugin load_plugin(Plugin& g) {
   return g;
 }
 
+// A backend library built before AstraF0 was supported has the same interface version, but it reads every rmvpe_path as
+// RMVPE and fails on the first tensor of that network.  A library that knows AstraF0 never looks for it in such a file.
+bool outdated_for_astraf0(const rvcn_backend_params& p, const char* err) {
+  return p.rmvpe_path && std::strncmp(err, "missing tensor: unet.", 21) == 0 && rvcn::AstraTrack::is_file(p.rmvpe_path);
+}
+
 // 1: usable, 0: not (why)
 int backend_status(int backend, std::string& why, rvcn_backend_create_fn* fn) {
   rvcn_backend_create_fn f = nullptr;
@@ -813,7 +819,12 @@ int rvcn_stream_create(const rvcn_stream_config* c, rvcn_stream** out) {
     const int r = create(&p, &s->be, err, sizeof err);
     if (r != RVCN_OK) {
       s->be.self = nullptr;
-      seterr(err[0] ? err : "backend creation failed");
+      const Plugin* plugin = c->backend == RVCN_BACKEND_TENSORRT ? &g_trt : c->backend == RVCN_BACKEND_ROCM ? &g_rocm : nullptr;
+      if (plugin && outdated_for_astraf0(p, err))
+        seterr(std::string(plugin->file) + " is too old for AstraF0 (it was built from version 3.0.4 or earlier). Rebuild it from the "
+               "source of this version, or select RMVPE as the pitch estimator");
+      else
+        seterr(err[0] ? err : "backend creation failed");
       return r;
     }
     const rvcn_backend_instance& b = s->be;
