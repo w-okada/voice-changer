@@ -168,7 +168,7 @@ typedef struct rvcn_stream_config {
   int32_t backend;         /* create.  RVCN_BACKEND_* */
   const char* synth_path;  /* create.  RVC v2 .pth (F0 / no F0, 32 / 40 / 48 kHz) */
   const char* hubert_path; /* create.  HuBERT base file (see rvcn_config) */
-  const char* rmvpe_path;  /* create.  rmvpe.pt; NULL allowed for models without F0 */
+  const char* rmvpe_path;  /* create.  rmvpe.pt; NULL allowed for models without F0.  CPU backend: or astraf0.pt */
   const char* cache_dir;   /* create.  GPU backends: compiled plans / kernel caches are stored here (NULL: no cache) */
   int32_t in_sample_rate;  /* live (rvcn_stream_set_sample_rates).  Rate of the samples given to process;
                               0 = 16000 (no conversion).  8000..192000. */

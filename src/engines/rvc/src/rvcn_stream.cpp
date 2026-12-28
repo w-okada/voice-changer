@@ -168,8 +168,8 @@ int cpu_create(const rvcn_backend_params* p, rvcn_backend_instance* out, char* e
     out->n_speakers = b->pipe->synth().n_speakers;
     out->samples_per_frame = q.samples_per_frame;
     out->speaker_needs_rebuild = 0;
-    std::snprintf(out->description, sizeof out->description, "cpu threads=%d arithmetic=fp32 weight-storage: hubert=%s rmvpe=%s synth=%s%s%s",
-                  p->threads, o.half_hubert ? "fp16" : "fp32", !q.has_f0 ? "-" : o.half_rmvpe ? "fp16" : "fp32", o.half_synth ? "fp16" : "fp32",
+    std::snprintf(out->description, sizeof out->description, "cpu threads=%d arithmetic=fp32 weight-storage: hubert=%s %s=%s synth=%s%s%s",
+                  p->threads, o.half_hubert ? "fp16" : "fp32", q.astra ? "astraf0" : "rmvpe", !q.has_f0 ? "-" : o.half_rmvpe && !q.astra ? "fp16" : "fp32", o.half_synth ? "fp16" : "fp32",
                   out->index_loaded ? " index=on" : "", o.causal_hubert ? " hubert=causal" : "");
     out->process_window = cpu_process;
     out->reset = cpu_reset;

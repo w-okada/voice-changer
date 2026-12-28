@@ -594,6 +594,59 @@ fn gpu_backend_through_the_core_api() {
     assert_eq!(e.position().buffered_input, 0);
 }
 
+/// AstraF0 (`Config::rmvpe` に astraf0.pt を渡す): ファイルの中身で見分けられて動く。
+/// RVCN_TEST_BACKEND があれば、GPU バックエンドの出力が CPU の出力に近いことも見る。
+#[test]
+fn astraf0_on_every_backend() {
+    let Some(a) = assets() else { return };
+    let astraf0 = a.join("downloads/hf/astraf0.pt");
+    if !astraf0.is_file() {
+        return;
+    }
+    let mut cfg = config(&a, "test_voice_v2_40k");
+    cfg.rmvpe = Some(astraf0);
+    cfg.sola_sec = 0.0;
+    let input = tone(1280 * 20); // 1.6 秒: AstraF0 の入力 (直近 1 秒 + 1 チャンク) が埋まるまで
+    for f0_mode in [rvcn::F0Mode::Rolling, rvcn::F0Mode::Full] {
+        cfg.f0_mode = f0_mode;
+        cfg.backend = Backend::Cpu;
+        let mut cpu = Engine::new(&cfg).unwrap();
+        assert!(cpu.info().description.contains("astraf0"));
+        let reference = cpu.process(&input).unwrap().to_vec();
+        assert!(reference.iter().any(|v| v.abs() > 0.01));
+        let mut same = Engine::new(&cfg).unwrap();
+        assert!(same.process(&input).unwrap() == &reference[..]);
+        let Some(backend) = std::env::var("RVCN_TEST_BACKEND")
+            .ok()
+            .and_then(|n| Backend::from_name(&n))
+        else {
+            continue;
+        };
+        cfg.backend = backend;
+        cfg.cache_dir = std::env::var_os("RVCN_TEST_CACHE").map(PathBuf::from);
+        let mut e = Engine::new(&cfg).unwrap();
+        assert!(e.info().description.contains("astraf0"));
+        let out = e.process(&input).unwrap().to_vec();
+        let (mut sig, mut err) = (0f64, 0f64);
+        for (r, v) in reference.iter().zip(&out) {
+            sig += (*r as f64).powi(2);
+            err += (*r as f64 - *v as f64).powi(2);
+        }
+        let snr = 10.0 * (sig / err.max(1e-30)).log10();
+        println!(
+            "{} vs cpu: SNR {snr:.1} dB, {}",
+            backend.name(),
+            e.info().description
+        );
+        assert!(snr > 20.0, "SNR {snr:.1} dB");
+        // reset のあとも動く (雑音の並びは続きからなので、同じ出力にはならない)
+        e.reset().unwrap();
+        let again = e.process(&input).unwrap();
+        assert_eq!(again.len(), out.len());
+        assert!(again.iter().all(|v| v.is_finite()));
+    }
+}
+
 /// GPU バックエンドの軽量化モード 2 (RVCN_TEST_BACKEND があるときだけ実行): 因果的 HuBERT は CPU バックエンドにしか
 /// 無いので、軽量化モード 1 で動く。因果的 HuBERT のファイルは要らず、渡しても読まない。出力は軽量化モード 1 と同じ。
 #[test]

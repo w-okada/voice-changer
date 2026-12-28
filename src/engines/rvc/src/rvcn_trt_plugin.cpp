@@ -25,6 +25,7 @@
 //                              them differ audibly from fp32.
 //   FP16, model without F0   : TextEncoder fp32, Flow + generator fp16 (these models amplify input error, so HuBERT
 //                              and the TextEncoder stay fp32)
+// With an AstraF0 file as rmvpe_path: three engines; AstraF0 runs on the CPU and F0 processing starts from its estimate.
 // With a feature index (index_path): the same engines, but the HuBERT output crosses the CPU for the search
 // (include/rvcn/index.hpp) before the synthesizer runs.  The same precision rules apply per engine.
 // The speaker embedding is a constant of the compiled graph: changing the speaker needs a new stream.
@@ -244,7 +245,8 @@ __attribute__((visibility("default"))) int rvcn_trt_create(const rvcn_backend_pa
     if (po.speaker < 0 || po.speaker >= sp.n_speakers) throw std::runtime_error("speaker id out of range for this model");
     const bool f0 = sp.has_f0;
     const bool conv16 = p->precision == RVCN_PRECISION_FP16;
-    if (f0) {
+    const bool astra = f0 && sp.astra;
+    if (f0 && !astra) {
       const std::string rkey = "rmvpe|" + file_fingerprint(p->rmvpe_path) + "|" + std::to_string(sp.f0_samples) + "|" + (conv16 ? "fp16conv" : "fp32");
       b->rmvpe = stage_for(dev + rkey, b->gpu, &reused_r, [&] {
         trt::Engine::Source src;
@@ -336,8 +338,9 @@ __attribute__((visibility("default"))) int rvcn_trt_create(const rvcn_backend_pa
     out->speaker_needs_rebuild = 1;
     out->build_ms = trt::wall_ms() - t0;
     std::snprintf(out->description, sizeof out->description,
-                  "tensorrt %s%s cuda-graph tf32=off hubert=fp32 rmvpe=%s textencoder=fp32 flow+generator=%s reused=%s plan=%s",
-                  f0 ? "4-graphs" : "2-graphs", with_index ? "+cpu-index" : "", !f0 ? "-" : rmvpe_conv16 ? "fp16(conv)+fp32(gru)" : "fp32",
+                  "tensorrt %s%s cuda-graph tf32=off hubert=fp32 %s textencoder=fp32 flow+generator=%s reused=%s plan=%s",
+                  astra ? "3-graphs" : f0 ? "4-graphs" : "2-graphs", with_index ? "+cpu-index" : "",
+                  !f0 ? "rmvpe=-" : astra ? "astraf0=fp32(cpu)" : rmvpe_conv16 ? "rmvpe=fp16(conv)+fp32(gru)" : "rmvpe=fp32",
                   flowdec16 ? "fp16" : "fp32", reused_h && reused_r ? "hubert+rmvpe" : reused_h ? "hubert" : reused_r ? "rmvpe" : "none",
                   plan_rebuilt ? "rebuilt" : compiled ? "built" : "cached");
     out->process_window = t_process;

@@ -155,7 +155,7 @@ struct DmlSingle : SingleBackend {
   }
   void reset_state() override {
     if (!ra) return;
-    p.mixer.reset_voicing();
+    p.reset_history();
     if (record_once && prepared_) {
       ra->record_state_reset();
       dv.submit_wait();

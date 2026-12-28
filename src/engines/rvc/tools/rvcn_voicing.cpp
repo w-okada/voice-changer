@@ -46,9 +46,11 @@ int main(int argc, char** argv) {
     auto truth = [](int frame) { return frame >= 0 && frame % 20 < 13; };
     int bad = 0, bad_start = 0, unvoiced_seen = 0, interpolated_unvoiced = 0;
     for (const int block : {4, 8, 16, 25, 30}) {  // frames per chunk (25: the output also uses frames of earlier calls)
-      for (const bool rolling : {true, false}) {
+      for (const int mode : {0, 1, 2}) {  // rolling with RMVPE, rolling with AstraF0, full
+        const bool rolling = mode != 2;
         const int T = 40 + block + 6, Th = T / 2, skip = 40;
-        const int n = rolling ? 32 * ((block * 160 + 800 - 1) / 5120 + 1) : T + 1;
+        const int n = mode == 0 ? 32 * ((block * 160 + 800 - 1) / 5120 + 1) : mode == 1 ? block + 101 : T + 1;
+        const int fresh = mode == 1 ? T - skip : 0;  // frames taken from a new estimate (0: all but the first 3 and the last)
         IndexMixer m;
         m.index = ix;
         m.ratio = 1.f;
@@ -58,10 +60,10 @@ int main(int argc, char** argv) {
         for (int pass = 0; pass < 2; ++pass) {
           const std::vector<double> silent(size_t(n), 0.0), tone(size_t(n), 200.0);
           if (pass == 1) {
-            for (int i = 0; i < 20; ++i) m.set_voicing(tone.data(), n, rolling ? block : 0);
+            for (int i = 0; i < 20; ++i) m.set_voicing(tone.data(), n, rolling ? block : 0, fresh);
             m.reset_voicing();
           }
-          m.set_voicing(silent.data(), n, rolling ? block : 0);
+          m.set_voicing(silent.data(), n, rolling ? block : 0, fresh);
           std::vector<float> phone(size_t(T) * 768, 0.25f);
           m.apply(phone.data(), false, true, pool);
           for (int t = skip; t < T; ++t) bad_start += phone[size_t(t) * 768] != 0.25f;
@@ -70,11 +72,11 @@ int main(int argc, char** argv) {
         for (int call = 1; call <= 20; ++call) {
           const int end = 200 + call * block;  // frames of audio so far
           std::vector<double> f0(size_t(n), 0.0);
-          for (int i = 0; i < n; ++i) {        // rolling: the frames [3, n - 1) are the newest n - 4
-            const int frame = rolling ? end - (n - 4) + (i - 3) : end - T + i;
+          for (int i = 0; i < n; ++i) {        // rolling: frame n - 2 is the newest one, n - 1 is not used
+            const int frame = rolling ? end - (n - 1) + i : end - T + i;
             f0[size_t(i)] = truth(frame) ? 200.0 : 0.0;
           }
-          m.set_voicing(f0.data(), n, rolling ? block : 0);
+          m.set_voicing(f0.data(), n, rolling ? block : 0, fresh);
           std::vector<float> phone(size_t(T) * 768, 0.25f);
           m.apply(phone.data(), false, true, pool);
           std::vector<int32_t> coarse(f0.size());

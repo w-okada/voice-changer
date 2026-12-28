@@ -35,7 +35,7 @@ struct TrtSingle : dml::SingleBackend {
     if (index_rt && !pl.split) throw std::runtime_error("trt: the index needs the split form");
     if ((pl.reused_hubert && !shared.hubert) || (pl.reused_rmvpe && !shared.rmvpe)) throw std::runtime_error("trt: a reused stage is missing");
     const bool has_a = pl.has_f0 || !pl.split;  // split form of a model without F0: no first graph
-    if (pl.staged && pl.has_f0) {
+    if (pl.staged && pl.has_f0 && !pl.astra) {
       if (shared.rmvpe) {
         er = shared.rmvpe;
       } else {
@@ -138,7 +138,7 @@ struct TrtSingle : dml::SingleBackend {
     if (p.off_phone >= 0) std::memcpy(out + p.off_phone, eh->out_host(), eh->out_elems * 4);
   }
   void reset_state() override {
-    p.mixer.reset_voicing();
+    p.reset_history();
     if (ea && p.slot[P::U_STATE].graph >= 0) ea->zero_input(p.slot[P::U_STATE].index);
     cx.sync();
   }
