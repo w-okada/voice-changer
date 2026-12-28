@@ -22,7 +22,7 @@ RVC v2 の声質変換を、PyTorch や ONNX Runtime を使わずに実行する
 | 声のモデル (`.pth`) | RVC **v2**。F0 あり / F0 なし、32 / 40 / 48 kHz (種類はファイルから読む)。v1 は読み込み時にエラーにする。デコーダは公式の NSF-HiFiGAN のほか、Applio の RefineGAN (`.pth` の `vocoder` が `RefineGAN`。24 / 32 kHz、F0 あり) を読む (全バックエンド。GPU バックエンドでは、生成器の中で足す雑音を CPU で作って入力として渡す) |
 | HuBERT base の重み | 12 層目の 768 次元の出力を使う。fairseq 形式 (`hubert_base.pt` = ContentVec) と、transformers 形式 (`pytorch_model.bin`) を読む。ネットワークは HuBERT base で固定なので、同じ形で重みだけが違うもの (各言語の HuBERT base、SPIN) も使える。声のモデルが学習に使ったものを渡すこと (`rvcn_probe_model` が種類を返す) |
 | 因果的 HuBERT の重み (任意) | 軽量化モード 2 でだけ使う。ContentVec を、過去の音だけを見る形に蒸留したもの (蒸留に使った音声は英語と日本語)。`tools/make_causal_hubert.py` が書く形式 (PyTorch の state dict、fp16) を読む。ContentVec で学習された声のモデル用 |
-| `rmvpe.pt` | RMVPE (F0 の推定)。F0 ありのモデルでだけ必要 |
+| `astraf0.pt` / `rmvpe.pt` | F0 の推定。AstraF0 と RMVPE のどちらかを渡す (同じ `rmvpe_path`。どちらかはファイルの中身で見分ける)。F0 ありのモデルでだけ必要 |
 | 特徴 index (`.index`、任意) | faiss の IVF Flat 形式、768 次元 (RVC の学習が書く `added_*.index`)。faiss を使わずに読む。ほかの形式はエラーにする |
 
 モデルのファイルは同梱しない。
@@ -79,6 +79,8 @@ RVC v2 の声質変換を、PyTorch や ONNX Runtime を使わずに実行する
 - TensorRT バックエンドを別ライブラリにしてあるのは、TensorRT / CUDA の無い機械でも本体が CPU バックエンドで動くようにするため。
   `librvcn_trt.so` を探す順は、環境変数 `RVCN_BACKEND_DIR` → 本体を含むモジュール (静的リンクなら実行ファイル、
   そうでなければ `librvcn.so`) と同じフォルダ → 動的ローダの通常の探索。
+- 表の RMVPE は、AstraF0 を渡したときは無くなる。AstraF0 は軽いので、どのバックエンドでも CPU で計算し (`include/rvcn/astraf0.hpp`)、
+  結果の F0 を GPU の「F0 の後処理」へ渡す (TensorRT は 3 グラフになる)。
 - TensorRT は、生きているストリームと条件が同じなら、コンパイル済みの HuBERT / RMVPE を次のストリームでも使う
   (声のモデルの切り替えが速くなる。条件と使い方は `docs/core_api.md` の 4 節)。
 - DirectML は、HuBERT / RMVPE のグラフの部品を主記憶に持ち続けて、次のストリームの作成でファイルの読み直しを省く。
@@ -190,6 +192,7 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 | `rvcn_stream_tool` | コア API を C API だけで動かす (全バックエンド)。入力の分け方、入出力のレート、index、ノイズ対策、`flush`、処理時間、別の出力との SNR | `rvcn_stream_tool --backends`<br>`rvcn_stream_tool --backend cpu --synth X.pth --hubert hubert_base.pt --rmvpe rmvpe.pt --wav in.wav --out out.f32` |
 | `rvcn_capi_test` | 純粋な C から静的ライブラリを呼ぶ確認 (低レベル API、エラーの返り方) | `rvcn_capi_test synth.pth hubert_base.pt [rmvpe.pt]` |
 | `rvcn_pth` | チェックポイントの中身 (設定、テンソルの一覧と要約値) を表示する | `rvcn_pth X.pth [--tensors] [--opaque]` |
+| `rvcn_astraf0` | AstraF0 だけを動かして F0 を書き出す (公式実装との照合用)。時間も出す | `rvcn_astraf0 astraf0.pt in.f32 f0.f32 [threads]` |
 | `rvcn_voicing` | protect が無声フレームだけに効くことを確かめる。モデル不要 | `rvcn_voicing /tmp/tiny.index` |
 | `rvcn_index` | index ファイルの読み込みと検索の確認、検索の時間 | `rvcn_index --index X.index`<br>`rvcn_index --index X.index --queries q.f32 --out DIR` |
 | `rvcn_resample` | 周波数変換だけを動かす (特性、呼び出しの分け方によらないこと、速さ、ファイルの変換) | `rvcn_resample --from 48000 --to 16000 [--in in.f32 --out out.f32]` |
@@ -216,11 +219,11 @@ CPU バックエンドだけなら CMake でビルドできる。Metal バック
 - **CPU バックエンド (本体)**: 外部のライブラリに依存しない (C++ の標準ライブラリとスレッド、Linux では `dl`)。
   faiss、PyTorch、ONNX Runtime は使わない。
 - **RVC の公式実装との関係**: HuBERT、RMVPE、synth、index 検索、パイプラインは、RVC の公式実装 (MIT) の推論の定義に合わせて
-  書き起こしたもので、そのコードは含まない。
+  書き起こしたもので、そのコードは含まない。AstraF0 も同じく、公式実装 (KdaiP/AstraF0、MIT) の定義に合わせて書き起こした。
 - **`third_party/DirectX-Headers`**: microsoft/DirectX-Headers の `DirectML.h` を変更せずに置いてある (MIT。
   `third_party/DirectX-Headers/LICENSE`、出どころとハッシュは同じフォルダの `README.txt`)。DirectML バックエンドのビルドにだけ使う。
   配布物にこのヘッダ由来のコードを含める場合は、MIT の表示を添える。
 - **DirectML**: `DirectML.dll` は Windows に付属のものを実行時に読み込む。同梱しない。
 - **TensorRT-RTX / CUDA**: NVIDIA の SDK。このリポジトリには含まない。`librvcn_trt.so` と一緒にランタイムライブラリを
   配る場合は、それぞれの SDK のライセンスの再配布条件に従う。
-- **モデルのファイル** (`hubert_base.pt`、`rmvpe.pt`、因果的 HuBERT の重み、声のモデル): 同梱しない。それぞれの配布元の条件に従う。
+- **モデルのファイル** (`hubert_base.pt`、`astraf0.pt`、`rmvpe.pt`、因果的 HuBERT の重み、声のモデル): 同梱しない。それぞれの配布元の条件に従う。

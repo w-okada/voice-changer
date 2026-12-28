@@ -25,7 +25,7 @@ v3 ex integro rescripta est. Cum optionibus, datis et API editionis v2 priorumqu
 | F0 (tonus) | cum / sine |
 | Frequentia exemplorum | 32 kHz / 40 kHz / 48 kHz |
 | Extractor proprietatum | `hubert_base` officialis RVC (ContentVec) |
-| Aestimator toni | RMVPE |
+| Aestimator toni | AstraF0 (praefinitus), RMVPE |
 | Index | faiss IVF Flat (fasciculus `.index` quem RVC scribit) |
 
 Exemplaria in Applio instituta, quae extractore proprietatum HuBERT Sinico, Iaponico vel Coreano, SPIN vel SPIN v2 utuntur, etiam adhiberi possunt (fasciculus necessarius, circiter 360 MB, depromitur cum tale exemplar eligitur). Exemplaria RefineGAN ab Applio facta (24 kHz / 32 kHz) etiam adhiberi possunt.
@@ -87,7 +87,7 @@ Magnitudo fasciculi quem depromis. Pro v1 hae sunt sarcinae in mensura supra scr
 | Mac | 808 MB | 6.8 MB |
 | Linux | (sarcina nulla; ex fonte currit) | 8.4 MB |
 
-Utraque editio praeterea exemplaria communia ad conversionem necessaria primo initio depromit (circiter 360 MB pro v3).
+Utraque editio praeterea exemplaria communia ad conversionem necessaria primo initio depromit (circiter 190 MB pro v3).
 
 ## Usus
 
@@ -115,7 +115,7 @@ et quaedam programmata antiviralia eam per errorem notare possunt. Fasciculi edi
 
 ### 2. Primum initium
 
-Exemplaria communia ad conversionem necessaria (HuBERT et RMVPE, circiter 360 MB in summa) primo initio ex Hugging Face
+Exemplaria communia ad conversionem necessaria (HuBERT et AstraF0, circiter 190 MB in summa) primo initio ex Hugging Face et GitHub
 depromuntur. Progressus in pagina ostenditur.
 
 Nullum exemplar vocis inest. Alterutro modo unum para:

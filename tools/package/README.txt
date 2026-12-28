@@ -27,8 +27,8 @@ English follows the Japanese text.
 ----------
 ボイスモデルは入っていません。画面の「モデルをアップロード」で RVC v2 の .pth を入れるか、
 「サンプルを取得」を使ってください。
-変換に必要な共用モデル (HuBERT と RMVPE、あわせて約 360 MB) は、最初の起動のときに
-Hugging Face から取得してデータの置き場に保存します (--no-auto-download で止められます)。
+変換に必要な共用モデル (HuBERT と AstraF0、あわせて約 190 MB) は、最初の起動のときに
+Hugging Face と GitHub から取得してデータの置き場に保存します (--no-auto-download で止められます)。
 データの置き場:
     Windows  %APPDATA%\vcclient
     macOS    ~/Library/Application Support/vcclient
@@ -92,8 +92,8 @@ First start
 -----------
 No voice model is included. Upload an RVC v2 .pth file ("Upload model") or use
 "Get samples".
-The shared models needed for conversion (HuBERT and RMVPE, about 360 MB in
-total) are downloaded from Hugging Face on the first start and kept in the data
+The shared models needed for conversion (HuBERT and AstraF0, about 190 MB in
+total) are downloaded from Hugging Face and GitHub on the first start and kept in the data
 folder (--no-auto-download turns this off).
 Data folder:
     Windows  %APPDATA%\vcclient

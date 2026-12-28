@@ -48,7 +48,7 @@ target/release/vcclient-server \
 | オプション | 内容 |
 |---|---|
 | `--data-dir DIR` | モデルと状態の置き場 |
-| `--hubert PATH` / `--rmvpe PATH` | 共用モデルの場所。既定は `<data-dir>/shared/hubert_base.pt` / `rmvpe.pt` (無ければ自動で取得する)。場所を明示したファイルは取得も照合もしない |
+| `--hubert PATH` / `--astraf0 PATH` / `--rmvpe PATH` | 共用モデルの場所。既定は `<data-dir>/shared/hubert_base.pt` / `astraf0.pt` / `rmvpe.pt` (無ければ自動で取得する。AstraF0 と RMVPE は選ばれているほうだけ)。場所を明示したファイルは取得も照合もしない |
 | `--causal-hubert PATH` | 因果的 HuBERT のファイル (軽量化モード 2 が使う。下の「軽量化モード 2」)。既定は `<data-dir>/shared/causal_hubert/` の下 (軽量化モード 2 を選んだときに自動で取得する)。場所を明示したファイルは取得も照合もしない |
 | `--no-auto-download` | 共用モデルが無くても自動で取得しない (外部への通信をしない) |
 | `--shared-models-url URL` / `--sample-models-url URL` | 共用モデル / サンプルモデルの取得元の差し替え (HTTPS のみ。SHA-256 は照合する) |
@@ -83,7 +83,7 @@ target/release/vcclient-server \
               meta.json     情報と、このモデルの設定 (pitch_shift / index_ratio / chunk_sec / context_sec / speaker_id / protect)
   settings.json             全体設定・最後に選択したモデル・経路・モデルの並び順
   tmp/                      受信中のアップロード
-  shared/hubert_base.pt, rmvpe.pt     共用モデル (--hubert / --rmvpe を渡さない場合)
+  shared/hubert_base.pt, astraf0.pt, rmvpe.pt     共用モデル (--hubert / --astraf0 / --rmvpe を渡さない場合)
   shared/embedders/<名前>.bin         ContentVec 以外の特徴抽出モデル (それで学習されたモデルを選んだときに取得する)
   shared/causal_hubert/contentvec_causal_2a.pt
                                       因果的 HuBERT (軽量化モード 2 を選んだときに取得する。--causal-hubert を渡さない場合)
@@ -100,14 +100,15 @@ target/release/vcclient-server \
 - データディレクトリには、ほかのソフトのファイルが同居しうる。このサーバは、自分が作った名前のファイル以外には触らない
   (初期化のときも同じ)。
 
-### 共用モデル (HuBERT / RMVPE)
+### 共用モデル (HuBERT / AstraF0 / RMVPE)
 
-HuBERT (`hubert_base.pt`) と RMVPE (`rmvpe.pt`) は全モデル共用。`--hubert` / `--rmvpe` を付けておらず、`<data-dir>/shared/` に無ければ、
+HuBERT (`hubert_base.pt`) と、音高の推定に使う AstraF0 (`astraf0.pt`) / RMVPE (`rmvpe.pt`) は全モデル共用。
+AstraF0 と RMVPE は全体設定の `f0_estimator` (既定 `astraf0`) で選び、選んだほうだけを取得する。場所を指定するオプションを付けておらず、`<data-dir>/shared/` に無ければ、
 起動時に自動で取得して SHA-256 を照合する (`--no-auto-download` で無効)。**このサーバが自分から外部へ通信するのは、この取得と、
-利用者が操作したときのサンプルモデルの取得、ContentVec 以外の特徴抽出モデルの取得 (下) だけ**。F0 なしのモデルだけなら RMVPE は無くてよい。
+利用者が操作したときのサンプルモデルの取得、ContentVec 以外の特徴抽出モデルの取得 (下) だけ**。F0 なしのモデルだけなら AstraF0 も RMVPE も無くてよい。
 Applio で、ContentVec 以外の特徴抽出モデル (中国語・日本語・韓国語の HuBERT、SPIN、SPIN v2) を選んで学習したモデルは、
 そのモデルを選んだときに、対応する重み (約 360 MB) を `<data-dir>/shared/embedders/` へ取得して使う。
-取得元、進み具合の見え方、手で置く場合は `docs/api.md` の「共用モデル (HuBERT / RMVPE) の自動取得」。
+取得元、進み具合の見え方、手で置く場合は `docs/api.md` の「共用モデル (HuBERT / AstraF0 / RMVPE) の自動取得」。
 
 ### 軽量化モード 2 (因果的 HuBERT)
 
@@ -117,7 +118,7 @@ HuBERT を因果的 HuBERT に置き換え、チャンクごとに新しい分�
 - 因果的 HuBERT のファイル (約 184 MB) は、軽量化モード 2 を選んだときに `<data-dir>/shared/causal_hubert/` へ
   自動で取得する (`--no-auto-download` のときは、画面のボタンか `POST /shared-models/download` で取得する)。
   取得できるまでは、軽量化モード 1 と同じ動作で動き、取得が終わると因果的 HuBERT に切り替わる。
-  取得元、進み具合の見え方、手で置く場合は `docs/api.md` の「共用モデル (HuBERT / RMVPE) の自動取得」。
+  取得元、進み具合の見え方、手で置く場合は `docs/api.md` の「共用モデル (HuBERT / AstraF0 / RMVPE) の自動取得」。
 - 手元のファイルを使うなら、`--causal-hubert PATH` で渡す。場所を明示したファイルは取得も照合もせず、データの初期化の
   対象にもならない。明示した場所にファイルが無ければ、軽量化モード 2 は選べない (`lite2` で保存されている設定は、起動時に
   `lite1` になる)。
@@ -309,7 +310,7 @@ RVCN_TEST_ASSETS=<検証用データの場所> cargo test --release     # src/ap
 ```
 
 - `RVCN_TEST_ASSETS` は、検証用のファイルを置いたフォルダ: `models/rvc/test_voice_v2_<名前>.pth`、`downloads/hf/hubert_base.pt`、
-  `downloads/hf/rmvpe.pt`、`index/test_10k.index`。設定されていなければ、これらを使うテストは何もせずに成功する。
+  `downloads/hf/rmvpe.pt`、`downloads/hf/astraf0.pt`、`index/test_10k.index`。設定されていなければ、これらを使うテストは何もせずに成功する。
 - テストはデータを `target/tmp` の下に置き、音声デバイスを使わない。利用者のデータディレクトリには触らない。
 
 ## examples

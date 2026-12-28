@@ -28,7 +28,7 @@ cd src-tauri && cargo build --release
 ```
 
 - デスクトップ版のビルドは `cargo build` だけで足りる (Tauri の CLI は要らない)。Linux では webkit2gtk-4.1 と gtk3 の開発ファイルが要る。
-- サーバのオプション (`--data-dir`、`--hubert` / `--rmvpe` など) は [`../vcclient-server/README.md`](../vcclient-server/README.md)。
+- サーバのオプション (`--data-dir`、`--hubert` / `--astraf0` など) は [`../vcclient-server/README.md`](../vcclient-server/README.md)。
 - 配布物 (サーバ + ウィンドウ + 画面 + ライセンス) は、リポジトリの `tools/package/package_{linux,windows,macos}.sh` が作る。
 
 ### 開発
@@ -85,7 +85,7 @@ tools/licenses-extra/   ライセンス一覧に足すもの
    **ログ**、**ライセンス**。
 7. ヘッダ: 接続状態、テーマ (ライト / ダーク)、言語。サーバにつながらないときは帯で知らせ、自動で再接続する。API のエラーは
    `code: message` を右上に出す。
-8. **共用モデル (HuBERT / RMVPE)**: そろっていない間だけ、一番上にカードを出す (進行、失敗の理由、再試行、手で置く場所)。
+8. **共用モデル (HuBERT と、AstraF0 / RMVPE のうち選ばれているほう)**: そろっていない間だけ、一番上にカードを出す (進行、失敗の理由、再試行、手で置く場所)。
 
 ### ネットワーク = このブラウザを音声クライアントにする
 
