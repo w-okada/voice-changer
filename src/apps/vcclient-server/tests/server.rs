@@ -1614,6 +1614,38 @@ async fn model_slot_files_settings_and_restart() {
     let _ = std::fs::remove_dir_all(&files);
 }
 
+/// モデルを消したあと、同じ ID になった新しいモデルのアイコンが、ブラウザに残っている前の画像と取り違えられない。
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn icon_of_a_new_model_with_a_reused_id_is_not_taken_for_the_old_one() {
+    let Some(a) = assets() else { return };
+    let cfg = ServerConfig {
+        import_dirs: vec![a.join("models/rvc")],
+        ..ServerConfig::default()
+    };
+    let srv = Server::start("icon-reused-id", &a, cfg).await;
+    let addr = srv.addr;
+    let icon = |last: u8| [&b"\xFF\xD8\xFF\xE0\x00\x10JFIF"[..], &[last]].concat();
+    let url = "/api/v1/models/voice/icon";
+    let mut etag = String::new();
+    for last in [1, 2] {
+        let pth = a.join("models/rvc/test_voice_v2_40k_nof0.pth");
+        let body = json!({"path": pth, "name": "voice"});
+        let (code, r) = http(addr, "POST", "/api/v1/models", Some(body)).await;
+        assert_eq!((code, r["model"]["id"].as_str()), (201, Some("voice")));
+        let r = send(addr, "PUT", url, vec![], icon(last)).await;
+        assert_eq!(r.0, 200, "{}", json_of(&r));
+        // 1 回目は確認なし、2 回目は消したモデルの ETag で確認する
+        let r = send(addr, "GET", url, vec![("If-None-Match", etag)], vec![]).await;
+        assert_eq!((r.0, r.2), (200, icon(last)));
+        etag = r.1.into_iter().find(|(k, _)| k == "etag").unwrap().1;
+        let (code, _) = http(addr, "DELETE", "/api/v1/models/voice", None).await;
+        assert_eq!(code, 200);
+        // 取り込み時刻は秒単位
+        tokio::time::sleep(Duration::from_millis(1100)).await;
+    }
+    srv.shutdown().await;
+}
+
 async fn convert_two(ws: &mut Ws, bytes: &[u8]) -> Vec<f32> {
     ws.send(Message::Binary(bytes.to_vec())).await.unwrap();
     let mut out = Vec::new();

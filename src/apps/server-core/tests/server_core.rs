@@ -1098,6 +1098,36 @@ fn port_stream_matches_offline_conversion_and_switches_models() {
     assert!(st.last_error.unwrap().contains("audio route"));
 }
 
+/// モデルを消すと ID が空き、次に取り込んだモデルが同じ ID になりうる。消したモデルのエンジンを使い回さない。
+#[test]
+fn engine_of_a_deleted_model_is_not_reused_for_a_new_model_with_the_same_id() {
+    let Some(a) = assets() else { return };
+    let server_core = server_core("reused-id", &a);
+    let import = |rate: &str, name: &str| {
+        let pth = a.join(format!("models/rvc/test_voice_v2_{rate}_nof0.pth"));
+        server_core.models().import_file(&pth, name).unwrap().id
+    };
+    let run = |id: &str| {
+        server_core.select_model(id).unwrap();
+        server_core.start().unwrap();
+        assert!(server_core.wait_settled(Duration::from_secs(60)));
+        let st = server_core.status();
+        assert_eq!(st.state, State::Running, "{:?}", st.last_error);
+        server_core.stop().unwrap();
+        st.engine.unwrap().sample_rate
+    };
+    let old = import("40k", "声");
+    let other = import("40k", "other");
+    assert_eq!(run(&old), 40_000);
+    server_core.select_model(&other).unwrap();
+    server_core.delete_model(&old).unwrap();
+    // 取り込み時刻は秒単位
+    std::thread::sleep(Duration::from_millis(1100));
+    let new = import("48k", "別の声");
+    assert_eq!(new, old);
+    assert_eq!(run(&new), 48_000);
+}
+
 /// 周波数変換はエンジン (コア API) の中: 48 kHz / 44.1 kHz のクライアントの出力は、同じレートを指定した別のエンジンに
 /// 同じ入力を渡した結果とビット一致する。レートが違うクライアントに替わってもモデルは作り直さない。
 #[test]

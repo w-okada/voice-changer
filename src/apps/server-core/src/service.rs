@@ -516,6 +516,8 @@ fn output_conflict(route: &Route) -> Result<Option<String>, String> {
 struct Desired {
     running: bool,
     model: Option<String>,
+    /// 選択中のモデルの取り込み時刻。ID はモデルを消すと空き、別のモデルが使うことがあるので、ID と組で見分ける。
+    model_created: u64,
     /// 選択中のモデルの設定 (モデル未選択の間は既定値で、使われない)。
     model_settings: ModelSettings,
     /// 選択中のモデルの index の版 (index が無ければ None)。変わるとエンジンを作り直す。
@@ -1090,6 +1092,7 @@ impl ServerCore {
         }
         let selected = persisted.selected_model.and_then(|id| store.get(&id).ok());
         let model = selected.as_ref().map(|m| m.id.clone());
+        let model_created = selected.as_ref().map_or(0, |m| m.created_unix);
         let index_rev = selected
             .as_ref()
             .and_then(|m| m.has_index.then_some(m.index_rev));
@@ -1167,6 +1170,7 @@ impl ServerCore {
             desired: Mutex::new(Desired {
                 running: false,
                 model,
+                model_created,
                 model_settings,
                 index_rev,
                 embedder,
@@ -1389,6 +1393,7 @@ impl ServerCore {
         );
         self.change(|d| {
             d.model = Some(meta.id.clone());
+            d.model_created = meta.created_unix;
             d.model_settings = settings;
             d.index_rev = meta.has_index.then_some(meta.index_rev);
             d.embedder = meta.embedder_name().to_string();
@@ -1757,6 +1762,11 @@ impl ServerCore {
             self.wait_applied(generation, Duration::from_secs(30));
         }
         self.shared.store.delete(id)?;
+        // 同じ ID になった新しいモデルが、このモデルの場所に並ばないように
+        self.change(|d| {
+            d.model_order.retain(|x| x != id);
+            Ok(())
+        })?;
         // このモデルだけが使っていた GPU キャッシュを消す
         let in_use = self.shared.cache_in_use.lock().unwrap().clone();
         let removed = cache::remove_model(&self.shared.cache_dir(), id, &in_use);
@@ -2008,9 +2018,9 @@ impl ServerCore {
             if settings {
                 d.global = GlobalSettings::default();
                 d.route = Route::default();
-                d.model_order.clear();
             }
             if settings || models {
+                d.model_order.clear();
                 d.model = None;
                 d.index_rev = None;
                 d.embedder = "contentvec".into();
@@ -2263,6 +2273,8 @@ impl Drop for ServerCore {
 #[derive(Clone, PartialEq)]
 struct EngineKey {
     model: String,
+    /// モデルの取り込み時刻 (消したモデルと同じ ID の、別のモデルを見分ける)。
+    model_created: u64,
     backend: String,
     precision: String,
     f0_mode: String,
@@ -2976,6 +2988,7 @@ impl Worker {
         let gpu = g.backend != "cpu";
         EngineKey {
             model: model.to_string(),
+            model_created: d.model_created,
             backend: g.backend.clone(),
             precision: g.precision.clone(),
             f0_mode: g.f0_mode.clone(),
