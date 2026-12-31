@@ -87,9 +87,12 @@ const save = (key: string, value: string) => {
   }
 };
 
+/** テーマを選んでいなければ OS に合わせる。 */
+const systemTheme = () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
 let state: AppState = {
   lang: ((v) => (isLang(v) ? v : defaultLang()))(saved("vcclient.lang")),
-  theme: saved("vcclient.theme") === "dark" ? "dark" : "light",
+  theme: ((v) => (v === "dark" || v === "light" ? v : systemTheme()))(saved("vcclient.theme")),
   ready: false,
   connected: false,
   info: null,
