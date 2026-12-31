@@ -1,0 +1,693 @@
+/* メイン画面: 左にモデルの一覧。右は上から、ステージ、3 つの列 (入力 / チューニング / 出力)、メーター */
+
+.app {
+  --bed: var(--idle);
+  --on-bed: var(--ink);
+  display: grid;
+  grid-template-columns: 268px minmax(0, 1fr);
+  height: 100dvh;
+}
+.app[data-state="running"] {
+  --bed: var(--field);
+  --on-bed: var(--on-field);
+}
+
+/* ---- モデルの一覧 */
+.rail {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-inline-end: 1px solid var(--rule);
+  background: var(--rail);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 18px 20px 14px;
+  font-size: 16px;
+}
+.brand .bars {
+  width: 20px;
+}
+.lamp {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--warn);
+}
+.lamp[data-on="true"] {
+  background: var(--ok);
+}
+.rail > h2 {
+  padding: 4px 20px 8px;
+  font-weight: 400;
+}
+.voices {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  padding: 0 10px;
+  overflow-y: auto;
+  list-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.voices li {
+  position: relative;
+  margin-bottom: 2px;
+}
+.voice {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  justify-content: stretch;
+  gap: 0 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: start;
+}
+.voice:hover {
+  background: var(--well);
+}
+.voice:active {
+  translate: none;
+}
+.voice .portrait {
+  grid-row: 1 / 3;
+}
+.voice-name {
+  align-self: end;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+[dir="rtl"] :is(.voice-name, .who > *) {
+  text-align: right;
+}
+.voice .traits {
+  align-self: start;
+  flex-wrap: nowrap;
+  overflow: hidden;
+  font-weight: 400;
+}
+.voice[aria-pressed="true"],
+.voice[aria-pressed="true"] .traits,
+.voice[aria-pressed="true"] ~ :is(.grip, .edit) {
+  color: var(--on-field);
+}
+.voice[aria-pressed="true"],
+.voice[aria-pressed="true"]:hover {
+  background: var(--field);
+}
+.grip,
+.voices .edit {
+  position: absolute;
+  inset-block: 0;
+  height: 34px;
+  margin-block: auto;
+  opacity: 0;
+}
+.voices .edit {
+  inset-inline-end: 6px;
+}
+.voices .edit:hover {
+  background: none;
+}
+.grip {
+  inset-inline-end: 38px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  cursor: grab;
+  touch-action: none;
+}
+.voices li:is(:hover, :focus-within) :is(.grip, .edit) {
+  opacity: 1;
+}
+.voices li:is(:hover, :focus-within) .voice {
+  padding-inline-end: 66px;
+}
+/* タッチ画面ではマウスを載せられないので、常に出す */
+@media (hover: none) {
+  .grip,
+  .voices .edit {
+    opacity: 1;
+  }
+  .voice {
+    padding-inline-end: 66px;
+  }
+}
+.voices[data-dragging] {
+  cursor: grabbing;
+}
+.voices li[data-moving] {
+  opacity: 0.4;
+}
+.voices li[data-drop]::before,
+.drop-end {
+  content: "";
+  position: absolute;
+  inset: -2px 6px auto;
+  height: 2px;
+  background: var(--accent);
+}
+.voices .drop-end {
+  position: static;
+  margin: 0 6px;
+}
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 16px;
+}
+.add button {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+  white-space: nowrap;
+}
+.rail footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  padding: 8px 10px 10px;
+  border-top: 1px solid var(--rule);
+}
+.rail .more {
+  flex: 1 0 100%;
+  justify-content: flex-start;
+}
+.rail .quiet {
+  flex: 1;
+  width: 0;
+  margin-inline-start: 6px;
+  padding-inline-start: 8px;
+  border-color: transparent;
+  background-color: transparent;
+}
+
+/* ---- 右側 */
+.desk {
+  --cols: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.alerts > * {
+  border-bottom: 1px solid var(--rule);
+}
+.alerts > .notice {
+  padding: 14px 24px;
+  border-radius: 0;
+}
+/* 起動してからつながるまでの一瞬は出さない */
+.alerts > [data-testid="offline"] {
+  animation: appear 0.2s 0.8s backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+.shared {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+  gap: 16px 40px;
+  padding: 24px;
+}
+.shared button {
+  align-self: flex-start;
+}
+
+/* ---- ステージ */
+.stage {
+  --size: clamp(150px, min(62cqh, 27cqw), 460px);
+  --gap: calc(var(--size) / 2 + 28px);
+  container-type: size;
+  position: relative;
+  display: grid;
+  flex: 1 0 248px;
+  grid-template: minmax(0, 1fr) / var(--cols);
+}
+.stage > * {
+  grid-row: 1;
+  min-width: 0;
+}
+.bed {
+  position: relative;
+  grid-column: 2 / -1;
+  background: var(--idle);
+}
+/* アイコンの側から広がる色: 準備中は進み具合に合わせて淡い色、変換が始まると濃い色で覆い、停止すると引いていく */
+.bed::before,
+.bed::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--load);
+  scale: var(--progress) 1;
+  transform-origin: left;
+}
+.bed::after {
+  background: var(--field);
+  scale: 0 1;
+  transition: scale 0.7s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.stage[data-state="running"] .bed::before,
+.stage[data-state="running"] .bed::after {
+  scale: 1;
+}
+[dir="rtl"] .bed::before,
+[dir="rtl"] .bed::after {
+  transform-origin: right;
+}
+.flow {
+  grid-column: 1 / -1;
+  align-self: center;
+  width: 100%;
+  height: 32cqh;
+  mask-image: linear-gradient(to right, transparent, #000 32px calc(100% - 160px), transparent);
+}
+[dir="rtl"] .flow {
+  scale: -1 1;
+}
+.stage > .portrait {
+  grid-column: 2;
+  align-self: center;
+  width: var(--size);
+  height: var(--size);
+  translate: -50% 0;
+  box-shadow: 0 0 0 7px var(--paper);
+}
+[dir="rtl"] .stage > .portrait {
+  translate: 50% 0;
+}
+.you,
+.them {
+  position: relative;
+  padding: 24px;
+}
+.you {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding-inline-end: var(--gap);
+}
+/* 下の端ではアイコンが丸く逃げているので、余白にはみ出してよい */
+.you .segmented {
+  min-width: max-content;
+}
+.them {
+  grid-column: 2 / -1;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) auto;
+  gap: 0 24px;
+  padding-inline-start: var(--gap);
+  color: var(--on-bed);
+  transition: color 0.3s;
+}
+.level {
+  display: grid;
+  justify-items: start;
+  white-space: nowrap;
+}
+.level .num {
+  font-size: 26px;
+  line-height: 1.2;
+}
+.level small {
+  font-size: 14px;
+}
+.level[data-hot] .num {
+  text-decoration: underline 3px var(--bad);
+  text-underline-offset: 4px;
+}
+.them .level[data-hot] .num {
+  text-decoration-color: currentColor;
+}
+.them .level {
+  justify-items: end;
+}
+.who {
+  min-width: 0;
+}
+.who h1 {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: clamp(24px, 9cqh, 46px);
+  font-weight: 650;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+.who h1[data-long] {
+  font-size: clamp(18px, 5.5cqh, 28px);
+  -webkit-line-clamp: 2;
+}
+.who p {
+  display: -webkit-box;
+  overflow: hidden;
+  max-width: 60ch;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+}
+@container (height > 440px) {
+  .who p {
+    -webkit-line-clamp: 2;
+  }
+}
+.transport {
+  grid-column: 1 / -1;
+  align-self: end;
+  display: flex;
+  align-items: center;
+  gap: 10px 14px;
+}
+.transport button {
+  flex: none;
+  align-self: flex-end;
+}
+.go {
+  min-width: 132px;
+  min-height: 48px;
+  padding-inline: 20px 26px;
+  border: 0;
+  border-radius: 24px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 16px;
+  font-weight: 600;
+}
+.app[data-state="running"] .go {
+  background: var(--on-field);
+  color: var(--field);
+}
+.through {
+  min-height: 48px;
+  padding-inline: 18px;
+  border-color: currentColor;
+  border-radius: 24px;
+  background: none;
+  color: inherit;
+}
+.through:hover:not(:disabled) {
+  border-color: currentColor;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.through[aria-pressed="true"] {
+  border-color: var(--on-bed);
+  background: var(--on-bed);
+  color: var(--bed);
+}
+
+/* ---- 3 つの列 */
+.strips {
+  display: grid;
+  grid-template-columns: var(--cols);
+  border-top: 1px solid var(--rule);
+}
+.strip {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+  padding: 18px 24px 26px;
+}
+.strip + .strip {
+  border-inline-start: 1px solid var(--rule);
+}
+.strip > header {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  margin-bottom: -8px;
+}
+.strip > header .field {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+  margin-inline-start: auto;
+}
+.strip > header select {
+  width: 84px;
+}
+.pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: end;
+  gap: 18px 24px;
+}
+code {
+  font-family: Consolas, Menlo, monospace;
+}
+
+/* ---- メーター */
+.meters {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 32px;
+  padding: 10px 24px;
+  border-top: 1px solid var(--rule);
+  background: var(--rail);
+}
+.metric {
+  display: grid;
+  flex: none;
+  grid-template-columns: auto minmax(72px, 1fr);
+  align-items: center;
+  column-gap: 12px;
+  cursor: help;
+}
+.metric > :first-child {
+  grid-column: 1 / -1;
+}
+.metric b {
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+.metric.wide {
+  flex: 1 1 160px;
+  max-width: 380px;
+}
+.bar {
+  display: flex;
+  height: 8px;
+}
+.parts-bar {
+  gap: 2px;
+}
+.parts-bar i {
+  min-width: 2px;
+}
+.parts-bar i,
+.parts dt i {
+  background: color-mix(in oklab, var(--accent) calc(var(--at) * 100%), var(--edge));
+}
+.load-bar {
+  position: relative;
+  background: linear-gradient(to right, var(--accent) calc(var(--p50) * 100%), var(--well) 0);
+}
+[dir="rtl"] .load-bar {
+  background: linear-gradient(to left, var(--accent) calc(var(--p50) * 100%), var(--well) 0);
+}
+.load-bar[data-live]::after {
+  content: "";
+  position: absolute;
+  inset-block: -3px;
+  inset-inline-start: calc(var(--max) * 100% - 1px);
+  width: 2px;
+  background: var(--ink);
+}
+.load-bar[data-late]::after {
+  background: var(--bad);
+}
+.trouble {
+  display: grid;
+  grid-template-rows: auto auto;
+  grid-auto-flow: column;
+  justify-items: start;
+  gap: 2px 16px;
+  white-space: nowrap;
+}
+.engine > span + span {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--edge);
+}
+.parts div {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+.parts dt i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 8px;
+}
+
+/* ---- 幅が足りないとき: 一覧を上に横並びで移し、3 つの列の幅を保つ */
+@media (width < 1200px) {
+  .app {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  }
+  .rail {
+    display: grid;
+    grid-template: "brand add menu" "voices voices voices" / auto minmax(0, 1fr) auto;
+    align-items: center;
+    border-inline-end: 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  .rail > h2 {
+    display: none;
+  }
+  .brand {
+    grid-area: brand;
+    padding: 10px 16px;
+  }
+  .add {
+    grid-area: add;
+    justify-content: flex-end;
+    padding-block: 6px;
+  }
+  .add button {
+    flex: none;
+  }
+  .rail footer {
+    grid-area: menu;
+    flex-wrap: nowrap;
+    padding: 6px 10px;
+    border: 0;
+  }
+  .rail :is(.more, .quiet) {
+    flex: none;
+    width: auto;
+  }
+  .voices {
+    grid-area: voices;
+    display: flex;
+    gap: 4px;
+    overflow: auto hidden;
+  }
+  .voices:empty {
+    display: none;
+  }
+  .voices li {
+    flex: 0 0 200px;
+  }
+  .voices .grip {
+    display: none;
+  }
+  .voices .edit {
+    opacity: 1;
+  }
+  .voices li .voice,
+  .voices li:is(:hover, :focus-within) .voice {
+    padding-inline-end: 40px;
+  }
+}
+
+/* ---- 狭いとき: 列も 1 つにし、名前とボタンは波形の下に置く。画面全体がスクロールする */
+@media (width < 980px) {
+  .app {
+    height: auto;
+    min-height: 100dvh;
+  }
+  .rail {
+    grid-template: "brand menu" "voices voices" "add add" / auto minmax(0, 1fr);
+  }
+  .rail footer {
+    justify-content: flex-end;
+  }
+  .add button {
+    flex: 1 1 auto;
+  }
+  .desk {
+    overflow: visible;
+  }
+  .shared,
+  .strips {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .strip {
+    padding-inline: 16px;
+  }
+  .strip + .strip {
+    border-inline-start: 0;
+    border-top: 1px solid var(--rule);
+  }
+  .stage {
+    --size: 150px;
+    container-type: normal;
+    flex: none;
+    grid-template: 210px auto auto / 42fr 58fr;
+  }
+  .flow {
+    height: 72px;
+  }
+  .you {
+    display: contents;
+  }
+  .you .level,
+  .them .level {
+    position: absolute;
+    top: 14px;
+    inset-inline-start: 16px;
+  }
+  .them .level {
+    inset-inline: auto 16px;
+  }
+  .you .segmented {
+    grid-area: 3 / 1 / 4 / -1;
+    margin: 12px 16px;
+  }
+  .them {
+    position: static;
+    grid-area: 2 / 1 / 3 / -1;
+    grid-template: auto auto / minmax(0, 1fr);
+    gap: 14px;
+    padding: 16px;
+    background: var(--bed);
+    transition: none;
+  }
+  .who h1 {
+    font-size: 26px;
+  }
+  .transport {
+    flex-wrap: wrap;
+  }
+  .meters {
+    position: static;
+    padding-inline: 16px;
+  }
+  .metric.wide {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+@media (width < 560px) {
+  .rail .more span,
+  .brand .small {
+    display: none;
+  }
+}
+@media (width < 440px) {
+  .brand strong {
+    display: none;
+  }
+}

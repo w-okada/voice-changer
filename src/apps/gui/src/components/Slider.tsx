@@ -1,52 +1,6 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { Tip } from "./Tip";
-
-/**
- * 整列する行の入れ物。中の行 (Slider / FieldRow) は「ラベル | 操作 | 数値」の 3 列で、列の位置がグループ内でそろう
- * (ラベル列はいちばん長いラベルの幅)。幅が狭いときは「ラベル + 数値 / 操作」の 2 段になる (styles.css の .rows)。
- */
-export function Rows(props: { children: ReactNode }) {
-  return (
-    <div className="rows-box">
-      <div className="rows">{props.children}</div>
-    </div>
-  );
-}
-
-/** 行のラベル。補足があれば小さな印を付け、内容はツールチップで出す (行の高さをそろえるため、行の下には書かない)。 */
-function RowLabel(props: { id: string; label: string; note?: string; flash?: boolean }) {
-  return (
-    <span className="row-label">
-      <span id={props.id}>{props.label}</span>
-      {props.note ? (
-        <Tip tip={props.note} className="row-mark">
-          <span aria-hidden="true" data-flash={props.flash ? "true" : undefined}>
-            i
-          </span>
-        </Tip>
-      ) : null}
-    </span>
-  );
-}
-
-/**
- * スライダー以外の操作 (プルダウンなど) を、同じ列に載せる行。数値の列は空。
- * wide: 選択肢の文字が長い行。ほかの行より広い幅のうちから 2 段にして、文字が切れないようにする。
- */
-export function FieldRow(props: {
-  label: string;
-  note?: string;
-  wide?: boolean;
-  children: (labelId: string) => ReactNode;
-}) {
-  const id = useId();
-  return (
-    <div className="row3" data-wide={props.wide ? "true" : undefined}>
-      <RowLabel id={id} label={props.label} note={props.note} />
-      <span className="row-control">{props.children(id)}</span>
-    </div>
-  );
-}
+import { useId, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import type { Effect } from "../api/types";
+import { Applied, Label } from "./Field";
 
 /**
  * スライダー 1 本の値の持ち方。動かしている間は手元の値を表示し、サーバへの送信は間引く (最後の値は必ず送る)。
@@ -103,10 +57,7 @@ function useSliderValue(value: number, onChange: (value: number) => void) {
   return { local, change, handlers };
 }
 
-/**
- * 1 行 = ラベル | スライダー | 現在値 (Rows の中に置く)。動かしている間は手元の値を表示し、サーバへの送信は間引く
- * (最後の値は必ず送る)。サーバ側の値が変わったら (ほかの操作やモデルの切り替え) 表示を合わせる。
- */
+/** スライダー 1 本: 上にラベルと現在値、下につまみ。`origin` は塗り始める位置 (ピッチは 0 から左右へ塗る)。 */
 export function Slider(props: {
   label: string;
   value: number;
@@ -114,44 +65,66 @@ export function Slider(props: {
   max: number;
   step: number;
   digits?: number;
+  /** 正の数に + を付ける。 */
+  signed?: boolean;
+  origin?: number;
+  /** つまみの下に付ける目盛り。 */
+  ticks?: number[];
+  big?: boolean;
   disabled?: boolean;
-  note?: string;
-  /** 補足が「いま起きたこと」(反映の結果) のとき、印を目立たせる。 */
-  flash?: boolean;
+  tip?: ReactNode;
+  effect?: Effect;
   testId?: string;
   onChange: (value: number) => void;
 }) {
   const id = useId();
   const { local, change, handlers } = useSliderValue(props.value, props.onChange);
+  const { min, max, ticks } = props;
+  const at = (v: number) => Math.min(1, Math.max(0, (v - min) / (max - min)));
+  const [from, to] = [at(props.origin ?? min), at(local)].sort((a, b) => a - b) as [number, number];
+  const show = (v: number) =>
+    (props.signed && v > 0 ? "+" : "") + v.toFixed(props.digits ?? 0).replace("-", "−");
   return (
-    <div className="row3" data-disabled={props.disabled ? "true" : undefined}>
-      <RowLabel id={id} label={props.label} note={props.note} flash={props.flash} />
+    <div className="fader" data-big={props.big} data-disabled={props.disabled || undefined}>
+      <Label id={id} tip={props.tip}>
+        {props.label}
+      </Label>
+      <Applied effect={props.effect} />
+      <output className="num">{show(local)}</output>
       <input
-        className="row-control"
         type="range"
-        min={props.min}
-        max={props.max}
+        min={min}
+        max={max}
         step={props.step}
         value={local}
         disabled={props.disabled}
         aria-labelledby={id}
         data-testid={props.testId}
+        style={{ "--from": from, "--to": to } as CSSProperties}
         {...handlers}
         onChange={(e) => change(Number(e.target.value))}
       />
-      <span className="num row-value">{local.toFixed(props.digits ?? 0)}</span>
+      {ticks ? (
+        <span className="ticks" aria-hidden="true">
+          {ticks.map((v) => (
+            <span key={v} className="num" style={{ "--at": at(v) } as CSSProperties}>
+              {show(v)}
+            </span>
+          ))}
+        </span>
+      ) : null}
     </div>
   );
 }
 
 /**
- * 1 行 = ラベル | 範囲 (つまみ 2 つ) | 「下限–上限」。1 本の数直線 (対数目盛り) の上に、下限と上限のつまみを置き、
+ * 上にラベルと「下限–上限」、下に範囲 (つまみ 2 つ)。1 本の数直線 (対数目盛り) の上に、下限と上限のつまみを置き、
  * その間を塗る。下限は min〜split、上限は split〜max の範囲を動く (2 つのつまみは交差しない)。
  * つまみは指 / マウスの位置にそのまま付いていき、値は切りのよい数に丸める (`round`)。矢印キーでも動かせる。
  */
 export function RangeSlider(props: {
   label: string;
-  note?: string;
+  tip?: ReactNode;
   low: number;
   high: number;
   min: number;
@@ -271,9 +244,14 @@ export function RangeSlider(props: {
   const a = drag?.which === "low" ? drag.at : position(low.local);
   const b = drag?.which === "high" ? drag.at : position(high.local);
   return (
-    <div className="row3">
-      <RowLabel id={id} label={props.label} note={props.note} />
-      <span className="row-control range2" role="group" aria-labelledby={id}>
+    <div className="fader">
+      <Label id={id} tip={props.tip}>
+        {props.label}
+      </Label>
+      <output className="num">
+        {low.local.toFixed(0)}–{high.local.toFixed(0)}
+      </output>
+      <span className="range2" role="group" aria-labelledby={id}>
         <span
           className="range2-rail"
           ref={rail}
@@ -290,9 +268,6 @@ export function RangeSlider(props: {
           {thumb("low")}
           {thumb("high")}
         </span>
-      </span>
-      <span className="num row-value range2-value">
-        {low.local.toFixed(0)}–{high.local.toFixed(0)}
       </span>
     </div>
   );

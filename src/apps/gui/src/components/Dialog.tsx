@@ -1,45 +1,57 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { useT } from "../store";
+import { Icon } from "./Icon";
 
-/** 画面中央のダイアログ。Esc と「閉じる」で閉じる。 */
-export function Dialog(props: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+/** 画面中央のダイアログ。Esc と「閉じる」で閉じる。後ろの画面は App が inert にするので、フォーカスは外へ出ない。 */
+export function Dialog(props: {
+  title: string;
+  onClose: () => void;
+  size?: "m" | "l";
+  /** 左 (狭いときは上) に置くタブ。 */
+  nav?: ReactNode;
+  footer?: ReactNode;
+  children: ReactNode;
+}) {
   const t = useT();
   const panel = useRef<HTMLDivElement>(null);
-  // 閉じる関数は描画のたびに作り直されるので、最新のものを参照に持ち、effect の依存には入れない
-  // (effect が状態の通知のたびに走り直すと、フォーカスを奪い直して、開いているプルダウンを閉じてしまう)
   const onClose = useRef(props.onClose);
   onClose.current = props.onClose;
   useEffect(() => {
+    panel.current?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      // ダイアログが重なっているときは、いちばん手前のものだけが閉じる
-      const all = document.querySelectorAll(".overlay");
-      if (all[all.length - 1]?.contains(panel.current)) onClose.current();
+      // プルダウンを開いている間の Esc は、そちらだけを閉じる
+      if (CSS.supports("selector(:open)") && document.querySelector("select:open")) return;
+      onClose.current();
     };
     window.addEventListener("keydown", onKey);
-    panel.current?.focus(); // 開いたときに 1 回だけ
     return () => window.removeEventListener("keydown", onKey);
   }, []);
   return (
-    <div
-      className="overlay"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) props.onClose();
-      }}
-    >
+    <div className="overlay" onPointerDown={(e) => e.target === e.currentTarget && props.onClose()}>
       <div
-        className={props.wide ? "dialog wide" : "dialog"}
+        className="dialog"
+        data-size={props.size ?? "m"}
         role="dialog"
         aria-modal="true"
         aria-label={props.title}
         tabIndex={-1}
         ref={panel}
       >
-        <div className="dialog-head">
+        <header>
           <h2>{props.title}</h2>
-          <button onClick={props.onClose}>{t("close")}</button>
-        </div>
-        <div className="dialog-body">{props.children}</div>
+          <button
+            className="ghost"
+            aria-label={t("close")}
+            onClick={props.onClose}
+            data-testid="dialog-close"
+          >
+            <Icon name="close" />
+          </button>
+        </header>
+        {props.nav}
+        <div className="dialog-body stack">{props.children}</div>
+        {props.footer ? <footer className="row">{props.footer}</footer> : null}
       </div>
     </div>
   );

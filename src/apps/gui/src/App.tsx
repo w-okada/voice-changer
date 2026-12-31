@@ -1,145 +1,112 @@
-import { useState } from "react";
-import { languages, type Lang } from "./i18n";
-import { connect, setLang, setTheme, useStore, useT } from "./store";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Notice } from "./components/Field";
 import { Toasts } from "./components/Toasts";
-import { links } from "./links";
-import { LicensesDialog } from "./views/LicensesDialog";
+import { useVoice } from "./selectors";
+import { connect, useStore, useT } from "./store";
+import { DeviceErrorNotice } from "./views/devices";
+import { Meters } from "./views/Meters";
+import { EditDialog, UploadDialog } from "./views/ModelDialogs";
+import { MoreDialog, type Tab } from "./views/more/MoreDialog";
+import { Rail } from "./views/Rail";
+import { SamplesDialog } from "./views/SamplesDialog";
+import { SharedModels } from "./views/SharedModels";
+import { Stage } from "./views/Stage";
+import { InputStrip, OutputStrip, VoiceStrip } from "./views/Strips";
 import { WelcomeDialog } from "./views/WelcomeDialog";
-import { ModelsCard } from "./views/ModelsCard";
-import { SharedModelsCard } from "./views/SharedModelsCard";
-import { PortraitCard, PerformanceCard } from "./views/StatusCards";
-import { MainControls, RouteCard, GainsCard, TuningCard } from "./views/Controls";
-import { AdvancedDialog, AudioDialog, ServerInfoDialog } from "./views/SettingsDialogs";
-import { DataDialog, LogsDialog } from "./views/DataDialogs";
+import { useVoiceTint } from "./voice";
 
-export type DialogName = "audio" | "advanced" | "server" | "data" | "logs" | "licenses" | null;
+/** メイン画面の上に開くダイアログ。同時に開くのは 1 つだけ。 */
+export type Sheet =
+  | { kind: "welcome" }
+  | { kind: "upload" }
+  | { kind: "samples" }
+  | { kind: "edit"; id: string }
+  | { kind: "more"; tab?: Tab };
 
-function Header() {
+function Opened(props: { sheet: Sheet; onClose: () => void }) {
+  const { sheet, onClose } = props;
+  switch (sheet.kind) {
+    case "welcome":
+      return <WelcomeDialog onClose={onClose} />;
+    case "upload":
+      return <UploadDialog onClose={onClose} />;
+    case "samples":
+      return <SamplesDialog onClose={onClose} />;
+    case "edit":
+      return <EditDialog id={sheet.id} onClose={onClose} />;
+    case "more":
+      return <MoreDialog tab={sheet.tab} onClose={onClose} />;
+  }
+}
+
+/** 利用者の対応が要ること: 切断、デバイスを開けない、エンジンのエラー、共用モデルがそろっていない。 */
+function Alerts() {
   const t = useT();
   const connected = useStore((s) => s.connected);
-  const everConnected = useStore((s) => s.info !== null);
-  const lang = useStore((s) => s.lang);
-  const theme = useStore((s) => s.theme);
-  // 版: つながっていればサーバのもの、まだなら画面のビルド時のもの
-  const version = useStore((s) => s.info?.version) ?? __APP_VERSION__;
-  const label = connected ? t("connected") : everConnected ? t("disconnected") : t("connecting");
+  const device = useStore((s) => s.status?.device_error ?? null);
+  const error = useStore((s) => s.status?.last_error ?? null);
   return (
-    <header className="header">
-      <div className="header-inner">
-        <div className="row">
-          <h1>{t("appName")}</h1>
-          <span className="version" data-testid="version">
-            v{version}
-          </span>
-          <span className="dot" data-state={connected ? "ok" : everConnected ? "bad" : "wait"} />
-          <span className="muted" data-testid="connection">
-            {label}
-          </span>
-        </div>
-        <div className="row">
-          {links.some((l) => l.url) ? (
-            <nav className="header-links" data-testid="header-links">
-              {links
-                .filter((l) => l.url)
-                .map((l) => (
-                  <a
-                    key={l.name}
-                    href={l.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    title={t("linkNewTab", { name: l.name })}
-                  >
-                    {l.label ? t(l.label) : l.name}
-                  </a>
-                ))}
-            </nav>
-          ) : null}
-          <button onClick={() => setTheme(theme === "dark" ? "light" : "dark")} data-testid="theme">
-            {t("theme")}: {theme === "dark" ? t("themeDark") : t("themeLight")}
-          </button>
-          <select
-            aria-label={t("language")}
-            value={lang}
-            onChange={(e) => setLang(e.target.value as Lang)}
-            data-testid="language"
-          >
-            {languages.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      </div>
-    </header>
+    <div className="alerts">
+      {connected ? null : (
+        <Notice
+          tone="bad"
+          testId="offline"
+          actions={<button onClick={() => void connect()}>{t("retryNow")}</button>}
+        >
+          {t("disconnectedDetail")}
+        </Notice>
+      )}
+      {device ? (
+        <DeviceErrorNotice error={device} />
+      ) : error ? (
+        <Notice tone="bad" testId="last-error">
+          <span className="break">{error}</span>
+        </Notice>
+      ) : null}
+      <SharedModels />
+    </div>
   );
 }
 
 export function App() {
-  const t = useT();
   const ready = useStore((s) => s.ready);
+  const loaded = useStore((s) => s.info !== null && s.settings !== null && s.status !== null);
   const connected = useStore((s) => s.connected);
-  const loaded = useStore((s) => s.info !== null && s.settings !== null);
-  const [dialog, setDialog] = useState<DialogName>(null);
+  const state = useStore((s) => s.status?.state ?? "stopped");
+  const passthrough = useStore((s) => s.settings?.global.passthrough === true);
   // 起動のたびに 1 回、案内を出す
-  const [welcome, setWelcome] = useState(true);
+  const [sheet, setSheet] = useState<Sheet | null>({ kind: "welcome" });
+  const opener = useRef<Element | null>(null);
+  const open = (next: Sheet) => {
+    opener.current = document.activeElement;
+    setSheet(next);
+  };
+  const close = useCallback(() => setSheet(null), []);
+  useEffect(() => {
+    if (!sheet && opener.current instanceof HTMLElement) opener.current.focus();
+  }, [sheet]);
+  useVoiceTint(useVoice(), passthrough || !connected);
   if (!ready) return null;
   return (
     <>
-      <Header />
-      <main className="main">
-        {!connected ? (
-          <div className="notice error row between" data-testid="offline">
-            <span>{t("disconnectedDetail")}</span>
-            <button onClick={() => void connect()}>{t("retryNow")}</button>
-          </div>
-        ) : null}
-        {loaded ? (
-          <>
-            <SharedModelsCard />
-            <ModelsCard />
-            <div className="columns">
-              <div className="stack">
-                <PortraitCard />
-                <PerformanceCard />
+      <div className="app" data-state={state} inert={sheet !== null}>
+        <Rail open={open} />
+        <main className="desk">
+          <Alerts />
+          {loaded ? (
+            <>
+              <Stage open={open} />
+              <div className="strips">
+                <InputStrip />
+                <VoiceStrip />
+                <OutputStrip />
               </div>
-              <div className="stack">
-                <MainControls />
-                <RouteCard onAudio={() => setDialog("audio")} />
-                <GainsCard />
-                <TuningCard />
-              </div>
-            </div>
-            <section className="card">
-              <h2>{t("moreOptions")}</h2>
-              <div className="row">
-                <button onClick={() => setDialog("advanced")} data-testid="open-advanced">
-                  {t("advancedSettings")}
-                </button>
-                <button onClick={() => setDialog("server")} data-testid="open-server">
-                  {t("serverInfo")}
-                </button>
-                <button onClick={() => setDialog("logs")} data-testid="open-logs">
-                  {t("logs")}
-                </button>
-                <button onClick={() => setDialog("data")} data-testid="open-data">
-                  {t("data")}
-                </button>
-                <button onClick={() => setDialog("licenses")} data-testid="open-licenses">
-                  {t("licenses")}
-                </button>
-              </div>
-            </section>
-          </>
-        ) : null}
-      </main>
-      {welcome ? <WelcomeDialog onClose={() => setWelcome(false)} /> : null}
-      {dialog === "licenses" ? <LicensesDialog onClose={() => setDialog(null)} /> : null}
-      {dialog === "audio" ? <AudioDialog onClose={() => setDialog(null)} /> : null}
-      {dialog === "advanced" ? <AdvancedDialog onClose={() => setDialog(null)} /> : null}
-      {dialog === "server" ? <ServerInfoDialog onClose={() => setDialog(null)} /> : null}
-      {dialog === "data" ? <DataDialog onClose={() => setDialog(null)} /> : null}
-      {dialog === "logs" ? <LogsDialog onClose={() => setDialog(null)} /> : null}
+              <Meters open={open} />
+            </>
+          ) : null}
+        </main>
+      </div>
+      {sheet ? <Opened sheet={sheet} onClose={close} /> : null}
       <Toasts />
     </>
   );

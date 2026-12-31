@@ -1,4 +1,5 @@
 import { Dialog } from "../components/Dialog";
+import { Bars, Icon } from "../components/Icon";
 import { links } from "../links";
 import { useT } from "../store";
 
@@ -7,32 +8,39 @@ export function WelcomeDialog(props: { onClose: () => void }) {
   const t = useT();
   const support = links.find((l) => l.label === "support" && l.url);
   return (
-    <Dialog title={t("welcomeTitle")} onClose={props.onClose}>
-      <section className="stack" data-testid="welcome">
-        <p>{t("welcomeIntro")}</p>
-        <h3>{t("welcomeFeaturesTitle")}</h3>
-        <ul className="welcome-list">
-          <li>{t("welcomeFeature1")}</li>
-          <li>{t("welcomeFeature2")}</li>
-          <li>{t("welcomeFeature3")}</li>
-        </ul>
-      </section>
+    <Dialog
+      title={t("welcomeTitle")}
+      onClose={props.onClose}
+      footer={
+        <button className="primary push" onClick={props.onClose} data-testid="welcome-start">
+          {t("welcomeStart")}
+        </button>
+      }
+    >
+      <div className="welcome" data-testid="welcome">
+        <Bars />
+        <p className="lead">{t("welcomeIntro")}</p>
+      </div>
+      <h3>{t("welcomeFeaturesTitle")}</h3>
+      <ul className="checks">
+        {(["welcomeFeature1", "welcomeFeature2", "welcomeFeature3"] as const).map((key) => (
+          <li key={key}>
+            <Icon name="check" />
+            {t(key)}
+          </li>
+        ))}
+      </ul>
       {support ? (
-        <section className="stack">
+        <>
           <h3>{t("welcomeSupportTitle")}</h3>
-          <p>{t("welcomeSupportText")}</p>
           <p>
-            <a className="welcome-support" href={support.url} target="_blank" rel="noopener noreferrer">
+            {t("welcomeSupportText")}{" "}
+            <a href={support.url} target="_blank" rel="noopener noreferrer">
               {t("welcomeSupportLink")}
             </a>
           </p>
-        </section>
+        </>
       ) : null}
-      <div className="row welcome-start">
-        <button className="primary" onClick={props.onClose} data-testid="welcome-start">
-          {t("welcomeStart")}
-        </button>
-      </div>
     </Dialog>
   );
 }
