@@ -19,24 +19,16 @@ export const ko: Dict = {
 
   voiceModels: "음성 모델",
   uploadModel: "모델 업로드",
-  editModels: "모델 편집",
   noModels: "모델이 없습니다. .pth 파일을 업로드하거나 샘플을 내려받아 주세요.",
-  noPortrait: "이미지 없음",
-  selected: "선택됨",
-  previous: "이전",
-  next: "다음",
-  pageOf: "{page} / {pages} 페이지",
   f0: "F0",
   noF0: "F0 없음",
   index: "인덱스",
 
-  mainControls: "주요 조작",
   start: "시작",
   stop: "정지",
   rebuilding: "엔진을 다시 만드는 중…",
   selectModelFirst: "먼저 모델을 선택해 주세요.",
   passthrough: "패스스루",
-  audioSettings: "오디오 설정",
 
   performance: "성능",
   inputLevel: "입력 레벨",
@@ -48,12 +40,10 @@ export const ko: Dict = {
   wsConnected: "오디오 클라이언트 연결됨 ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "장치 다시 불러오기",
 
-  gains: "게인",
   inputGain: "입력 게인 (dB)",
   outputGain: "출력 게인 (dB)",
 
   tuning: "튜닝",
-  modelParameters: "선택한 모델의 매개변수",
   pitchShift: "피치 시프트 (반음)",
   indexRatio: "인덱스 비율",
   indexMissing: "이 모델에는 인덱스가 없습니다.",
@@ -110,7 +100,6 @@ export const ko: Dict = {
   uploading: "업로드 중…",
   uploadLimit: "최대 {mb} MB",
   pthProperties: "속성",
-  pthChange: "변경",
   pthChangeTitle: "속성 변경",
   pthEmbedderLabel: "특징 추출 모델 (HuBERT)",
   pthVocoderLabel: "보코더",
@@ -176,7 +165,6 @@ export const ko: Dict = {
   droppedTitle: "버려진 입력: 누적 {ms} ms",
   droppedHelp:
     "처리가 따라가지 못해, 한도 (max_backlog_sec)를 넘어 쌓인 입력을 버리고 따라잡은 양입니다. 한 블록의 처리가 평소보다 훨씬 오래 걸릴 때 (컴퓨터가 다른 작업으로 바쁘거나 부하가 100%에 가까울 때) 발생합니다. 변환을 시작할 때의 분량은 세지 않습니다.",
-  io: "입력 / 출력",
   ioMode: "모드",
   ioDirect: "직접",
   ioNetwork: "네트워크",
@@ -193,7 +181,6 @@ export const ko: Dict = {
   sameAsOutput: "출력과 같은 장치",
   modeHelp:
     "공유: 다른 애플리케이션과 동시에 장치를 쓸 수 있습니다 (지연이 조금 늘어납니다). 직접: 지연이 가장 적지만 장치를 독점합니다.",
-  starting: "준비 중…",
   errBusy: "{direction} 장치를 다른 애플리케이션이 사용 중이거나, 사운드 서버가 아직 잡고 있습니다.",
   errUnsupported: "{direction} 장치가 이 샘플레이트 또는 버퍼 크기를 지원하지 않습니다.",
   errNotFound: "{direction} 장치를 찾을 수 없습니다 (분리되었거나 저장된 이름이 더 이상 유효하지 않습니다).",
@@ -246,7 +233,6 @@ export const ko: Dict = {
   netUnsupported:
     "이 애플리케이션 / 브라우저는 마이크나 오디오 처리를 지원하지 않아 여기서는 해당 장치를 사용할 수 없습니다. 대신 “직접”을 사용하세요.",
   externalClient: "외부 오디오 클라이언트",
-  deviceError: "열 수 없음",
   data: "데이터 관리",
   dataDir: "데이터 폴더",
   dataHelp:
@@ -329,7 +315,6 @@ export const ko: Dict = {
     "이름을 누르면 라이선스 전문이 표시됩니다. OS에 따라 사용되지 않는 것도 포함되어 있습니다.",
   licensesFailed: "라이선스 목록을 불러오지 못했습니다.",
   stateStopped: "정지됨",
-  stateLoading: "준비 중",
   stateRunning: "변환 중",
   stateError: "오류",
   clearCounters: "지우기",
@@ -412,7 +397,6 @@ export const ko: Dict = {
   exclusiveMode: "단독 모드로 열기",
   exclusiveModeHelp:
     "이 장치를 WASAPI 단독 모드로 엽니다. Windows 오디오 믹서를 거치지 않고 장치와 직접 주고받으므로 지연이 짧아집니다. 열려 있는 동안에는 다른 애플리케이션이 이 장치를 사용할 수 없습니다 (재생도 녹음도 할 수 없습니다). 장치에 따라 사용할 수 없는 경우가 있습니다.",
-  exclusiveBadge: "단독",
   exclusiveOpened:
     "단독 모드로 열려 있습니다: {rate} Hz / {channels} ch / {format}, 주기 {period} ms (버퍼 {frames} 프레임)",
   errExclusiveBusy:
