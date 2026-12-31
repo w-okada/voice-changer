@@ -19,24 +19,16 @@ export const la: Dict = {
 
   voiceModels: "Exemplaria vocis",
   uploadModel: "Exemplar mitte",
-  editModels: "Exemplaria recense",
   noModels: "Nullum adhuc exemplar. Mitte fasciculum .pth aut specimen arcesse.",
-  noPortrait: "Imago nulla",
-  selected: "Electum",
-  previous: "Prior",
-  next: "Sequens",
-  pageOf: "Pagina {page} ex {pages}",
   f0: "F0",
   noF0: "Sine F0",
   index: "Index",
 
-  mainControls: "Moderamina praecipua",
   start: "Incipe",
   stop: "Siste",
   rebuilding: "Machina reficitur…",
   selectModelFirst: "Prius exemplar elige.",
   passthrough: "Transitus directus",
-  audioSettings: "Optiones soni",
 
   performance: "Efficacia",
   inputLevel: "Gradus initus",
@@ -48,12 +40,10 @@ export const la: Dict = {
   wsConnected: "Cliens sonorus conexus ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "Instrumenta iterum lege",
 
-  gains: "Amplificationes",
   inputGain: "Amplificatio initus (dB)",
   outputGain: "Amplificatio exitus (dB)",
 
   tuning: "Temperatio",
-  modelParameters: "Parametri exemplaris electi",
   pitchShift: "Mutatio toni (semitonia)",
   indexRatio: "Ratio indicis",
   indexMissing: "Hoc exemplar indicem non habet.",
@@ -110,7 +100,6 @@ export const la: Dict = {
   uploading: "Mittitur…",
   uploadLimit: "Usque ad {mb} MB",
   pthProperties: "Proprietates",
-  pthChange: "Mutare",
   pthChangeTitle: "Proprietates mutare",
   pthEmbedderLabel: "Exemplar notarum (HuBERT)",
   pthVocoderLabel: "Vocoder",
@@ -177,7 +166,6 @@ export const la: Dict = {
   droppedTitle: "Initus abiectus: {ms} ms in summa",
   droppedHelp:
     "Tractatio sequi non poterat; itaque initus ultra modum (max_backlog_sec) cumulatus abiectus est ut tempus recuperaretur. Hoc fit cum unum segmentum multo diutius solito tractatur (computatrum occupatum est, vel onus prope 100% est). Initio conversionis non numeratur.",
-  io: "Initus / exitus",
   ioMode: "Modus",
   ioDirect: "Directus",
   ioNetwork: "Rete",
@@ -194,7 +182,6 @@ export const la: Dict = {
   sameAsOutput: "idem instrumentum atque exitus",
   modeHelp:
     "Commune: aliae applicationes eodem tempore instrumento uti possunt (mora paulo maior). Directum: mora minima, sed instrumentum uni tantum patet.",
-  starting: "Paratur…",
   errBusy: "Instrumentum ({direction}) ab alia applicatione adhibetur, vel servus sonorus id adhuc tenet.",
   errUnsupported:
     "Instrumentum ({direction}) hanc frequentiam exemplorum vel hanc magnitudinem receptaculi non accipit.",
@@ -249,7 +236,6 @@ export const la: Dict = {
   netUnsupported:
     "Haec applicatio / hoc navigatrum microphonum vel tractationem soni non sustinet; itaque instrumenta eius hic adhiberi non possunt. Utere modo Directo.",
   externalClient: "Cliens sonorus externus",
-  deviceError: "aperiri non potuit",
   data: "Data administrare",
   dataDir: "Capsa datorum",
   dataHelp:
@@ -335,7 +321,6 @@ export const la: Dict = {
     "Nomen elige ut textum licentiae integrum videas. Quaedam in certis tantum systematis adhibentur.",
   licensesFailed: "Index licentiarum legi non potuit.",
   stateStopped: "Quiescit",
-  stateLoading: "Paratur",
   stateRunning: "Convertit",
   stateError: "Error",
   clearCounters: "Purgare",
@@ -421,7 +406,6 @@ export const la: Dict = {
   exclusiveMode: "Modo exclusivo aperi",
   exclusiveModeHelp:
     "Hoc instrumentum modo exclusivo WASAPI aperit. Sonus recta ad instrumentum it neque per mixtorem Windows transit, itaque mora brevior est. Dum instrumentum apertum est, nulla alia applicatio eo uti potest (neque ad sonandum neque ad excipiendum). Quaedam instrumenta hoc non patiuntur.",
-  exclusiveBadge: "Exclusivum",
   exclusiveOpened:
     "Modo exclusivo apertum: {rate} Hz / {channels} canales / {format}, periodus {period} ms (receptaculum {frames} quadrorum)",
   errExclusiveBusy:

@@ -1,0 +1,335 @@
+/* ダイアログと通知 */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 0.45);
+}
+.dialog {
+  --side: 28px;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  width: 100%;
+  max-width: 600px;
+  max-height: 100%;
+  border-radius: 14px;
+  background: var(--paper);
+  box-shadow: var(--shade);
+  outline: none;
+  overflow: hidden;
+}
+.dialog[data-size="l"] {
+  max-width: 820px;
+}
+.dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px var(--side) 12px;
+}
+.dialog > header h2 {
+  font-size: 20px;
+}
+.dialog > header button {
+  margin-inline-end: -8px;
+}
+.dialog-body {
+  gap: 18px;
+  padding: 6px var(--side) var(--side);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--edge) transparent;
+}
+.dialog > footer {
+  padding: 14px var(--side);
+  border-top: 1px solid var(--rule);
+  background: var(--rail);
+}
+
+/* タブのあるダイアログ: タブは左に固定し、高さは中身に合わせて変えない */
+.dialog:has(> .tabs) {
+  grid-template: auto minmax(0, 1fr) / 196px minmax(0, 1fr);
+  height: min(720px, 100%);
+}
+.dialog:has(> .tabs) > header {
+  grid-column: 1 / -1;
+}
+.tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 10px 16px;
+}
+.tabs button {
+  justify-content: flex-start;
+  padding: 8px 18px;
+  border: 0;
+  background: none;
+  text-align: start;
+}
+.tabs button:hover {
+  background: var(--well);
+}
+.tabs button[aria-current] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.welcome {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.welcome .bars {
+  flex: none;
+  width: 64px;
+  color: var(--accent);
+}
+.lead {
+  font-size: 18px;
+  line-height: 1.45;
+}
+.checks {
+  display: grid;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.checks li {
+  display: flex;
+  gap: 10px;
+}
+.checks .icon {
+  margin-top: 2px;
+  color: var(--accent);
+}
+
+/* ファイルを選ぶ枠 */
+.pick {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 64px;
+  padding: 10px 16px;
+  border: 1.5px dashed var(--edge);
+  border-radius: 8px;
+}
+.pick > span > span {
+  display: block;
+}
+.pick:hover:not(:has(:disabled)) {
+  border-color: var(--ink);
+  background: var(--rail);
+}
+.pick[data-filled] {
+  border-style: solid;
+  border-color: var(--accent);
+}
+.pick[data-filled] > .icon {
+  color: var(--accent);
+}
+.pick input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pick:has(:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 28px;
+}
+.editor .portrait {
+  width: 168px;
+  height: 168px;
+  margin-bottom: 6px;
+}
+
+.samples,
+.targets,
+.licenses {
+  padding: 0;
+  list-style: none;
+}
+.samples li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(200px, auto);
+  align-items: center;
+  gap: 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.samples .portrait {
+  width: 60px;
+  height: 60px;
+  background: var(--well);
+}
+.samples .get {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px 14px;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: fit-content(160px) minmax(0, 1fr);
+  gap: 10px 24px;
+}
+.facts dt {
+  color: var(--soft);
+}
+.facts dd {
+  overflow-wrap: anywhere;
+}
+.targets li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 9px 0;
+  border-top: 1px solid var(--rule);
+}
+.targets label {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+}
+.targets li[data-disabled] {
+  color: var(--soft);
+}
+.report {
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: var(--well);
+}
+.logs-tools .field {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.logs-tools select {
+  width: 150px;
+}
+.logs-tools .switch {
+  margin-inline-start: 8px;
+}
+.log,
+.licenses pre {
+  overflow: auto;
+  font:
+    12px/1.6 Consolas,
+    Menlo,
+    monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.log {
+  flex: 1 0 240px;
+  height: 240px;
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: var(--well);
+}
+.log [data-level="error"] {
+  color: var(--bad);
+}
+.log [data-level="warn"] {
+  color: var(--warn);
+}
+.log [data-level="debug"] {
+  color: var(--soft);
+}
+.licenses > * {
+  padding: 8px 0;
+  border-top: 1px solid var(--rule);
+}
+.licenses li,
+.licenses summary {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.licenses summary {
+  cursor: pointer;
+}
+.licenses summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.licenses pre {
+  max-height: 320px;
+  padding-top: 8px;
+}
+
+.toasts {
+  position: fixed;
+  z-index: 30;
+  inset-block-end: 24px;
+  inset-inline-end: 24px;
+  display: grid;
+  gap: 8px;
+  width: min(420px, calc(100vw - 32px));
+}
+.toast {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: var(--shade);
+}
+.toast button.ghost:hover {
+  background: none;
+}
+
+@media (width < 720px) {
+  .overlay {
+    place-items: end stretch;
+    padding: 24px 0 0;
+  }
+  .dialog {
+    --side: 18px;
+    max-width: none;
+    border-radius: 14px 14px 0 0;
+  }
+  .dialog:has(> .tabs) {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100%;
+  }
+  .tabs {
+    flex-flow: row wrap;
+    padding-bottom: 12px;
+  }
+  .tabs button {
+    flex: none;
+    padding-inline: 14px;
+  }
+  .editor,
+  .dialog .pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .samples li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .samples .get {
+    grid-column: 2;
+    justify-content: flex-start;
+  }
+}

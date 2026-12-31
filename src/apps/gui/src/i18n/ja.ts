@@ -19,24 +19,16 @@ export const ja: Dict = {
 
   voiceModels: "ボイスモデル",
   uploadModel: "モデルをアップロード",
-  editModels: "モデルを編集",
   noModels: "モデルがありません。.pth ファイルをアップロードするか、サンプルを取得してください。",
-  noPortrait: "画像なし",
-  selected: "選択中",
-  previous: "前へ",
-  next: "次へ",
-  pageOf: "{page} / {pages} ページ",
   f0: "F0",
   noF0: "F0 なし",
   index: "インデックス",
 
-  mainControls: "メイン操作",
   start: "開始",
   stop: "停止",
   rebuilding: "エンジンを作り直しています…",
   selectModelFirst: "先にモデルを選んでください。",
   passthrough: "パススルー",
-  audioSettings: "音声設定",
 
   performance: "パフォーマンス",
   inputLevel: "入力レベル",
@@ -48,12 +40,10 @@ export const ja: Dict = {
   wsConnected: "音声クライアント接続中 ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "デバイスを再読み込み",
 
-  gains: "ゲイン",
   inputGain: "入力ゲイン (dB)",
   outputGain: "出力ゲイン (dB)",
 
   tuning: "チューニング",
-  modelParameters: "選択中のモデルのパラメータ",
   pitchShift: "ピッチシフト (半音)",
   indexRatio: "インデックス比率",
   indexMissing: "このモデルにはインデックスがありません。",
@@ -110,7 +100,6 @@ export const ja: Dict = {
   uploading: "アップロード中…",
   uploadLimit: "{mb} MB まで",
   pthProperties: "プロパティ",
-  pthChange: "変更する",
   pthChangeTitle: "プロパティの変更",
   pthEmbedderLabel: "特徴抽出モデル (HuBERT)",
   pthVocoderLabel: "ボコーダ",
@@ -176,7 +165,6 @@ export const ja: Dict = {
   droppedTitle: "入力の破棄: 累計 {ms} ms",
   droppedHelp:
     "処理が追いつかず、上限 (max_backlog_sec) を超えてたまった入力を捨てて追いついた量です。1 ブロックの処理がいつもよりずっと長くかかったとき (PC がほかの処理で忙しい、負荷が 100% に近い) に起きます。変換の開始時の分は数えません。",
-  io: "入力 / 出力",
   ioMode: "モード",
   ioDirect: "直接",
   ioNetwork: "ネットワーク",
@@ -193,7 +181,6 @@ export const ja: Dict = {
   sameAsOutput: "出力と同じ機器",
   modeHelp:
     "共有: ほかのアプリと同時に使えます (遅延はやや増えます)。直接: 遅延は最小ですが、その機器を占有します。",
-  starting: "準備中…",
   errBusy: "{direction}デバイスは、ほかのアプリが使用中か、サウンドサーバがまだ保持しています。",
   errUnsupported: "{direction}デバイスは、このサンプルレートやバッファ長では開けません。",
   errNotFound: "{direction}デバイスが見つかりません (抜かれたか、保存されていた名前が無効です)。",
@@ -246,7 +233,6 @@ export const ja: Dict = {
   netUnsupported:
     "このアプリ / ブラウザにはマイクや音声処理の機能が無いので、ここではそのデバイスを使えません。「直接」を使ってください。",
   externalClient: "外部の音声クライアント",
-  deviceError: "開けませんでした",
   data: "データ管理",
   dataDir: "データの置き場",
   dataHelp:
@@ -329,7 +315,6 @@ export const ja: Dict = {
   licensesSoftwareNote: "名前を押すと、ライセンスの全文を表示します。OS によっては使われないものも含みます。",
   licensesFailed: "ライセンスの一覧を読み込めませんでした。",
   stateStopped: "停止中",
-  stateLoading: "準備中",
   stateRunning: "変換中",
   stateError: "エラー",
   clearCounters: "クリア",
@@ -413,7 +398,6 @@ export const ja: Dict = {
   exclusiveMode: "排他モードで開く",
   exclusiveModeHelp:
     "このデバイスを WASAPI の排他モードで開きます。Windows の音声ミキサーを通さずにデバイスと直接やりとりするので、遅延が短くなります。開いている間は、ほかのアプリがこのデバイスを使えません (音を鳴らすことも、録ることもできません)。デバイスによっては使えないことがあります。",
-  exclusiveBadge: "排他",
   exclusiveOpened:
     "排他モードで開いています: {rate} Hz / {channels} ch / {format}、周期 {period} ms (バッファ {frames} フレーム)",
   errExclusiveBusy:

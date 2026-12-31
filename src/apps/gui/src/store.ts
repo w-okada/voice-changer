@@ -87,9 +87,12 @@ const save = (key: string, value: string) => {
   }
 };
 
+/** テーマを選んでいなければ OS に合わせる。 */
+const systemTheme = () => (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
 let state: AppState = {
   lang: ((v) => (isLang(v) ? v : defaultLang()))(saved("vcclient.lang")),
-  theme: saved("vcclient.theme") === "dark" ? "dark" : "light",
+  theme: ((v) => (v === "dark" || v === "light" ? v : systemTheme()))(saved("vcclient.theme")),
   ready: false,
   connected: false,
   info: null,
@@ -137,6 +140,22 @@ export function useStore<T>(selector: (s: AppState) => T): T {
     },
     () => selector(state),
   );
+}
+
+/** React の外 (canvas) から状態を読む・変化を受け取る。 */
+export const peek = () => state;
+export function watch(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/** 中身が同じ部分は前の参照を使い回す: 状態通知は毎秒 10 回まで届くので、route だけを見る部品などまで描き直さない。 */
+function share(before: Status | null, next: Status): Status {
+  const old = before as Record<string, unknown> | null;
+  const same = (v: unknown, o: unknown) => typeof v === "object" && JSON.stringify(v) === JSON.stringify(o);
+  return Object.fromEntries(
+    Object.entries(next).map(([k, v]) => [k, same(v, old?.[k]) ? old![k] : v]),
+  ) as unknown as Status;
 }
 
 /** 現在の言語で文言を引く関数を返す。 */
@@ -244,7 +263,7 @@ export async function connect() {
   unsubscribe = client.subscribe(
     (status) => {
       const before = state.status;
-      set({ status });
+      set({ status: share(before, status) });
       // 変換が (ほかの操作で) 止まった / 経路がネットワークでなくなったら、このブラウザの音声も止める
       if (
         (browserAudio || (startingAudio && before?.state === "running")) &&
@@ -571,6 +590,7 @@ export const actions = {
     run(async () => {
       await client.patchModel(id, patch);
       await refreshModels();
+      return true;
     }),
   deleteModel: (id: string) =>
     run(async () => {

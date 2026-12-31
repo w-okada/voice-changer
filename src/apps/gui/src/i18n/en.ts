@@ -18,24 +18,16 @@ export const en = {
 
   voiceModels: "Voice models",
   uploadModel: "Upload model",
-  editModels: "Edit models",
   noModels: "No model yet. Upload a .pth file or get a sample.",
-  noPortrait: "No portrait",
-  selected: "Selected",
-  previous: "Previous",
-  next: "Next",
-  pageOf: "Page {page} of {pages}",
   f0: "F0",
   noF0: "No F0",
   index: "Index",
 
-  mainControls: "Main controls",
   start: "Start",
   stop: "Stop",
   rebuilding: "Rebuilding the engine…",
   selectModelFirst: "Select a model first.",
   passthrough: "Passthrough",
-  audioSettings: "Audio settings",
 
   performance: "Performance",
   inputLevel: "Input level",
@@ -47,12 +39,10 @@ export const en = {
   wsConnected: "Audio client connected ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "Reload devices",
 
-  gains: "Gains",
   inputGain: "Input gain (dB)",
   outputGain: "Output gain (dB)",
 
   tuning: "Tuning",
-  modelParameters: "Selected model parameters",
   pitchShift: "Pitch shift (semitones)",
   indexRatio: "Index ratio",
   indexMissing: "This model has no index.",
@@ -109,7 +99,6 @@ export const en = {
   uploading: "Uploading…",
   uploadLimit: "Up to {mb} MB",
   pthProperties: "Properties",
-  pthChange: "Change",
   pthChangeTitle: "Change properties",
   pthEmbedderLabel: "Feature model (HuBERT)",
   pthVocoderLabel: "Vocoder",
@@ -177,7 +166,6 @@ export const en = {
   droppedTitle: "Input discarded: {ms} ms in total",
   droppedHelp:
     "Processing could not keep up, so input that had piled up beyond the limit (max_backlog_sec) was thrown away to catch up. This happens when a block takes much longer than usual (the computer is busy, or the load is near 100%). It is not counted when conversion starts.",
-  io: "Input / output",
   ioMode: "Mode",
   ioDirect: "Direct",
   ioNetwork: "Network",
@@ -194,7 +182,6 @@ export const en = {
   sameAsOutput: "same device as the output",
   modeHelp:
     "Shared: other applications can use the device at the same time (slightly more delay). Direct: lowest delay, but the device is used exclusively.",
-  starting: "Preparing…",
   errBusy:
     "The {direction} device is in use by another application, or the sound server is still holding it.",
   errUnsupported: "The {direction} device does not accept this sample rate or buffer size.",
@@ -248,7 +235,6 @@ export const en = {
   netUnsupported:
     "This application / browser has no microphone or audio processing support, so its devices cannot be used here. Use Direct instead.",
   externalClient: "External audio client",
-  deviceError: "could not be opened",
   data: "Data management",
   dataDir: "Data folder",
   dataHelp:
@@ -334,7 +320,6 @@ export const en = {
     "Select a name to show the full license text. Some entries are used only on certain operating systems.",
   licensesFailed: "Could not load the list of licenses.",
   stateStopped: "Stopped",
-  stateLoading: "Preparing",
   stateRunning: "Converting",
   stateError: "Error",
   clearCounters: "Clear",
@@ -420,7 +405,6 @@ export const en = {
   exclusiveMode: "Open in exclusive mode",
   exclusiveModeHelp:
     "Opens this device in WASAPI exclusive mode. Audio goes straight to the device without passing through the Windows mixer, so the delay is shorter. While the device is open, no other application can use it (neither to play nor to record). Some devices do not support this.",
-  exclusiveBadge: "Exclusive",
   exclusiveOpened:
     "Opened in exclusive mode: {rate} Hz / {channels} ch / {format}, period {period} ms (buffer of {frames} frames)",
   errExclusiveBusy:

@@ -19,24 +19,16 @@ export const ar: Dict = {
 
   voiceModels: "نماذج الصوت",
   uploadModel: "رفع نموذج",
-  editModels: "تعديل النماذج",
   noModels: "لا يوجد نموذج بعد. ارفع ملف .pth أو نزّل نموذجًا تجريبيًا.",
-  noPortrait: "بلا صورة",
-  selected: "محدَّد",
-  previous: "السابق",
-  next: "التالي",
-  pageOf: "الصفحة {page} من {pages}",
   f0: "F0",
   noF0: "بلا F0",
   index: "الفهرس",
 
-  mainControls: "عناصر التحكم الرئيسية",
   start: "بدء",
   stop: "إيقاف",
   rebuilding: "جارٍ إعادة بناء المحرك…",
   selectModelFirst: "اختر نموذجًا أولًا.",
   passthrough: "تمرير بلا تحويل",
-  audioSettings: "إعدادات الصوت",
 
   performance: "الأداء",
   inputLevel: "مستوى الإدخال",
@@ -48,12 +40,10 @@ export const ar: Dict = {
   wsConnected: "عميل الصوت متصل ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "تحديث قائمة الأجهزة",
 
-  gains: "الكسب",
   inputGain: "كسب الإدخال (dB)",
   outputGain: "كسب الإخراج (dB)",
 
   tuning: "الضبط",
-  modelParameters: "معاملات النموذج المحدَّد",
   pitchShift: "إزاحة طبقة الصوت (أنصاف نغمات)",
   indexRatio: "نسبة الفهرس",
   indexMissing: "هذا النموذج ليس له فهرس.",
@@ -110,7 +100,6 @@ export const ar: Dict = {
   uploading: "جارٍ الرفع…",
   uploadLimit: "حتى {mb} MB",
   pthProperties: "الخصائص",
-  pthChange: "تغيير",
   pthChangeTitle: "تغيير الخصائص",
   pthEmbedderLabel: "نموذج استخراج الخصائص (HuBERT)",
   pthVocoderLabel: "Vocoder",
@@ -176,7 +165,6 @@ export const ar: Dict = {
   droppedTitle: "إدخال مُهمَل: {ms} ms إجمالًا",
   droppedHelp:
     "لم تستطع المعالجة مواكبة الإدخال، فأُهمل الإدخال المتراكم فوق الحد (max_backlog_sec) لتعويض التأخر. يحدث هذا حين تستغرق كتلة وقتًا أطول بكثير من المعتاد (الحاسوب مشغول، أو الحمل قريب من 100%). لا يُحتسب ذلك عند بدء التحويل.",
-  io: "الإدخال / الإخراج",
   ioMode: "الوضع",
   ioDirect: "مباشر",
   ioNetwork: "الشبكة",
@@ -193,7 +181,6 @@ export const ar: Dict = {
   sameAsOutput: "الجهاز نفسه المستخدم للإخراج",
   modeHelp:
     "مشترك: يمكن لتطبيقات أخرى استخدام الجهاز في الوقت نفسه (تأخير أكبر قليلًا). مباشر: أقل تأخير، لكن الجهاز يُستخدم حصريًا.",
-  starting: "جارٍ التحضير…",
   errBusy: "جهاز {direction} مستخدَم من تطبيق آخر، أو ما زال خادم الصوت يحتفظ به.",
   errUnsupported: "جهاز {direction} لا يقبل معدل العينات هذا أو حجم المخزن المؤقت هذا.",
   errNotFound: "لم يُعثر على جهاز {direction} (فُصل، أو لم يعد الاسم المحفوظ صالحًا).",
@@ -244,7 +231,6 @@ export const ar: Dict = {
   netUnsupported:
     "هذا التطبيق / المتصفح لا يدعم الميكروفون أو معالجة الصوت، لذا لا يمكن استخدام أجهزته هنا. استخدم الوضع «مباشر» بدلًا من ذلك.",
   externalClient: "عميل صوت خارجي",
-  deviceError: "تعذّر فتحه",
   data: "إدارة البيانات",
   dataDir: "مجلد البيانات",
   dataHelp:
@@ -326,7 +312,6 @@ export const ar: Dict = {
   licensesSoftwareNote: "اضغط على الاسم لعرض نص الترخيص كاملًا. بعض العناصر تُستخدم في أنظمة تشغيل معيّنة فقط.",
   licensesFailed: "تعذّر تحميل قائمة التراخيص.",
   stateStopped: "متوقف",
-  stateLoading: "قيد التحضير",
   stateRunning: "جارٍ التحويل",
   stateError: "خطأ",
   clearCounters: "مسح",
@@ -409,7 +394,6 @@ export const ar: Dict = {
   exclusiveMode: "الفتح في الوضع الحصري",
   exclusiveModeHelp:
     "يفتح هذا الجهاز في الوضع الحصري لـ WASAPI. ينتقل الصوت مباشرةً إلى الجهاز دون المرور بخالط الصوت في Windows، فيقصر التأخير. ما دام الجهاز مفتوحًا، لا يستطيع أي تطبيق آخر استخدامه (لا للتشغيل ولا للتسجيل). بعض الأجهزة لا تدعم ذلك.",
-  exclusiveBadge: "حصري",
   exclusiveOpened:
     "مفتوح في الوضع الحصري: {rate} هرتز / {channels} قنوات / {format}، الدورة {period} مللي ثانية (مخزن مؤقت من {frames} إطارًا)",
   errExclusiveBusy:

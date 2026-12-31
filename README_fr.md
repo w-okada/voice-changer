@@ -133,7 +133,7 @@ Aucun modèle de voix n'est inclus. Préparez-en un de l'une des deux façons su
 ### 3. Convertir
 
 1. Sélectionnez un modèle de voix en appuyant sur sa vignette.
-2. Choisissez le microphone et les haut-parleurs dans « Paramètres audio » de la carte « Entrée / sortie ».
+2. Choisissez le microphone et les haut-parleurs sous « Entrée » et « Sortie ».
 3. Appuyez sur « Démarrer ».
 
 | Paramètre | Signification |
@@ -146,7 +146,7 @@ Aucun modèle de voix n'est inclus. Préparez-en un de l'une des deux façons su
 | Durée de contexte | La quantité d'audio précédent prise en compte par la conversion. Plus elle est longue, plus c'est stable et coûteux |
 
 Les paramètres propres au modèle sont enregistrés dans le modèle sélectionné lorsque vous les modifiez. La conversion suit sans coupure
-tant que le temps de traitement indiqué dans « Performances » reste inférieur à la durée de bloc.
+tant que le temps de traitement indiqué en bas de l'écran reste inférieur à la durée de bloc.
 
 ### Utiliser un GPU
 
@@ -174,7 +174,7 @@ La modification d'un paramètre reconstruit le moteur pour le GPU, ce qui peut p
 
 ### Utilisation depuis un navigateur sur un autre appareil
 
-Réglez le mode de la carte « Entrée / sortie » sur « Réseau » pour convertir avec le microphone et les haut-parleurs du navigateur
+Réglez le mode sur « Réseau » pour convertir avec le microphone et les haut-parleurs du navigateur
 qui affiche l'interface. Pour l'ouvrir depuis un autre appareil, démarrez le serveur comme suit et ouvrez
 `https://<adresse IP de ce PC>:18888/`.
 

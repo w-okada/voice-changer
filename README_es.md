@@ -132,7 +132,7 @@ No se incluye ningún modelo de voz. Prepara uno de alguna de estas dos formas:
 ### 3. Convertir
 
 1. Selecciona un modelo de voz pulsando su mosaico.
-2. Elige el micrófono y los altavoces en «Ajustes de audio» de la tarjeta «Entrada / salida».
+2. Elige el micrófono y los altavoces en «Entrada» y «Salida».
 3. Pulsa «Iniciar».
 
 | Ajuste | Significado |
@@ -145,7 +145,7 @@ No se incluye ningún modelo de voz. Prepara uno de alguna de estas dos formas:
 | Duración del contexto | Cuánto audio anterior tiene en cuenta la conversión. Más larga es más estable y cuesta más |
 
 Los ajustes por modelo se guardan en el modelo seleccionado cuando los cambias. La conversión sigue el ritmo sin cortes
-mientras el tiempo de procesamiento de «Rendimiento» se mantenga por debajo de la duración del bloque.
+mientras el tiempo de procesamiento de la parte inferior de la pantalla se mantenga por debajo de la duración del bloque.
 
 ### Usar una GPU
 
@@ -173,7 +173,7 @@ Al cambiar un ajuste se reconstruye el motor para la GPU, lo que puede tardar un
 
 ### Usarlo desde el navegador de otro dispositivo
 
-Pon el modo de la tarjeta «Entrada / salida» en «Red» para convertir con el micrófono y los altavoces del navegador
+Pon el modo en «Red» para convertir con el micrófono y los altavoces del navegador
 que muestra la pantalla. Para abrirla desde otro dispositivo, inicia el servidor como sigue y abre
 `https://<dirección IP de este PC>:18888/`.
 

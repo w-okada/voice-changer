@@ -131,7 +131,7 @@ Uygulamayla birlikte ses modeli gelmez. Aşağıdaki yollardan biriyle bir model
 ### 3. Dönüştürme
 
 1. Kutucuğuna basarak bir ses modeli seçin.
-2. "Giriş / çıkış" kartındaki "Ses ayarları" bölümünden mikrofonu ve hoparlörü seçin.
+2. "Giriş" ve "Çıkış" bölümlerinden mikrofonu ve hoparlörü seçin.
 3. "Başlat" düğmesine basın.
 
 | Ayar | Anlamı |
@@ -143,7 +143,7 @@ Uygulamayla birlikte ses modeli gelmez. Aşağıdaki yollardan biriyle bir model
 | Parça uzunluğu | Tek seferde dönüştürülen uzunluk. Kısaldıkça gecikme azalır, yük artar |
 | Bağlam uzunluğu | Dönüştürmede dikkate alınan önceki sesin uzunluğu. Uzadıkça sonuç daha kararlı olur, yük artar |
 
-Modele özel ayarlar, değiştirdiğiniz anda seçili modele kaydedilir. "Performans" bölümündeki işleme süresi
+Modele özel ayarlar, değiştirdiğiniz anda seçili modele kaydedilir. Ekranın altındaki işleme süresi
 parça uzunluğunun altında kaldığı sürece dönüştürme kesintisiz sürer.
 
 ### GPU kullanma
@@ -172,7 +172,7 @@ Bir ayarı değiştirmek, motorun GPU için yeniden oluşturulmasına yol açar;
 
 ### Başka bir aygıttaki tarayıcıdan kullanma
 
-Ekranı gösteren tarayıcının mikrofonu ve hoparlörüyle dönüştürmek için "Giriş / çıkış" kartının modunu "Ağ" olarak ayarlayın.
+Ekranı gösteren tarayıcının mikrofonu ve hoparlörüyle dönüştürmek için modu "Ağ" olarak ayarlayın.
 Başka bir aygıttan açmak için sunucuyu aşağıdaki gibi başlatın ve
 `https://<bu bilgisayarın IP adresi>:18888/` adresini açın.
 

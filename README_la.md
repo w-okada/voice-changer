@@ -132,7 +132,7 @@ Nullum exemplar vocis inest. Alterutro modo unum para:
 ### 3. Converte
 
 1. Exemplar vocis elige tessellam eius premendo.
-2. Microphonum et megaphona elige in «Optiones soni» tabellae «Initus / exitus».
+2. Microphonum et megaphona elige in «Initus» et «Exitus».
 3. Preme «Incipe».
 
 | Optio | Significatio |
@@ -145,7 +145,7 @@ Nullum exemplar vocis inest. Alterutro modo unum para:
 | Longitudo contextus | Quantum soni praecedentis conversio respiciat. Longior stabilior est et onus auget |
 
 Optiones singulorum exemplarium, cum eas mutas, in exemplari electo servantur. Conversio sine interruptione sequitur,
-dum tempus tractationis in «Efficacia» infra longitudinem segmenti manet.
+dum tempus tractationis in ima pagina ostensum infra longitudinem segmenti manet.
 
 ### GPU adhibere
 
@@ -173,7 +173,7 @@ Optione mutata machina pro GPU reficitur, quod pauca secunda poscere potest.
 
 ### Ex navigatro alterius instrumenti uti
 
-Modum tabellae «Initus / exitus» in «Rete» pone, ut microphono et megaphonis eius navigatri convertatur
+Modum in «Rete» pone, ut microphono et megaphonis eius navigatri convertatur
 quod paginam ostendit. Ut ex alio instrumento aperias, servum sic incipe et aperi
 `https://<inscriptio IP huius computatri>:18888/`.
 

@@ -20,24 +20,16 @@ export const tr: Dict = {
 
   voiceModels: "Ses modelleri",
   uploadModel: "Model yükle",
-  editModels: "Modelleri düzenle",
   noModels: "Henüz model yok. Bir .pth dosyası yükleyin veya örnek model indirin.",
-  noPortrait: "Görsel yok",
-  selected: "Seçili",
-  previous: "Önceki",
-  next: "Sonraki",
-  pageOf: "Sayfa {page} / {pages}",
   f0: "F0",
   noF0: "F0 yok",
   index: "İndeks",
 
-  mainControls: "Ana kontroller",
   start: "Başlat",
   stop: "Durdur",
   rebuilding: "Motor yeniden oluşturuluyor…",
   selectModelFirst: "Önce bir model seçin.",
   passthrough: "Doğrudan geçiş",
-  audioSettings: "Ses ayarları",
 
   performance: "Performans",
   inputLevel: "Giriş düzeyi",
@@ -49,12 +41,10 @@ export const tr: Dict = {
   wsConnected: "Ses istemcisi bağlı ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "Aygıtları yenile",
 
-  gains: "Kazanç",
   inputGain: "Giriş kazancı (dB)",
   outputGain: "Çıkış kazancı (dB)",
 
   tuning: "İnce ayar",
-  modelParameters: "Seçili modelin parametreleri",
   pitchShift: "Perde kaydırma (yarım ton)",
   indexRatio: "İndeks oranı",
   indexMissing: "Bu modelin indeksi yok.",
@@ -111,7 +101,6 @@ export const tr: Dict = {
   uploading: "Yükleniyor…",
   uploadLimit: "En fazla {mb} MB",
   pthProperties: "Özellikler",
-  pthChange: "Değiştir",
   pthChangeTitle: "Özellikleri değiştir",
   pthEmbedderLabel: "Öznitelik modeli (HuBERT)",
   pthVocoderLabel: "Vocoder",
@@ -178,7 +167,6 @@ export const tr: Dict = {
   droppedTitle: "Atılan giriş: toplam {ms} ms",
   droppedHelp:
     "İşleme yetişemediği için sınırı (max_backlog_sec) aşan birikmiş giriş, arayı kapatmak amacıyla atıldı. Bu, bir blok normalden çok daha uzun sürdüğünde olur (bilgisayar meşguldür veya yük %100'e yakındır). Dönüştürmenin başlangıcındakiler sayılmaz.",
-  io: "Giriş / çıkış",
   ioMode: "Mod",
   ioDirect: "Doğrudan",
   ioNetwork: "Ağ",
@@ -195,7 +183,6 @@ export const tr: Dict = {
   sameAsOutput: "çıkışla aynı aygıt",
   modeHelp:
     "Paylaşımlı: Aygıtı aynı anda başka uygulamalar da kullanabilir (gecikme biraz artar). Doğrudan: En düşük gecikme, ancak aygıt yalnızca bu uygulama tarafından kullanılır.",
-  starting: "Hazırlanıyor…",
   errBusy:
     "{direction} aygıtı başka bir uygulama tarafından kullanılıyor veya ses sunucusu aygıtı henüz bırakmadı.",
   errUnsupported: "{direction} aygıtı bu örnekleme hızını veya arabellek boyutunu kabul etmiyor.",
@@ -249,7 +236,6 @@ export const tr: Dict = {
   netUnsupported:
     "Bu uygulama / tarayıcı mikrofonu veya ses işlemeyi desteklemediğinden aygıtları burada kullanılamaz. Bunun yerine Doğrudan modunu kullanın.",
   externalClient: "Harici ses istemcisi",
-  deviceError: "açılamadı",
   data: "Veri yönetimi",
   dataDir: "Veri klasörü",
   dataHelp:
@@ -335,7 +321,6 @@ export const tr: Dict = {
     "Lisans metninin tamamını görmek için bir ad seçin. Bazıları yalnızca belirli işletim sistemlerinde kullanılır.",
   licensesFailed: "Lisans listesi yüklenemedi.",
   stateStopped: "Durduruldu",
-  stateLoading: "Hazırlanıyor",
   stateRunning: "Dönüştürülüyor",
   stateError: "Hata",
   clearCounters: "Temizle",
@@ -420,7 +405,6 @@ export const tr: Dict = {
   exclusiveMode: "Özel kullanım modunda aç",
   exclusiveModeHelp:
     "Bu aygıtı WASAPI özel kullanım modunda açar. Ses, Windows karıştırıcısından geçmeden doğrudan aygıta gider; böylece gecikme azalır. Aygıt açıkken başka hiçbir uygulama onu kullanamaz (ne çalmak ne de kaydetmek için). Bazı aygıtlar bunu desteklemez.",
-  exclusiveBadge: "Özel",
   exclusiveOpened:
     "Özel kullanım modunda açıldı: {rate} Hz / {channels} kanal / {format}, periyot {period} ms ({frames} karelik arabellek)",
   errExclusiveBusy:

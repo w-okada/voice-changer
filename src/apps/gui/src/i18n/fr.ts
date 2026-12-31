@@ -19,24 +19,16 @@ export const fr: Dict = {
 
   voiceModels: "Modèles de voix",
   uploadModel: "Importer un modèle",
-  editModels: "Modifier les modèles",
   noModels: "Aucun modèle pour l'instant. Importez un fichier .pth ou téléchargez un modèle d'exemple.",
-  noPortrait: "Pas d'image",
-  selected: "Sélectionné",
-  previous: "Précédent",
-  next: "Suivant",
-  pageOf: "Page {page} sur {pages}",
   f0: "F0",
   noF0: "Sans F0",
   index: "Index",
 
-  mainControls: "Commandes principales",
   start: "Démarrer",
   stop: "Arrêter",
   rebuilding: "Reconstruction du moteur…",
   selectModelFirst: "Sélectionnez d'abord un modèle.",
   passthrough: "Passthrough",
-  audioSettings: "Paramètres audio",
 
   performance: "Performances",
   inputLevel: "Niveau d'entrée",
@@ -48,12 +40,10 @@ export const fr: Dict = {
   wsConnected: "Client audio connecté ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "Recharger les périphériques",
 
-  gains: "Gains",
   inputGain: "Gain d'entrée (dB)",
   outputGain: "Gain de sortie (dB)",
 
   tuning: "Réglages",
-  modelParameters: "Paramètres du modèle sélectionné",
   pitchShift: "Décalage de hauteur (demi-tons)",
   indexRatio: "Taux d'index",
   indexMissing: "Ce modèle n'a pas d'index.",
@@ -110,7 +100,6 @@ export const fr: Dict = {
   uploading: "Importation…",
   uploadLimit: "Jusqu'à {mb} MB",
   pthProperties: "Propriétés",
-  pthChange: "Modifier",
   pthChangeTitle: "Modifier les propriétés",
   pthEmbedderLabel: "Modèle de caractéristiques (HuBERT)",
   pthVocoderLabel: "Vocodeur",
@@ -179,7 +168,6 @@ export const fr: Dict = {
   droppedTitle: "Entrée abandonnée : {ms} ms au total",
   droppedHelp:
     "Le traitement n'a pas pu suivre : l'entrée accumulée au-delà de la limite (max_backlog_sec) a été abandonnée pour rattraper le retard. Cela se produit lorsqu'un bloc prend beaucoup plus de temps que d'habitude (l'ordinateur est occupé ou la charge approche 100 %). Ce n'est pas compté au démarrage de la conversion.",
-  io: "Entrée / sortie",
   ioMode: "Mode",
   ioDirect: "Direct",
   ioNetwork: "Réseau",
@@ -196,7 +184,6 @@ export const fr: Dict = {
   sameAsOutput: "même périphérique que la sortie",
   modeHelp:
     "Partagé : d'autres applications peuvent utiliser le périphérique en même temps (délai légèrement supérieur). Direct : délai minimal, mais le périphérique est utilisé en exclusivité.",
-  starting: "Préparation…",
   errBusy:
     "Le périphérique ({direction}) est utilisé par une autre application, ou le serveur de son le retient encore.",
   errUnsupported:
@@ -255,7 +242,6 @@ export const fr: Dict = {
   netUnsupported:
     "Cette application / ce navigateur ne prend pas en charge le microphone ou le traitement audio ; ses périphériques ne peuvent donc pas être utilisés ici. Utilisez plutôt le mode Direct.",
   externalClient: "Client audio externe",
-  deviceError: "n'a pas pu être ouvert",
   data: "Gestion des données",
   dataDir: "Dossier de données",
   dataHelp:
@@ -346,7 +332,6 @@ export const fr: Dict = {
     "Sélectionnez un nom pour afficher le texte complet de la licence. Certains éléments ne sont utilisés que sur certains systèmes d'exploitation.",
   licensesFailed: "Impossible de charger la liste des licences.",
   stateStopped: "Arrêté",
-  stateLoading: "Préparation",
   stateRunning: "Conversion",
   stateError: "Erreur",
   clearCounters: "Effacer",
@@ -434,7 +419,6 @@ export const fr: Dict = {
   exclusiveMode: "Ouvrir en mode exclusif",
   exclusiveModeHelp:
     "Ouvre ce périphérique dans le mode exclusif de WASAPI. Le son va directement au périphérique sans passer par le mélangeur de Windows, le retard est donc plus court. Tant que le périphérique est ouvert, aucune autre application ne peut l'utiliser (ni pour la lecture ni pour l'enregistrement). Certains périphériques ne le prennent pas en charge.",
-  exclusiveBadge: "Exclusif",
   exclusiveOpened:
     "Ouvert en mode exclusif : {rate} Hz / {channels} canaux / {format}, période de {period} ms (tampon de {frames} trames)",
   errExclusiveBusy:

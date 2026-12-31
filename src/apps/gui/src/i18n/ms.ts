@@ -19,24 +19,16 @@ export const ms: Dict = {
 
   voiceModels: "Model suara",
   uploadModel: "Muat naik model",
-  editModels: "Sunting model",
   noModels: "Belum ada model. Muat naik fail .pth atau dapatkan model contoh.",
-  noPortrait: "Tiada gambar",
-  selected: "Dipilih",
-  previous: "Sebelumnya",
-  next: "Seterusnya",
-  pageOf: "Halaman {page} daripada {pages}",
   f0: "F0",
   noF0: "Tiada F0",
   index: "Indeks",
 
-  mainControls: "Kawalan utama",
   start: "Mula",
   stop: "Henti",
   rebuilding: "Membina semula enjin…",
   selectModelFirst: "Pilih model dahulu.",
   passthrough: "Laluan terus",
-  audioSettings: "Tetapan audio",
 
   performance: "Prestasi",
   inputLevel: "Aras input",
@@ -48,12 +40,10 @@ export const ms: Dict = {
   wsConnected: "Klien audio bersambung ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "Muat semula peranti",
 
-  gains: "Gandaan",
   inputGain: "Gandaan input (dB)",
   outputGain: "Gandaan output (dB)",
 
   tuning: "Penalaan",
-  modelParameters: "Parameter model yang dipilih",
   pitchShift: "Anjakan pic (semiton)",
   indexRatio: "Nisbah indeks",
   indexMissing: "Model ini tiada indeks.",
@@ -110,7 +100,6 @@ export const ms: Dict = {
   uploading: "Memuat naik…",
   uploadLimit: "Sehingga {mb} MB",
   pthProperties: "Sifat",
-  pthChange: "Tukar",
   pthChangeTitle: "Tukar sifat",
   pthEmbedderLabel: "Model ciri (HuBERT)",
   pthVocoderLabel: "Vocoder",
@@ -179,7 +168,6 @@ export const ms: Dict = {
   droppedTitle: "Input dibuang: {ms} ms kesemuanya",
   droppedHelp:
     "Pemprosesan tidak dapat mengejar, jadi input yang terkumpul melebihi had (max_backlog_sec) dibuang untuk mengejar semula. Ini berlaku apabila satu blok mengambil masa jauh lebih lama daripada biasa (komputer sibuk, atau beban hampir 100%). Ia tidak dikira semasa penukaran bermula.",
-  io: "Input / output",
   ioMode: "Mod",
   ioDirect: "Terus",
   ioNetwork: "Rangkaian",
@@ -196,7 +184,6 @@ export const ms: Dict = {
   sameAsOutput: "peranti yang sama dengan output",
   modeHelp:
     "Kongsi: aplikasi lain boleh menggunakan peranti itu pada masa yang sama (lengah sedikit lebih tinggi). Terus: lengah paling rendah, tetapi peranti digunakan secara eksklusif.",
-  starting: "Menyediakan…",
   errBusy: "Peranti {direction} sedang digunakan oleh aplikasi lain, atau pelayan bunyi masih memegangnya.",
   errUnsupported: "Peranti {direction} tidak menerima kadar sampel atau saiz penimbal ini.",
   errNotFound: "Peranti {direction} tidak ditemui (telah dicabut, atau nama yang disimpan tidak lagi sah).",
@@ -250,7 +237,6 @@ export const ms: Dict = {
   netUnsupported:
     "Aplikasi / pelayar ini tiada sokongan mikrofon atau pemprosesan audio, jadi perantinya tidak boleh digunakan di sini. Gunakan Terus.",
   externalClient: "Klien audio luaran",
-  deviceError: "tidak dapat dibuka",
   data: "Pengurusan data",
   dataDir: "Folder data",
   dataHelp:
@@ -339,7 +325,6 @@ export const ms: Dict = {
     "Pilih nama untuk memaparkan teks lesen penuh. Sesetengah item hanya digunakan pada sistem pengendalian tertentu.",
   licensesFailed: "Senarai lesen tidak dapat dimuatkan.",
   stateStopped: "Berhenti",
-  stateLoading: "Menyediakan",
   stateRunning: "Menukar",
   stateError: "Ralat",
   clearCounters: "Kosongkan",
@@ -426,7 +411,6 @@ export const ms: Dict = {
   exclusiveMode: "Buka dalam mod eksklusif",
   exclusiveModeHelp:
     "Membuka peranti ini dalam mod eksklusif WASAPI. Audio pergi terus ke peranti tanpa melalui pengadun Windows, jadi kelewatan lebih pendek. Selagi peranti dibuka, aplikasi lain tidak dapat menggunakannya (sama ada untuk memainkan atau merakam). Sesetengah peranti tidak menyokongnya.",
-  exclusiveBadge: "Eksklusif",
   exclusiveOpened:
     "Dibuka dalam mod eksklusif: {rate} Hz / {channels} saluran / {format}, tempoh {period} ms (penimbal {frames} bingkai)",
   errExclusiveBusy:

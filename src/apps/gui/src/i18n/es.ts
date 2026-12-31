@@ -19,24 +19,16 @@ export const es: Dict = {
 
   voiceModels: "Modelos de voz",
   uploadModel: "Subir modelo",
-  editModels: "Editar modelos",
   noModels: "Aún no hay modelos. Sube un archivo .pth o descarga un modelo de ejemplo.",
-  noPortrait: "Sin imagen",
-  selected: "Seleccionado",
-  previous: "Anterior",
-  next: "Siguiente",
-  pageOf: "Página {page} de {pages}",
   f0: "F0",
   noF0: "Sin F0",
   index: "Índice",
 
-  mainControls: "Controles principales",
   start: "Iniciar",
   stop: "Detener",
   rebuilding: "Reconstruyendo el motor…",
   selectModelFirst: "Selecciona primero un modelo.",
   passthrough: "Passthrough",
-  audioSettings: "Ajustes de audio",
 
   performance: "Rendimiento",
   inputLevel: "Nivel de entrada",
@@ -48,12 +40,10 @@ export const es: Dict = {
   wsConnected: "Cliente de audio conectado ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "Recargar dispositivos",
 
-  gains: "Ganancias",
   inputGain: "Ganancia de entrada (dB)",
   outputGain: "Ganancia de salida (dB)",
 
   tuning: "Ajuste fino",
-  modelParameters: "Parámetros del modelo seleccionado",
   pitchShift: "Cambio de tono (semitonos)",
   indexRatio: "Proporción de índice",
   indexMissing: "Este modelo no tiene índice.",
@@ -110,7 +100,6 @@ export const es: Dict = {
   uploading: "Subiendo…",
   uploadLimit: "Hasta {mb} MB",
   pthProperties: "Propiedades",
-  pthChange: "Cambiar",
   pthChangeTitle: "Cambiar propiedades",
   pthEmbedderLabel: "Modelo de características (HuBERT)",
   pthVocoderLabel: "Vocoder",
@@ -178,7 +167,6 @@ export const es: Dict = {
   droppedTitle: "Entrada descartada: {ms} ms en total",
   droppedHelp:
     "El procesamiento no pudo seguir el ritmo, así que la entrada acumulada por encima del límite (max_backlog_sec) se descartó para ponerse al día. Ocurre cuando un bloque tarda mucho más de lo habitual (el equipo está ocupado o la carga se acerca al 100 %). No se cuenta al iniciar la conversión.",
-  io: "Entrada / salida",
   ioMode: "Modo",
   ioDirect: "Directo",
   ioNetwork: "Red",
@@ -195,7 +183,6 @@ export const es: Dict = {
   sameAsOutput: "el mismo dispositivo que la salida",
   modeHelp:
     "Compartido: otras aplicaciones pueden usar el dispositivo al mismo tiempo (algo más de retardo). Directo: retardo mínimo, pero el dispositivo se usa en exclusiva.",
-  starting: "Preparando…",
   errBusy:
     "El dispositivo ({direction}) está en uso por otra aplicación, o el servidor de sonido aún lo retiene.",
   errUnsupported:
@@ -254,7 +241,6 @@ export const es: Dict = {
   netUnsupported:
     "Esta aplicación / navegador no admite micrófono ni procesamiento de audio, por lo que sus dispositivos no se pueden usar aquí. Usa el modo Directo.",
   externalClient: "Cliente de audio externo",
-  deviceError: "no se pudo abrir",
   data: "Gestión de datos",
   dataDir: "Carpeta de datos",
   dataHelp:
@@ -342,7 +328,6 @@ export const es: Dict = {
     "Selecciona un nombre para ver el texto completo de la licencia. Algunos elementos solo se usan en ciertos sistemas operativos.",
   licensesFailed: "No se pudo cargar la lista de licencias.",
   stateStopped: "Detenido",
-  stateLoading: "Preparando",
   stateRunning: "Convirtiendo",
   stateError: "Error",
   clearCounters: "Borrar",
@@ -429,7 +414,6 @@ export const es: Dict = {
   exclusiveMode: "Abrir en modo exclusivo",
   exclusiveModeHelp:
     "Abre este dispositivo en el modo exclusivo de WASAPI. El audio va directamente al dispositivo sin pasar por el mezclador de Windows, así que el retardo es menor. Mientras el dispositivo está abierto, ninguna otra aplicación puede usarlo (ni para reproducir ni para grabar). Algunos dispositivos no lo admiten.",
-  exclusiveBadge: "Exclusivo",
   exclusiveOpened:
     "Abierto en modo exclusivo: {rate} Hz / {channels} canales / {format}, periodo de {period} ms (búfer de {frames} tramas)",
   errExclusiveBusy:

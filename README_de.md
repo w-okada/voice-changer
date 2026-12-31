@@ -133,7 +133,7 @@ Ein Stimmmodell ist nicht enthalten. Bereiten Sie eines auf einem der beiden Weg
 ### 3. Umwandeln
 
 1. Wählen Sie ein Stimmmodell, indem Sie auf seine Kachel drücken.
-2. Wählen Sie Mikrofon und Lautsprecher unter „Audioeinstellungen“ in der Karte „Eingabe / Ausgabe“.
+2. Wählen Sie Mikrofon und Lautsprecher unter „Eingabe“ und „Ausgabe“.
 3. Drücken Sie „Start“.
 
 | Einstellung | Bedeutung |
@@ -146,7 +146,7 @@ Ein Stimmmodell ist nicht enthalten. Bereiten Sie eines auf einem der beiden Weg
 | Kontextlänge | Wie viel vorangehendes Audio die Umwandlung berücksichtigt. Länger ist stabiler und kostet mehr Last |
 
 Einstellungen pro Modell werden beim Ändern im ausgewählten Modell gespeichert. Die Umwandlung läuft ohne Aussetzer,
-wenn die Verarbeitungszeit unter „Leistung“ unter der Chunk-Länge bleibt.
+wenn die Verarbeitungszeit am unteren Bildschirmrand unter der Chunk-Länge bleibt.
 
 ### GPU verwenden
 
@@ -175,7 +175,7 @@ Beim Ändern einer Einstellung wird die Engine für die GPU neu aufgebaut, was e
 
 ### Nutzung über einen Browser auf einem anderen Gerät
 
-Stellen Sie den Modus der Karte „Eingabe / Ausgabe“ auf „Netzwerk“, um mit Mikrofon und Lautsprechern des Browsers umzuwandeln,
+Stellen Sie den Modus auf „Netzwerk“, um mit Mikrofon und Lautsprechern des Browsers umzuwandeln,
 der die Oberfläche anzeigt. Um sie von einem anderen Gerät aus zu öffnen, starten Sie den Server wie folgt und öffnen Sie
 `https://<IP-Adresse dieses PCs>:18888/`.
 

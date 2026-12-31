@@ -19,25 +19,17 @@ export const de: Dict = {
 
   voiceModels: "Stimmmodelle",
   uploadModel: "Modell hochladen",
-  editModels: "Modelle bearbeiten",
   noModels:
     "Noch kein Modell vorhanden. Laden Sie eine .pth-Datei hoch oder holen Sie sich ein Beispielmodell.",
-  noPortrait: "Kein Bild",
-  selected: "Ausgewählt",
-  previous: "Zurück",
-  next: "Weiter",
-  pageOf: "Seite {page} von {pages}",
   f0: "F0",
   noF0: "Kein F0",
   index: "Index",
 
-  mainControls: "Hauptsteuerung",
   start: "Start",
   stop: "Stopp",
   rebuilding: "Engine wird neu aufgebaut…",
   selectModelFirst: "Wählen Sie zuerst ein Modell aus.",
   passthrough: "Passthrough",
-  audioSettings: "Audioeinstellungen",
 
   performance: "Leistung",
   inputLevel: "Eingangspegel",
@@ -49,12 +41,10 @@ export const de: Dict = {
   wsConnected: "Audio-Client verbunden ({inRate} Hz → {outRate} Hz)",
   reloadDevices: "Geräte neu laden",
 
-  gains: "Verstärkung",
   inputGain: "Eingangsverstärkung (dB)",
   outputGain: "Ausgangsverstärkung (dB)",
 
   tuning: "Feinabstimmung",
-  modelParameters: "Parameter des ausgewählten Modells",
   pitchShift: "Tonhöhenverschiebung (Halbtöne)",
   indexRatio: "Index-Anteil",
   indexMissing: "Dieses Modell hat keinen Index.",
@@ -111,7 +101,6 @@ export const de: Dict = {
   uploading: "Wird hochgeladen…",
   uploadLimit: "Bis zu {mb} MB",
   pthProperties: "Eigenschaften",
-  pthChange: "Ändern",
   pthChangeTitle: "Eigenschaften ändern",
   pthEmbedderLabel: "Merkmalsmodell (HuBERT)",
   pthVocoderLabel: "Vocoder",
@@ -181,7 +170,6 @@ export const de: Dict = {
   droppedTitle: "Verworfene Eingabe: insgesamt {ms} ms",
   droppedHelp:
     "Die Verarbeitung kam nicht hinterher, daher wurde Eingabe, die sich über das Limit (max_backlog_sec) hinaus angestaut hatte, verworfen, um aufzuholen. Das passiert, wenn ein Block viel länger dauert als üblich (der Rechner ist ausgelastet oder die Last liegt nahe 100 %). Beim Start der Umwandlung wird dies nicht gezählt.",
-  io: "Eingabe / Ausgabe",
   ioMode: "Modus",
   ioDirect: "Direkt",
   ioNetwork: "Netzwerk",
@@ -198,7 +186,6 @@ export const de: Dict = {
   sameAsOutput: "dasselbe Gerät wie die Ausgabe",
   modeHelp:
     "Geteilt: Andere Anwendungen können das Gerät gleichzeitig verwenden (etwas mehr Verzögerung). Direkt: geringste Verzögerung, aber das Gerät wird exklusiv verwendet.",
-  starting: "Wird vorbereitet…",
   errBusy:
     "Das Gerät ({direction}) wird von einer anderen Anwendung verwendet oder der Soundserver hält es noch belegt.",
   errUnsupported: "Das Gerät ({direction}) unterstützt diese Abtastrate oder Puffergröße nicht.",
@@ -254,7 +241,6 @@ export const de: Dict = {
   netUnsupported:
     "Diese Anwendung / dieser Browser unterstützt weder Mikrofon noch Audioverarbeitung, daher können die Geräte hier nicht verwendet werden. Verwenden Sie stattdessen „Direkt“.",
   externalClient: "Externer Audio-Client",
-  deviceError: "konnte nicht geöffnet werden",
   data: "Datenverwaltung",
   dataDir: "Datenordner",
   dataHelp:
@@ -345,7 +331,6 @@ export const de: Dict = {
     "Wählen Sie einen Namen, um den vollständigen Lizenztext anzuzeigen. Einige Einträge werden nur unter bestimmten Betriebssystemen verwendet.",
   licensesFailed: "Die Lizenzliste konnte nicht geladen werden.",
   stateStopped: "Gestoppt",
-  stateLoading: "Wird vorbereitet",
   stateRunning: "Wandelt um",
   stateError: "Fehler",
   clearCounters: "Zurücksetzen",
@@ -432,7 +417,6 @@ export const de: Dict = {
   exclusiveMode: "Im Exklusivmodus öffnen",
   exclusiveModeHelp:
     "Öffnet dieses Gerät im WASAPI-Exklusivmodus. Der Ton geht direkt an das Gerät, ohne den Windows-Mixer zu durchlaufen, daher ist die Verzögerung kürzer. Solange das Gerät geöffnet ist, kann keine andere Anwendung es verwenden (weder zur Wiedergabe noch zur Aufnahme). Manche Geräte unterstützen das nicht.",
-  exclusiveBadge: "Exklusiv",
   exclusiveOpened:
     "Im Exklusivmodus geöffnet: {rate} Hz / {channels} Kanäle / {format}, Periode {period} ms (Puffer mit {frames} Frames)",
   errExclusiveBusy:

@@ -1,0 +1,188 @@
+/* 色の意味は 1 つだけ: 自分の声が、選択中のモデルの声に変わること。
+   --h (色相) と --k (彩度の倍率) は voice.ts がモデルのアイコンから決める。--k = 0 なら画面全体が無彩色になる。
+   明度は色相によらず決まった値で、変換中の色 (--field) だけは、濃い組と明るい組 (data-tone="bright") の 2 通りがある。
+   どの色相でも、本文のコントラスト比は 4.5 以上になる。 */
+/* 仮名は、どの言語の画面でも日本語のフォントで出す (日本語の名前のモデルが多く、中国語のフォントの仮名は形が合わない) */
+@font-face {
+  font-family: Kana;
+  src: local("Yu Gothic UI"), local("Hiragino Sans W3"), local("Noto Sans CJK JP");
+  unicode-range: U+3040-30FF;
+}
+@font-face {
+  font-family: Kana;
+  font-weight: 600 700;
+  src: local("Yu Gothic UI Bold"), local("Hiragino Sans W6"), local("Noto Sans CJK JP Bold");
+  unicode-range: U+3040-30FF;
+}
+@property --h {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 260;
+}
+@property --k {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+:root {
+  color-scheme: light;
+  --paper: oklch(0.985 calc(0.004 * var(--k)) var(--h));
+  --rail: oklch(0.955 calc(0.009 * var(--k)) var(--h));
+  --well: oklch(0.935 calc(0.012 * var(--k)) var(--h));
+  --ink: oklch(0.22 calc(0.02 * var(--k)) var(--h));
+  --soft: oklch(0.47 calc(0.02 * var(--k)) var(--h));
+  --edge: oklch(0.63 calc(0.02 * var(--k)) var(--h));
+  --rule: oklch(0.885 calc(0.012 * var(--k)) var(--h));
+  --cap: oklch(1 0 0);
+
+  /* モデルの色。idle: 停止中 / load: 準備中 / field: 変換中 */
+  --idle: oklch(0.925 calc(0.04 * var(--k)) var(--h));
+  --load: oklch(0.86 calc(0.075 * var(--k)) var(--h));
+  --field: oklch(0.545 calc(0.17 * var(--k)) var(--h));
+  --on-field: oklch(0.995 calc(0.004 * var(--k)) var(--h));
+  --accent: oklch(calc(0.22 + 0.295 * min(1, var(--k) * 2)) calc(0.14 * var(--k)) var(--h));
+  --on-accent: oklch(0.99 0 0);
+
+  --bad: oklch(0.5 0.19 27);
+  --warn: oklch(0.52 0.11 70);
+  --ok: oklch(0.5 0.12 155);
+
+  --shade: 0 18px 50px -12px rgb(0 0 0 / 0.28), 0 2px 8px rgb(0 0 0 / 0.08);
+
+  --cjk: "Hiragino Sans", "Yu Gothic UI", Meiryo, "Noto Sans CJK JP", "Noto Sans JP";
+  --sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, Kana, var(--cjk), system-ui, sans-serif;
+  /* 数値は DIN 系のフォント (Windows と macOS に付属。無ければ本文のフォント) */
+  --din: Bahnschrift, "DIN Alternate", var(--sans);
+
+  transition:
+    --h 0.7s ease-out,
+    --k 0.7s ease-out;
+}
+:root[data-tone="bright"] {
+  --field: oklch(0.84 calc(0.14 * var(--k)) var(--h));
+  --on-field: oklch(0.22 calc(0.03 * var(--k)) var(--h));
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: oklch(0.225 calc(0.006 * var(--k)) var(--h));
+  --rail: oklch(0.19 calc(0.006 * var(--k)) var(--h));
+  --well: oklch(0.275 calc(0.007 * var(--k)) var(--h));
+  --ink: oklch(0.95 calc(0.008 * var(--k)) var(--h));
+  --soft: oklch(0.74 calc(0.015 * var(--k)) var(--h));
+  --edge: oklch(0.56 calc(0.01 * var(--k)) var(--h));
+  --rule: oklch(0.325 calc(0.008 * var(--k)) var(--h));
+  --cap: oklch(0.35 calc(0.008 * var(--k)) var(--h));
+
+  --idle: oklch(0.29 calc(0.035 * var(--k)) var(--h));
+  --load: oklch(0.36 calc(0.07 * var(--k)) var(--h));
+  --field: oklch(0.52 calc(0.16 * var(--k)) var(--h));
+  --on-field: oklch(0.99 calc(0.005 * var(--k)) var(--h));
+  --accent: oklch(calc(0.95 - 0.16 * min(1, var(--k) * 2)) calc(0.12 * var(--k)) var(--h));
+  --on-accent: oklch(0.2 0 0);
+
+  --bad: oklch(0.75 0.15 25);
+  --warn: oklch(0.82 0.12 80);
+  --ok: oklch(0.8 0.14 155);
+
+  --shade: 0 18px 50px -12px rgb(0 0 0 / 0.7), 0 2px 8px rgb(0 0 0 / 0.4);
+}
+:root[data-theme="dark"][data-tone="bright"] {
+  --field: oklch(0.78 calc(0.13 * var(--k)) var(--h));
+  --on-field: oklch(0.2 calc(0.03 * var(--k)) var(--h));
+}
+:root:lang(zh) {
+  --cjk: "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Noto Sans SC";
+}
+:root:lang(ko) {
+  --cjk: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans CJK KR", "Noto Sans KR";
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+html,
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.5 var(--sans);
+}
+h1,
+h2,
+h3,
+p,
+dl,
+dd,
+ul,
+pre {
+  margin: 0;
+}
+h2,
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+a {
+  color: var(--accent);
+  text-underline-offset: 3px;
+}
+.soft {
+  color: var(--soft);
+}
+.small {
+  font-size: 12.5px;
+}
+.bad {
+  color: var(--bad);
+}
+.num {
+  unicode-bidi: plaintext;
+  font-family: var(--din);
+  font-variant-numeric: tabular-nums;
+}
+.break {
+  overflow-wrap: anywhere;
+}
+/* スクリーンリーダーだけに読ませる */
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.stack.tight {
+  gap: 6px;
+}
+.push {
+  margin-inline-start: auto;
+}
+:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root,
+  *,
+  ::before,
+  ::after {
+    transition-duration: 0s !important;
+    animation-duration: 0s !important;
+  }
+}
