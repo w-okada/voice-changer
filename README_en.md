@@ -130,7 +130,7 @@ No voice model is included. Prepare one in either way:
 ### 3. Convert
 
 1. Select a voice model by pressing its tile.
-2. Choose the microphone and speakers in "Audio settings" of the "Input / output" card.
+2. Choose the microphone and speakers under "Input" and "Output".
 3. Press "Start".
 
 | Setting | Meaning |
@@ -143,7 +143,7 @@ No voice model is included. Prepare one in either way:
 | Context length | How much preceding audio the conversion looks at. Longer is more stable and costs more |
 
 Per-model settings are saved to the selected model when you change them. Conversion keeps up without dropouts
-when the processing time in "Performance" stays below the chunk length.
+when the processing time at the bottom of the screen stays below the chunk length.
 
 ### Using a GPU
 
@@ -171,7 +171,7 @@ Changing a setting rebuilds the engine for the GPU, which can take a few seconds
 
 ### Using it from a browser on another device
 
-Set the mode of the "Input / output" card to "Network" to convert with the microphone and speakers of the browser
+Set the mode to "Network" to convert with the microphone and speakers of the browser
 that shows the screen. To open it from another device, start the server as follows and open
 `https://<IP address of this PC>:18888/`.
 

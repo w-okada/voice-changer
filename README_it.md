@@ -134,7 +134,7 @@ Non è incluso alcun modello vocale. Prepararne uno in uno dei due modi seguenti
 ### 3. Convertire
 
 1. Selezionare un modello vocale premendo il suo riquadro.
-2. Scegliere il microfono e gli altoparlanti in «Impostazioni audio» della scheda «Ingresso / uscita».
+2. Scegliere il microfono e gli altoparlanti in «Ingresso» e «Uscita».
 3. Premere «Avvia».
 
 | Impostazione | Significato |
@@ -147,7 +147,7 @@ Non è incluso alcun modello vocale. Prepararne uno in uno dei due modi seguenti
 | Lunghezza del contesto | Quanto audio precedente viene considerato dalla conversione. Più è lunga, più è stabile e maggiore è il carico |
 
 Le impostazioni per modello vengono salvate nel modello selezionato quando le si modifica. La conversione procede senza interruzioni
-quando il tempo di elaborazione in «Prestazioni» resta inferiore alla lunghezza del blocco.
+quando il tempo di elaborazione in fondo alla schermata resta inferiore alla lunghezza del blocco.
 
 ### Usare una GPU
 
@@ -175,7 +175,7 @@ La modifica di un'impostazione ricostruisce il motore per la GPU, il che può ri
 
 ### Uso da un browser su un altro dispositivo
 
-Impostare la modalità della scheda «Ingresso / uscita» su «Rete» per convertire con il microfono e gli altoparlanti del browser
+Impostare la modalità su «Rete» per convertire con il microfono e gli altoparlanti del browser
 che mostra l'interfaccia. Per aprirla da un altro dispositivo, avviare il server come segue e aprire
 `https://<indirizzo IP di questo PC>:18888/`.
 

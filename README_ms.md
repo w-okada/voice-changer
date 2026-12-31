@@ -132,7 +132,7 @@ Tiada model suara disertakan. Sediakan model dengan salah satu cara berikut:
 ### 3. Tukar suara
 
 1. Pilih model suara dengan menekan jubinnya.
-2. Pilih mikrofon dan pembesar suara dalam "Tetapan audio" pada kad "Input / output".
+2. Pilih mikrofon dan pembesar suara di bawah "Input" dan "Output".
 3. Tekan "Mula".
 
 | Tetapan | Maksud |
@@ -145,7 +145,7 @@ Tiada model suara disertakan. Sediakan model dengan salah satu cara berikut:
 | Panjang konteks | Panjang audio sebelumnya yang dirujuk semasa penukaran. Lebih panjang lebih stabil dan lebih membebankan |
 
 Tetapan bagi setiap model disimpan pada model yang dipilih apabila anda mengubahnya. Penukaran berjalan tanpa terputus-putus
-selagi masa pemprosesan dalam "Prestasi" kekal di bawah panjang cebisan.
+selagi masa pemprosesan di bahagian bawah skrin kekal kurang daripada panjang cebisan.
 
 ### Menggunakan GPU
 
@@ -173,7 +173,7 @@ Mengubah tetapan akan membina semula enjin untuk GPU, dan ini boleh mengambil ma
 
 ### Menggunakannya dari pelayar pada peranti lain
 
-Tetapkan mod kad "Input / output" kepada "Rangkaian" untuk menukar suara dengan mikrofon dan pembesar suara pelayar
+Tetapkan mod kepada "Rangkaian" untuk menukar suara dengan mikrofon dan pembesar suara pelayar
 yang memaparkan skrin itu. Untuk membukanya dari peranti lain, mulakan pelayan seperti berikut dan buka
 `https://<alamat IP PC ini>:18888/`.
 
