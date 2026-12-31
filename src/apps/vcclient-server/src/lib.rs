@@ -1191,8 +1191,13 @@ async fn model_icon_get(
     headers: HeaderMap,
 ) -> Result<Response, ApiError> {
     let server_core = app.server_core.clone();
-    let (kind, bytes, rev) = blocking(move || server_core.models().icon(&id)).await?;
-    let etag = format!("\"icon-{rev}\"");
+    let (created, (kind, bytes, rev)) = blocking(move || {
+        let models = server_core.models();
+        Ok((models.get(&id)?.created_unix, models.icon(&id)?))
+    })
+    .await?;
+    // 取り込み時刻も入れる: 消したモデルと同じ ID の新しいモデルは、icon_rev も同じ値から始まる
+    let etag = format!("\"icon-{created}-{rev}\"");
     let common = [
         (header::ETAG, etag.clone()),
         // 毎回確認させる (差し替えがすぐ見えるように)。変わっていなければ 304 で済む

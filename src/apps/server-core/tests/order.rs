@@ -81,6 +81,12 @@ fn models_can_be_reordered_and_the_order_is_kept() {
     assert!(core.status().models_rev >= rev + 2);
     core.move_model("d", Some("c")).unwrap();
 
+    // 消したモデルと同じ ID になっても、新しいモデルは末尾 (消したモデルの場所を引き継がない)
+    core.delete_model("d").unwrap();
+    core.models().import_file(&pth, "d").unwrap();
+    assert_eq!(ids(&core), ["c", "a", "d"]);
+    core.move_model("d", Some("c")).unwrap();
+
     // 再起動しても同じ順
     drop(core);
     let core = open(&d, &a);
@@ -90,6 +96,14 @@ fn models_can_be_reordered_and_the_order_is_kept() {
     core.reset(&BTreeSet::from([ResetTarget::Settings]))
         .unwrap();
     assert_eq!(ids(&core), ["a", "c", "d"]);
+
+    // 初期化の「モデル」でも、消したモデルの場所は残らない
+    core.move_model("d", Some("a")).unwrap();
+    core.reset(&BTreeSet::from([ResetTarget::Models])).unwrap();
+    for name in ["a", "d"] {
+        core.models().import_file(&pth, name).unwrap();
+    }
+    assert_eq!(ids(&core), ["a", "d"]);
     drop(core);
     let _ = std::fs::remove_dir_all(&d);
 }

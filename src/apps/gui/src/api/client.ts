@@ -199,10 +199,10 @@ export class VcClient {
   async deleteIcon(id: string): Promise<Model> {
     return (await this.request<{ model: Model }>("DELETE", `models/${id}/icon`)).model;
   }
-  /** `<img src>` に使うアイコンの URL (`icon_rev` でキャッシュを避ける)。 */
-  iconUrl(model: Pick<Model, "id" | "icon_rev">): string {
+  /** `<img src>` に使うアイコンの URL (`icon_rev` と、同じ ID の別のモデルを見分ける `created_unix` でキャッシュを避ける)。 */
+  iconUrl(model: Pick<Model, "id" | "created_unix" | "icon_rev">): string {
     const token = this.token ? `&token=${encodeURIComponent(this.token)}` : "";
-    return `${this.baseUrl}/api/v1/models/${model.id}/icon?rev=${model.icon_rev}${token}`;
+    return `${this.baseUrl}/api/v1/models/${model.id}/icon?rev=${model.created_unix}-${model.icon_rev}${token}`;
   }
 
   // ---- 設定
