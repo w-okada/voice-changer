@@ -3,6 +3,9 @@ use server_core::{ProcessPriority, ServerCore, ServerCoreOptions, ThreadPriority
 use std::{path::PathBuf, sync::Arc};
 use vcclient_server::{ServerConfig, serve};
 
+#[cfg(target_os = "macos")]
+mod macos_app;
+
 const USAGE: &str = "\
 vcclient-server: ボイスチェンジャーのサーバ (server-core + REST / WebSocket)
 
@@ -468,7 +471,11 @@ fn main() {
         eprintln!("起動できません: {e}");
         std::process::exit(1)
     });
-    let result: Result<(), String> = runtime.block_on(async move {
+    #[cfg(target_os = "macos")]
+    let with_gui = gui_app.is_some();
+    // quit: システムから終了を求められた (macOS の .app だけが使う。ほかでは送る側を最後まで持っておくだけ)
+    let (quit_tx, mut quit_rx) = tokio::sync::watch::channel(false);
+    let run = async move {
         server_core::log_info!(
             "start",
             "listening on {scheme}://{addr} token_required={} lan={} default_port_in_use={moved} window={}",
@@ -493,14 +500,22 @@ fn main() {
                     v4 => format!("{scheme}://{v4}:{}/", addr.port()),
                 })
                 .collect();
-            urls.extend(cfg.hostnames.iter().map(|h| format!("{scheme}://{h}.local:{}/", addr.port())));
+            urls.extend(
+                cfg.hostnames
+                    .iter()
+                    .map(|h| format!("{scheme}://{h}.local:{}/", addr.port())),
+            );
             println!("  LAN から開く URL: {}", urls.join("  "));
             if cfg.tls.is_none() {
-                println!("  注意: HTTP のままでは、別の PC のブラウザのマイク / スピーカーは使えません (ブラウザの制限)。--https を付けてください");
+                println!(
+                    "  注意: HTTP のままでは、別の PC のブラウザのマイク / スピーカーは使えません (ブラウザの制限)。--https を付けてください"
+                );
             }
         }
         if self_signed {
-            println!("  HTTPS は自己署名の証明書です。ブラウザが警告を出したら「詳細設定」→「アクセスする」を選んでください (初回だけ)");
+            println!(
+                "  HTTPS は自己署名の証明書です。ブラウザが警告を出したら「詳細設定」→「アクセスする」を選んでください (初回だけ)"
+            );
         }
         // ウィンドウ: サーバの場所とトークンは環境変数で渡す。標準入力のパイプは何も書かずに持っておき、
         // このプロセスが (異常終了も含めて) 終わると閉じるので、ウィンドウの側はそれを見て終わる。
@@ -516,8 +531,15 @@ fn main() {
                 let child = command
                     .spawn()
                     .map_err(|e| format!("--gui: {} を起動できません: {e}", app.display()))?;
-                server_core::log_info!("start", "window started app={:?}", app.display().to_string());
-                println!("vcclient-server: ウィンドウを開きました ({})", app.display());
+                server_core::log_info!(
+                    "start",
+                    "window started app={:?}",
+                    app.display().to_string()
+                );
+                println!(
+                    "vcclient-server: ウィンドウを開きました ({})",
+                    app.display()
+                );
                 Some(child)
             }
             None => None,
@@ -544,6 +566,7 @@ fn main() {
         let served = serve(listener, Arc::new(server_core), cfg, async move {
             tokio::select! {
                 _ = tokio::signal::ctrl_c() => {}
+                Ok(_) = quit_rx.changed() => {}
                 // (ウィンドウなしのときは、送る側が残らないのですぐに Err で返る。そのときは待ち続ける)
                 closed = closed_rx => if closed.is_err() || !with_window {
                     let _ = tokio::signal::ctrl_c().await;
@@ -557,14 +580,29 @@ fn main() {
             let _ = watcher.await;
         }
         served
-    });
-    match &result {
-        Ok(()) => server_core::log_info!("start", "shutting down"),
-        Err(e) => server_core::log_error!("start", "server stopped with an error error={e:?}"),
+    };
+    let serve_to_end = move || {
+        let result: Result<(), String> = runtime.block_on(run);
+        match &result {
+            Ok(()) => server_core::log_info!("start", "shutting down"),
+            Err(e) => server_core::log_error!("start", "server stopped with an error error={e:?}"),
+        }
+        server_core::logging::flush(std::time::Duration::from_secs(2));
+        if let Err(e) = result {
+            eprintln!("{e}");
+            return 1;
+        }
+        0
+    };
+    #[cfg(target_os = "macos")]
+    if with_gui && in_app_bundle() {
+        macos_app::run(serve_to_end, move || {
+            let _ = quit_tx.send(true);
+        });
     }
-    server_core::logging::flush(std::time::Duration::from_secs(2));
-    if let Err(e) = result {
-        eprintln!("{e}");
-        std::process::exit(1);
+    let code = serve_to_end();
+    drop(quit_tx);
+    if code != 0 {
+        std::process::exit(code);
     }
 }

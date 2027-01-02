@@ -26,6 +26,13 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 rcgen = { version = "0.13", default-features = false, features = ["ring", "pem"] }
 axum-server = { version = "0.7.2", default-features = false, features = ["tls-rustls-no-provider"] }
 
+# macOS の .app: サーバのプロセスを UI アプリとして登録する (src/macos_app.rs)。版は cpal が使っているものに合わせる。
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSApplication", "NSResponder", "NSRunningApplication"] }
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSNotification", "NSObject", "NSOperation", "NSString"] }
+
 [dev-dependencies]
 sha2 = "0.10"
 rvcn = { path = "../../crates/rvcn" }
